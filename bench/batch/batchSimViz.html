@@ -97,6 +97,17 @@
           <label class="field"
             ><span>Seed</span><input id="seed" type="text" inputmode="numeric" placeholder="20260101"
           /></label>
+          <label
+            class="field"
+            title="purchased: home plus the cloud servers below (every cloud server has exactly 1 core). world: the nuked servers, built the way the game builds them — RAM 2^exponent and cores random in [ceil(layer/2), layer], so the core counts are uneven. both: the two pools together."
+          >
+            <span>Farm</span>
+            <select id="farm">
+              <option value="purchased">purchased + home</option>
+              <option value="world">nuked world + home</option>
+              <option value="both">both + home</option>
+            </select>
+          </label>
           <label class="field"
             ><span>Batch delay (ms)</span><input id="delay" type="text" inputmode="numeric" placeholder="5"
           /></label>
@@ -117,13 +128,21 @@
           <label class="field"
             ><span>Nodes</span><input id="nodeCount" type="text" inputmode="numeric" placeholder="6"
           /></label>
+          <label
+            class="field"
+            title="World farms only: drop nuked servers smaller than this. The shipped thread math requires a whole batch to fit inside the smallest node, so a pool that still contains n00dles (4 GB) refuses to run — that is the honest result of nuking everything, and why a real player ends up using only the useful subset."
+          >
+            <span>World min RAM (GB)</span><input id="farmMinRam" type="text" inputmode="numeric" placeholder="64"
+          /></label>
           <label class="field"
             ><span>Home reserve (GB)</span><input id="reserve" type="text" inputmode="numeric" placeholder="150"
           /></label>
         </div>
         <div class="hint">
           Purchased cloud servers have one core, so "home 8 cores + nodes 1 core" is the farm the CLI measured. Set the
-          node cores to 8 to see the same batch math hold exactly.
+          node cores to 8 to see the same batch math hold exactly. Switch the farm to <b>nuked world</b> to draw the
+          servers the way the game does: their cores come from the network layer (1 core in layer 1, 8–15 in layer 15)
+          and are unrelated to their RAM, so the pool is a mix of big fast hosts and small slow ones.
         </div>
       </section>
 

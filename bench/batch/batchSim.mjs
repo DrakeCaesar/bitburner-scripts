@@ -5,10 +5,18 @@
  * Run: pnpm run test:batch
  *      pnpm run test:batch -- --target joesguns --level 250 --prep
  *      pnpm run test:batch -- --node-ram 256 --node-count 4 --home-cores 1
+ *      pnpm run test:batch -- --farm world        (nuked servers, random cores like the game)
  *      pnpm run test:batch -- --verbose
  *      pnpm run test:batch -- --strict      (a prediction that does not hold fails the run)
  */
-import { DEFAULT_SCENARIOS, DEFAULT_WORLD, modelChecks, pipelineChecks, runScenario } from "./batchSimCore.mjs"
+import {
+  buildFarm,
+  DEFAULT_SCENARIOS,
+  DEFAULT_WORLD,
+  modelChecks,
+  pipelineChecks,
+  runScenario,
+} from "./batchSimCore.mjs"
 
 function parseArgs(argv) {
   const options = {
@@ -17,6 +25,8 @@ function parseArgs(argv) {
     verbose: false,
     strict: false,
     flags: { coreSizing: false, scoreThreadFloor: false, prepGrowRamp: false },
+    farm: "purchased",
+    farmMinRam: 64,
   }
   for (let i = 2; i < argv.length; i++) {
     const next = argv[i + 1]
@@ -28,6 +38,8 @@ function parseArgs(argv) {
       const level = Number(argv[++i])
       options.scenarios = options.scenarios.map((scenario) => ({ ...scenario, playerHackLevel: level }))
     } else if (argv[i] === "--seed" && next) options.world.seed = Number(argv[++i])
+    else if (argv[i] === "--farm" && next) options.farm = argv[++i]
+    else if (argv[i] === "--farm-min-ram" && next) options.farmMinRam = Number(argv[++i])
     else if (argv[i] === "--home-ram" && next) options.world.nodes[0].ram = Number(argv[++i])
     else if (argv[i] === "--home-cores" && next) options.world.nodes[0].cores = Number(argv[++i])
     else if (argv[i] === "--node-ram" && next) {
@@ -78,16 +90,23 @@ const pct = (value, reference) => `${signed((value / Math.max(Math.abs(reference
 
 const options = parseArgs(process.argv)
 const { world } = options
+const homeNode = world.nodes[0]
+world.nodes = buildFarm(options.farm, homeNode, world.nodes.slice(1), world.seed, options.farmMinRam)
+world.farm = options.farm
 const enabledFixes = Object.entries(options.flags)
   .filter(([, on]) => on)
   .map(([key]) => key)
 const workerCores = world.nodes.map((node) => node.cores)
+const totalRam = world.nodes.reduce((sum, node) => sum + node.ram, 0)
 const workerLabel =
-  `home ${world.nodes[0].ram}GB/${world.nodes[0].cores}c` +
-  (world.nodes.length > 1 ? ` + ${world.nodes.length - 1}x${world.nodes[1].ram}GB/${world.nodes[1].cores}c` : "")
+  options.farm === "purchased"
+    ? `home ${homeNode.ram}GB/${homeNode.cores}c` +
+      (world.nodes.length > 1 ? ` + ${world.nodes.length - 1}x${world.nodes[1].ram}GB/${world.nodes[1].cores}c` : "")
+    : `${world.nodes.length} hosts (home ${homeNode.ram}GB/${homeNode.cores}c, ${totalRam.toFixed(0)}GB total, ` +
+      `cores ${Math.min(...workerCores)}..${Math.max(...workerCores)})`
 
 console.log(
-  `Batch HWGW simulator  seed=${world.seed}  workers=${workerLabel}  reserve=${world.homeReserveGb}GB  delay=${world.batchDelay}ms`
+  `Batch HWGW simulator  seed=${world.seed}  farm=${options.farm}  workers=${workerLabel}  reserve=${world.homeReserveGb}GB  delay=${world.batchDelay}ms`
 )
 if (Math.min(...workerCores) !== Math.max(...workerCores)) {
   console.log(

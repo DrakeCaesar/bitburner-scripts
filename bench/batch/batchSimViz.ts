@@ -12,10 +12,12 @@ import {
   FLAG_SPECS,
   NO_FIXES,
   SERVER_SPECS,
+  buildFarm,
   modelChecks,
   pipelineChecks,
   runScenario,
   type BenchFlags,
+  type FarmMode,
   type ScenarioResult,
   type ScenarioSpec,
   type SimNodeSpec,
@@ -133,25 +135,26 @@ function worldFromForm(): WorldConfig {
   const nodeRam = numberField("nodeRam", 512)
   const nodeCores = Math.max(1, Math.floor(numberField("nodeCores", 1, 1)))
   const nodeCount = Math.max(0, Math.floor(numberField("nodeCount", 6)))
-  const nodes: SimNodeSpec[] = [
-    {
-      hostname: "home",
-      ram: numberField("homeRam", 1024),
-      cores: Math.max(1, Math.floor(numberField("homeCores", 8, 1))),
-    },
-    ...Array.from({ length: nodeCount }, (_, index) => ({
-      hostname: `node${String(index).padStart(2, "0")}`,
-      ram: nodeRam,
-      cores: nodeCores,
-    })),
-  ]
+  const purchased: SimNodeSpec[] = Array.from({ length: nodeCount }, (_, index) => ({
+    hostname: `node${String(index).padStart(2, "0")}`,
+    ram: nodeRam,
+    cores: nodeCores,
+  }))
   const delay = Math.floor(numberField("delay", DEFAULT_BATCH_OPTIONS.batchDelay))
+  const seed = Math.max(1, Math.floor(numberField("seed", 20260101, 1)))
+  const farm = byId<HTMLSelectElement>("farm").value as FarmMode
+  const home: SimNodeSpec = {
+    hostname: "home",
+    ram: numberField("homeRam", 1024),
+    cores: Math.max(1, Math.floor(numberField("homeCores", 8, 1))),
+  }
   return {
-    nodes,
+    nodes: buildFarm(farm, home, purchased, seed, numberField("farmMinRam", 64)),
     homeReserveGb: numberField("reserve", DEFAULT_BATCH_OPTIONS.homeReserveGb),
     batchDelay: delay,
     options: { ...DEFAULT_BATCH_OPTIONS, batchDelay: delay },
-    seed: Math.max(1, Math.floor(numberField("seed", 20260101, 1))),
+    seed,
+    farm,
   }
 }
 
@@ -614,6 +617,14 @@ export function initBatchSimViz(createWorker: () => Worker): void {
   })
   byId("target").addEventListener("change", () => {
     applyDefaultLevel()
+    visible.clear()
+    void run()
+  })
+  byId("farm").addEventListener("change", () => {
+    visible.clear()
+    void run()
+  })
+  byId("farmMinRam").addEventListener("change", () => {
     visible.clear()
     void run()
   })

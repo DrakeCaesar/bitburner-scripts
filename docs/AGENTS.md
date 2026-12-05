@@ -440,6 +440,22 @@ interesting at, plus one unprepped run that exercises the prep estimate; home `1
 `--delay`, `--verbose` (first cycle's op timeline) narrow or re-shape it; the page has the same fields
 and persists them in localStorage.
 
+**Worker farms.** `--farm purchased` (the default) is the cloud pool above: home 8 cores and 1-core
+nodes. `--farm world` uses the servers the game itself builds — `WORLD_SERVER_SHAPE` is the
+`maxRamExponent`/`networkLayer` pair of every server in `servers.ts` that has RAM at all, and
+`buildWorldFarm` draws RAM and cores exactly as `initForeignServers` does: RAM = `2 ** random(min, max)`,
+cores = `random(ceil(layer / 2), layer)`, independent of each other. `--farm both` puts the two pools
+together; `--farm-min-ram <GB>` (default 64) drops hosts too small to be useful.
+
+The floor is not cosmetic. `calculateBatchThreads` refuses a threshold unless the whole batch's four
+operations fit inside the *smallest* node's free RAM, so a pool that still contains n00dles (4 GB)
+throws "cannot find a hack threshold" — the honest outcome of nuking everything, and the reason the
+script's `workers: "auto"` only picks the nuked pool when it beats the purchased one. The core counts
+matter as expected: `purchased` measures 32 deviations unfixed and 6 with `coreSizing`, `world` 10 → 0
+with all three, `both` 19 → 1. That last one is not a core or prep issue — with only 2 hack threads per
+batch, the per-batch recomputation against predicted XP growth drops most batches to 1 thread, so the
+predicted income is 28% high. Tiny batches amplify the level-up effect; see the note below.
+
 Two kinds of check, reported per scenario: **pipeline** checks fail the run (they mean the simulation and
 the batch code disagree — a refused `exec`, no batch fitting, a cycle that overruns the prediction beyond
 the collector's poll interval, or income that never reaches the port), **model** checks say a prediction
@@ -483,7 +499,8 @@ batch against the *predicted* player XP growth, so the first batch's thread coun
 a couple of percent, and a failed hack (`hackChance` is `(100 - security)/100` at best, so it never
 reaches 1) skips its batch's income. Both are normalised out of the income checks and shown per scenario.
 
-**Page.** `pnpm run tools` -> *Batch (HWGW) simulator*. The scenario and farm fields are the CLI's flags;
+**Page.** `pnpm run tools` -> *Batch (HWGW) simulator*. The scenario and farm fields are the CLI's flags
+(including *Farm*, which switches the worker pool between purchased, nuked world and both);
 the three fix checkboxes decide which variants run — every run measures the baseline (no fixes), all
 three, each checked fix on its own, and the exact combination the checkboxes describe, in module workers.
 The prep ramp is the one fix with a precondition — it only changes the prep estimate, so ticking it turns

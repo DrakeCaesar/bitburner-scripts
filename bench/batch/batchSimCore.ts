@@ -456,7 +456,10 @@ export class BatchSim {
       return 0
     }
     const ram = this.scriptRam[kind] * threads
-    if (hostServer.maxRam - hostServer.ramUsed < ram) {
+    // The game keeps `ramUsed` at two decimals (`BaseServer.updateRamUsed` → `roundToTwo`), and its
+    // exec check is a strict `ramUsed + ram > maxRam`. Accumulating raw floats instead drifts a few
+    // ULPs below zero-free and refuses an exec the game accepts.
+    if (Math.round((hostServer.ramUsed + ram) * 100) / 100 > hostServer.maxRam) {
       this.stats.execFailures++
       return 0
     }
@@ -475,7 +478,7 @@ export class BatchSim {
       finishAt: this.now + this.operationDurationMs(kind, target) + additionalMsec,
       reportPort,
     }
-    hostServer.ramUsed += ram
+    hostServer.ramUsed = Math.min(hostServer.maxRam, Math.round((hostServer.ramUsed + ram) * 100) / 100)
     this.running.set(pid, op)
     this.pushHeap(op)
     return pid
@@ -541,7 +544,7 @@ export class BatchSim {
     this.running.delete(op.pid)
     this.history.push(op)
     const host = this.getServer(op.host)
-    host.ramUsed = Math.max(0, host.ramUsed - op.ram)
+    host.ramUsed = Math.max(0, Math.round((host.ramUsed - op.ram) * 100) / 100)
     const target = this.getServer(op.target)
     let stolen = 0
 
@@ -883,6 +886,108 @@ export const SERVER_SPECS: Record<string, ForeignServerSpec> = {
   },
 }
 
+/**
+ * The world servers that can hold a worker, from `../bitburner-src/src/Server/data/servers.ts`:
+ * `[networkLayer, maxRamExponentMin, maxRamExponentMax]`. Only the servers with a `maxRamExponent`
+ * are here — the rest are created with `maxRam = 0` and are filtered out of the worker pool by
+ * `getNukedServersForBatching`, so a nuked farm is a draw from this table.
+ *
+ * `initForeignServers` decides both numbers at server-creation time: RAM is
+ * `2 ** getRandomIntInclusive(min, max)`, and cores are `getRandomIntInclusive(ceil(layer / 2), layer)`.
+ * Nothing about a world server's cores depends on its RAM, which is why a nuked farm ends up with
+ * small 8-core hosts next to big 1-core ones.
+ */
+export const WORLD_SERVER_SHAPE: ReadonlyArray<readonly [layer: number, ramExpMin: number, ramExpMax: number]> = [
+  [1, 2, 2], // n00dles
+  [1, 4, 4], // foodnstuff
+  [1, 4, 4], // sigma-cosmetics
+  [1, 4, 4], // joesguns
+  [1, 4, 4], // hong-fang-tea
+  [1, 4, 4], // harakiri-sushi
+  [1, 5, 5], // iron-gym
+  [2, 3, 3], // cyber-sec
+  [2, 4, 4], // nectar-net
+  [2, 5, 5], // zer0
+  [2, 5, 5], // max-hardware
+  [3, 5, 5], // neo-net
+  [3, 5, 5], // phantasy
+  [3, 5, 5], // omega-net
+  [3, 6, 6], // silver-helix
+  [4, 3, 6], // the-hub
+  [4, 4, 7], // netlink
+  [4, 4, 7], // nite-sec
+  [5, 4, 7], // rothman-uni
+  [5, 4, 7], // zb-institute
+  [5, 4, 6], // summit-uni
+  [5, 4, 7], // catalyst
+  [5, 4, 8], // the-black-hand
+  [6, 4, 7], // lexo-corp
+  [6, 4, 6], // rho-construction
+  [6, 4, 7], // alpha-ent
+  [6, 4, 6], // aevum-police
+  [6, 4, 8], // millenium-fitness
+  [7, 3, 6], // global-pharm
+  [8, 4, 6], // omnia
+  [8, 4, 6], // unitalife
+  [9, 4, 7], // univ-energy
+  [9, 4, 7], // solaris
+  [11, 4, 7], // titan-labs
+  [11, 4, 6], // microdyne
+  [11, 5, 9], // bit-runners
+  [12, 7, 11], // fulcrumtech
+  [12, 5, 8], // helios
+  [12, 4, 7], // new-tokyo-vita-life
+  [13, 7, 9], // omnitek
+  [13, 4, 4], // the-dark-army
+  [14, 5, 9], // blade
+  [14, 4, 6], // powerhouse-fitness
+]
+
+/**
+ * A nuked-server farm built the way `initForeignServers` builds them, so the cores are as uneven as
+ * the real thing. Deterministic in `seed`, like the rest of the sim.
+ *
+ * `minRamGb` drops the hosts too small to be worth much: the shipped threshold search requires a
+ * whole batch's four operations to fit inside the *smallest* node (`calculateBatchThreads`), so a
+ * pool that still contains n00dles (4 GB) refuses to run at all. That is the honest result of
+ * nuking everything; raise the floor to model the useful subset, which is what a real player is
+ * forced into.
+ */
+export function buildWorldFarm(seed: number, count = WORLD_SERVER_SHAPE.length, minRamGb = 0): SimNodeSpec[] {
+  const random = mulberry32(seed ^ 0x9e3779b1)
+  const pool = WORLD_SERVER_SHAPE.slice(0, Math.max(0, Math.min(count, WORLD_SERVER_SHAPE.length)))
+  const nodes: SimNodeSpec[] = []
+  for (const [layer, ramExpMin, ramExpMax] of pool) {
+    const ramExp = ramExpMin + Math.floor(random() * (ramExpMax - ramExpMin + 1))
+    const ram = 2 ** ramExp
+    const minCores = Math.ceil(layer / 2)
+    const cores = minCores + Math.floor(random() * (layer - minCores + 1))
+    if (ram < minRamGb) continue
+    nodes.push({ hostname: `world${String(nodes.length).padStart(2, "0")}`, ram, cores })
+  }
+  return nodes
+}
+
+/** Which worker pool the scenario runs on. */
+export type FarmMode = "purchased" | "world" | "both"
+
+/**
+ * The full farm: home first (it stays `nodes[0]`, so it is what `coreSizing: "primary"` sizes for),
+ * then the purchased nodes, the world servers, or both.
+ */
+export function buildFarm(
+  mode: FarmMode,
+  home: SimNodeSpec,
+  purchased: SimNodeSpec[],
+  seed: number,
+  worldMinRamGb = 0
+): SimNodeSpec[] {
+  const nodes = [home]
+  if (mode !== "world") nodes.push(...purchased)
+  if (mode !== "purchased") nodes.push(...buildWorldFarm(seed, WORLD_SERVER_SHAPE.length, worldMinRamGb))
+  return nodes
+}
+
 export interface WorldConfig {
   /** Worker hosts; the first is the primary (its core count sizes the thread math), like batch.ts. */
   nodes: SimNodeSpec[]
@@ -890,6 +995,8 @@ export interface WorldConfig {
   batchDelay: number
   options: BatchOptions
   seed: number
+  /** Where `nodes` came from, for reporting only. */
+  farm?: FarmMode
 }
 
 export const DEFAULT_WORLD: WorldConfig = {
