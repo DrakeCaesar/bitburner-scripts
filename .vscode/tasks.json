@@ -1,0 +1,32 @@
+{
+  // Both dev servers start when the folder is opened (see docs/AGENTS.md, "HTML tools index").
+  // VS Code only runs automatic tasks in a trusted workspace; the allow prompt is turned off by
+  // `task.allowAutomaticTasks` in bitburner-scripts.code-workspace, so opening the bare folder asks
+  // once and opening the workspace file does not ask at all.
+  // Run either task by hand from Terminal > Run Task, or ctrl-c it in its terminal.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "tools",
+      "detail": "pnpm run tools — every HTML tool on http://localhost:5173, with the IPvGO backend behind /api",
+      "type": "shell",
+      "command": "pnpm run tools",
+      "options": { "cwd": "${workspaceFolder}" },
+      // A dev server never exits, so this is not a background task: there is nothing to wait for and
+      // no problem matcher could declare it ready. Its terminal just stays open until ctrl-c.
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "dedicated", "focus": false, "clear": false, "group": "dev" },
+      "runOptions": { "runOn": "folderOpen" }
+    },
+    {
+      "label": "dev",
+      "detail": "pnpm run dev — viteburner file sync; connect Bitburner's Remote API to port 12525",
+      "type": "shell",
+      "command": "pnpm run dev",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "dedicated", "focus": false, "clear": false, "group": "dev" },
+      "runOptions": { "runOn": "folderOpen" }
+    }
+  ]
+}

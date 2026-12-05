@@ -207,6 +207,15 @@ Add a card to `index.html` and, if the page is a new file, an entry to `rollupOp
 `/bench` — that is the path for using the bench without the tools dev server (and the only one
 that exists outside the repo, since it needs the native engine).
 
+**Both dev servers start with the editor.** `.vscode/tasks.json` has two `runOn: folderOpen` tasks,
+`tools` (`pnpm run tools`, the page above) and `dev` (`pnpm run dev`, viteburner's file sync — connect
+Bitburner's Remote API to port 12525). VS Code only runs them in a trusted workspace and normally asks
+once per workspace; `task.allowAutomaticTasks` in `bitburner-scripts.code-workspace` answers that up
+front, so opening the `.code-workspace` never prompts while opening the bare folder does. They are not
+`isBackground` tasks: a dev server never exits, so there is nothing to wait for and no problem matcher
+could call it ready — each keeps its own terminal (`reveal: silent`, so they do not steal focus) until
+ctrl-c. The two coexist: `tools` owns 5173 and the 3010 backend, viteburner only listens on 12525.
+
 #### Shared UI kit (`webui/`)
 
 All three pages link `webui/toolUi.css` (before their own `<style>`, so a page can override anything) and `webui/toolUi.js`:

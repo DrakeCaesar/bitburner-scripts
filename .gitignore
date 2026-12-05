@@ -3,7 +3,9 @@
 # IDE
 .idea/
 .vs/
-.vscode/
+# Editor-local, except the task definitions: those are the shared "start both dev servers" setup.
+.vscode/*
+!.vscode/tasks.json
 
 # CMakeSettings.json build roots (x64-Release, x64-Profile, ...)
 /out/

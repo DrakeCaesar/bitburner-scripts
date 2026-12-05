@@ -1,6 +1,9 @@
 {
    "folders": [{ "path": "./" }],
    "settings": {
+      // The folder's .vscode/tasks.json starts `pnpm run tools` and `pnpm run dev` on open; this
+      // skips the one-time "allow automatic tasks?" prompt (workspace trust still applies).
+      "task.allowAutomaticTasks": "on",
       "gitlens.currentLine.enabled": false,
       "gitlens.codeLens.authors.enabled": false,
       "gitlens.codeLens.recentChange.enabled": false,
