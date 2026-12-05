@@ -21,8 +21,9 @@ import { createTabbedTailLog, openTailLog } from "@/libraries/scriptLogUiLayout.
 const BACKDROP_SEEDS = 100
 const BACKDROP_FIRST_TICKS = 250
 /**
- * Stop doubling here: 4000 updates is 6.7 h of game time and ~26 s of worker CPU for 100 seeds
- * (measured: 2.4 s at 250, 6.6 s at 1000). Past it the live line simply runs past the band's end.
+ * Stop doubling here: 4000 updates is 6.7 h of game time and ~34 s of worker CPU for 100 seeds
+ * (measured: ~2.5 s at 250, ~8.6 s at 1000 on the shipped v5 estimator; the optional v6 filter
+ * roughly doubles both). Past it the live line simply runs past the band's end.
  */
 const BACKDROP_MAX_TICKS = 4000
 /** Samples per curve. ~80 keeps the SVG small however long the horizon gets. */
@@ -163,11 +164,14 @@ export async function main(ns: NS): Promise<void> {
   }
 
   if (!hasMarketData(ns)) {
-    const config = mergeStockTraderConfig({})
+    const { config } = parseStockTraderArgs(ns)
     ns.tprint(
       `No 4S Market Data TIX API: forecasts and volatilities are unavailable, ` +
-        `so the edge is estimated from the last ${config.historyTicks} price updates instead. ` +
-        `Expect fewer, noisier trades than with 4S.`,
+        (config.outlookFilter
+          ? `so the outlook is filtered from the price directions and volatility from the ` +
+            `cross-section (v6). Expect fewer, noisier trades than with 4S.`
+          : `so the edge is estimated from the last ${config.historyTicks} price updates instead. ` +
+            `Expect fewer, noisier trades than with 4S.`),
     )
   }
 

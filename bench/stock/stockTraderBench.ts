@@ -14,7 +14,7 @@
 
 import { pathToFileURL } from "node:url"
 
-import { DEFAULT_STOCK_TRADER_CONFIG, mergeStockTraderConfig, type StockTraderConfig } from "@/libraries/stock/config.js"
+import { DEFAULT_STOCK_TRADER_CONFIG, mergeStockTraderConfig, STOCK_TRADER_V5, STOCK_TRADER_V6, type StockTraderConfig } from "@/libraries/stock/config.js"
 import { buildConfigSummary } from "@/libraries/stock/trader.js"
 
 import { MS_PER_STOCK_UPDATE, STOCK_MARKET_COMMISSION, StockMarketSim, createNsStub } from "./stockMarketModel.js"
@@ -80,6 +80,9 @@ const CONFIG_FLAGS: Record<string, ConfigFlagSpec> = {
   "min-shares": { key: "minShares", kind: "number" },
   shorts: { key: "enableShorts", kind: "boolean" },
   "no4s-cycle-aware": { key: "no4sCycleAware", kind: "boolean" },
+  "pooled-vol": { key: "pooledVolatility", kind: "boolean" },
+  "outlook-filter": { key: "outlookFilter", kind: "boolean" },
+  "edge-confidence": { key: "edgeConfidence", kind: "number" },
 }
 
 interface CliOptions {
@@ -232,6 +235,12 @@ function parseArgs(argv: readonly string[]): CliOptions {
       case "no-4s":
         options.marketData = false
         break
+      case "v6":
+        Object.assign(options.config, STOCK_TRADER_V6)
+        break
+      case "v5":
+        Object.assign(options.config, STOCK_TRADER_V5)
+        break
       case "influence":
         options.influence = Math.max(0, requireNumber(flag, nextValue()))
         break
@@ -332,6 +341,10 @@ Config overrides (defaults come from src/libraries/stock/config.ts)
   --min-shares <n>          Skip orders below this size (default 50)
   --shorts <0|1>            Enable short positions
   --no4s-cycle-aware <0|1>  Find the market cycle from prices when there is no 4S data (default 1)
+  --pooled-vol <0|1>        Without 4S, take volatility from the cross-section (v6)
+  --outlook-filter <0|1>    Without 4S, filter otlkMag from direction bits (v6); with
+                            --pooled-vol this is v6
+  --edge-confidence <f>     Shrink a filtered edge by f posterior standard deviations (default 0)
   --no4s-entry-edge <f>     Entry threshold when there is no 4S data (default 0.003)
   --no4s-rotation <f>       Rotation hurdle when there is no 4S data (default 64)
   --history-ticks <n>       Updates used to estimate edge and volatility without 4S (default 40)
@@ -341,6 +354,10 @@ Config overrides (defaults come from src/libraries/stock/config.ts)
                             entry, e.g. 0.08; 0 disables it (default 0)
   --no-4s                   Model a player without 4S Market Data: no forecasts or volatilities,
                             so they are estimated from the last --history-ticks prices
+  --v6                      Without 4S: derive the estimate instead of averaging prices
+                            (--pooled-vol --outlook-filter --edge-confidence 0.5). Chained in every
+                            GUI run as the "v6" line; not shipped.
+  --v5                      Without 4S: the shipped rules (moving average plus cycle-aware signs)
   --influence <n>           Model hacking influence: n stock-flagged grow (long) or hack (short)
                             events per update on each held company's server, each moving its hidden
                             forecast target 0.1 our way (default 0; see libraries/stock/influence.ts)

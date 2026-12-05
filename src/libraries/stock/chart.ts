@@ -39,7 +39,7 @@ const TEXT = "rgba(255, 255, 255, 0.62)"
 
 function money(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return "-"
-  const units = ["", "m", "b", "t", "q", "Q", "S", "s"]
+  const units = ["", "k", "m", "b", "t", "q", "Q", "S", "s"]
   let scaled = value
   let unit = 0
   while (scaled >= 1000 && unit < units.length - 1) {
