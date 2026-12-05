@@ -18,6 +18,26 @@ export default tseslint.config(
   {
     files: ["src/**/*.{js,ts}"],
     languageOptions: { globals: globals.browser },
+    rules: {
+      // A re-export breaks the game's RAM calculation. For an `import` the game resolves the
+      // specifier (stripping a leading "/"), but for `export { x } from "..."` it queues the
+      // specifier verbatim and looks it up unchanged, so "/libraries/y.js" never matches the
+      // stored "libraries/y.js" and running any importer fails with "does not exist on server"
+      // even though the file is on home. Nothing in the upload path can repair it.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: 'ExportAllDeclaration:not([exportKind="type"])',
+          message:
+            "`export * from` cannot be RAM-calculated in the game (the specifier is never resolved). Import the names and export them locally. Type-only re-exports are allowed.",
+        },
+        {
+          selector: 'ExportNamedDeclaration[source]:not([exportKind="type"])',
+          message:
+            "`export { x } from ...` cannot be RAM-calculated in the game (the specifier is never resolved). Use `import { x } from './y.js'` and then `export { x }`. Type-only re-exports are allowed. See docs/AGENTS.md, Viteburner import paths.",
+        },
+      ],
+    },
   },
   // Bench tools and the shared web UI helpers run in a browser page.
   {

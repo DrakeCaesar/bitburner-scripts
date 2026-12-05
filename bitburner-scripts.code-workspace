@@ -9,6 +9,10 @@
       "gitlens.codeLens.authors.enabled": false,
       "gitlens.codeLens.recentChange.enabled": false,
       "eslint.lintTask.enable": true,
+      // The extension skips TypeScript unless it is listed here, which is where the repo's
+      // "no re-exports from src/" rule lives (eslint.config.mjs) — a .ts file would otherwise
+      // never show the squiggle.
+      "eslint.validate": ["javascript", "typescript"],
       "editor.defaultFormatter": "rvest.vs-code-prettier-eslint",
       "editor.formatOnPaste": false, // required
       "editor.formatOnType": false, // required
