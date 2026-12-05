@@ -7,11 +7,9 @@
 #include <cmath>
 #include <cctype>
 #include <fstream>
-#include <limits>
 #include <mutex>
 #include <random>
 #include <sstream>
-#include <stdexcept>
 
 namespace koth {
 namespace {
