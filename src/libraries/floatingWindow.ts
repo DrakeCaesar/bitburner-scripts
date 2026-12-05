@@ -687,6 +687,23 @@ export class FloatingWindow {
   public getElement(): HTMLElement | null {
     return this.element
   }
+
+  /**
+   * Put the window back into the Overview column when the game re-rendered it away.
+   *
+   * The windows are inserted as siblings of the overview container, which the game unmounts when
+   * the panel is collapsed and recreates when it is opened again. Nothing React owns is touched:
+   * this only re-inserts our own element, at the same anchor, if it has been detached.
+   */
+  public ensureAttached(): void {
+    const element = this.element
+    // `isConnected` is false only when the element really is out of the document.
+    if (!element || element.isConnected !== false) return
+    const overview = domDocument().querySelector('[class*="-overviewContainer"]') as HTMLElement | null
+    const parent = overview?.parentNode
+    if (!overview || !parent) return
+    parent.insertBefore(element, overview.nextSibling)
+  }
 }
 
 /** Transform translate from a floating/overview-style window element. */

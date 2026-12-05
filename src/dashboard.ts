@@ -2,8 +2,18 @@ import { NS } from "@ns"
 import { createAugmentsWindow, updateAugmentsView } from "./libraries/dashboard/augments.js"
 import { createNodesWindow, updateNodesView } from "./libraries/dashboard/nodes.js"
 import { createServerListWindow, updateServerList } from "./libraries/dashboard/serverList.js"
+import { createSidebarHooks } from "./libraries/dashboard/sidebarHooks.js"
 import { formatNumber } from "./libraries/format.js"
 import { domDocument } from "./libraries/domAccess.js"
+
+/** How often the floating windows are rebuilt: `ns.ps`, the stock book and the augment list are not free. */
+const WINDOW_REFRESH_MS = 1000
+/**
+ * How often the Overview rows are re-read. The panel repairs itself on React's re-render and on a
+ * tab switch through its own observer and listeners (sidebarHooks.ts); this tick only refreshes the
+ * values, so it can be slow.
+ */
+const SIDEBAR_TICK_MS = 500
 
 /**
  * Unified Dashboard Script
@@ -72,42 +82,40 @@ export async function main(ns: NS): Promise<void> {
   // const targetsWindow = createTargetsWindow(ns, primaryColor)
   const augmentsWindow = createAugmentsWindow(ns, primaryColor, augmentsPos ?? undefined, augmentsCollapsed)
 
-  // Get overview hooks for karma/stats display
-  const hook0 = domDocument().getElementById("overview-extra-hook-0")
-  const hook1 = domDocument().getElementById("overview-extra-hook-1")
+  // The Overview panel re-renders every 600 ms and is rebuilt when it is collapsed and reopened, so
+  // its placeholders are written on a fast tick of their own rather than once a second with the
+  // windows below (see sidebarHooks.ts). The values are cheap; the windows are not.
+  const sidebar = createSidebarHooks(ns, () => ({
+    headers: ["Kar", "Exp", "Mon"],
+    values: [
+      formatNumber(ns.heart.break()),
+      formatNumber(ns.getTotalScriptExpGain()),
+      formatNumber(ns.getTotalScriptIncome()[0]),
+    ],
+  }))
 
-  // Update loop - refresh all views every second
+  let nextWindowRefresh = 0
+  ns.atExit(() => sidebar.dispose())
   while (true) {
-    try {
-      // Update floating windows
-      updateServerList(ns, serverListWindow.container, primaryColor)
-      updateNodesView(ns, nodesWindow.container, primaryColor)
-      // updateTargetsView(ns, targetsWindow.container, primaryColor)
-      updateAugmentsView(ns, augmentsWindow.container, primaryColor)
+    const now = Date.now()
+    if (now >= nextWindowRefresh) {
+      try {
+        // Put the windows back if the game re-rendered the panel they hang off.
+        serverListWindow.floatWindow.ensureAttached()
+        nodesWindow.floatWindow.ensureAttached()
+        augmentsWindow.floatWindow.ensureAttached()
 
-      if (hook0 && hook1) {
-        const karma = ns.heart.break()
-
-        const headers = []
-        const values = []
-
-        headers.push("Kar")
-        values.push(formatNumber(karma))
-
-        headers.push("Exp")
-        values.push(formatNumber(ns.getTotalScriptExpGain()))
-
-        headers.push("Mon")
-        values.push(formatNumber(ns.getTotalScriptIncome()[0]))
-
-        hook0.innerText = headers.join(" \n")
-        hook1.innerText = values.join("\n")
-        hook1.style.whiteSpace = "pre-wrap"
+        updateServerList(ns, serverListWindow.container, primaryColor)
+        updateNodesView(ns, nodesWindow.container, primaryColor)
+        // updateTargetsView(ns, targetsWindow.container, primaryColor)
+        updateAugmentsView(ns, augmentsWindow.container, primaryColor)
+      } catch (err) {
+        ns.print("ERROR: Update Skipped: " + String(err))
       }
-    } catch (err) {
-      ns.print("ERROR: Update Skipped: " + String(err))
+      nextWindowRefresh = now + WINDOW_REFRESH_MS
     }
 
-    await ns.sleep(1000)
+    sidebar.pump()
+    await ns.sleep(SIDEBAR_TICK_MS)
   }
 }
