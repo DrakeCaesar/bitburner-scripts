@@ -158,7 +158,8 @@ export function calculateWeakThreads(
 }
 
 /**
- * Calculate grow threads needed to reach target money, with a configurable top-up multiplier.
+ * Calculate grow threads needed to reach target money. `growThreadsTopUp` multiplies the exact count,
+ * so the default of 1 asks for exactly what the formula needs; below 1 deliberately undershoots.
  */
 export function calculateGrowThreads(
   server: Server,
@@ -168,13 +169,9 @@ export function calculateGrowThreads(
   ns: NS,
   options: BatchOptions = DEFAULT_BATCH_OPTIONS
 ) {
-  const growTopUp = options.growThreadsTopUp
   const baseThreads = ns.formulas.hacking.growThreads(server, player, moneyMax, myCores)
-  if (growTopUp > 1 && growTopUp < 2) {
-    return Math.ceil(baseThreads * growTopUp)
-  } else {
-    return Math.ceil(baseThreads + growTopUp)
-  }
+  // Keep at least one thread: a zero-thread op is not something the game will run.
+  return Math.max(1, Math.ceil(baseThreads * options.growThreadsTopUp))
 }
 
 /**

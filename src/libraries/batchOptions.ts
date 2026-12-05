@@ -2,9 +2,9 @@
 export interface BatchOptions {
   /** GB kept free on home when sizing batch worker RAM. */
   homeReserveGb: number
-  /** Multiply required grow threads (e.g. 1.1 = 10% extra). */
+  /** Multiply required grow threads (1 = exact, 1.1 = 10% extra). */
   growThreadsTopUp: number
-  /** Multiply security delta when sizing weaken threads (e.g. 1.01 = 1% extra reduction). */
+  /** Multiply security delta when sizing weaken threads (1 = exact, 1.01 = 1% extra reduction). */
   weakenSecurityTopUp: number
   /** Fraction of worker RAM used when estimating parallel batch count. */
   ramThreshold: number
@@ -33,8 +33,11 @@ export type BatchStrategy = "hwgw" | "hgw"
 export type ThreadPlacement = "ram" | "perHost"
 
 export const DEFAULT_HOME_RESERVE_GB = 150
-export const DEFAULT_GROW_THREADS_TOP_UP = 1.1
-export const DEFAULT_WEAKEN_SECURITY_TOP_UP = 1.01
+// The thread math is exact (the bench's three model fixes removed what these used to compensate for),
+// and both effects are clamped by the game — surplus grow threads buy no money, surplus weaken
+// threads buy no security, they only eat batch RAM. Padding them costs 8-13% of the income.
+export const DEFAULT_GROW_THREADS_TOP_UP = 1
+export const DEFAULT_WEAKEN_SECURITY_TOP_UP = 1
 export const DEFAULT_RAM_THRESHOLD = 1
 export const DEFAULT_MAX_PARALLEL_BATCHES = 25_000
 export const DEFAULT_PREP_PARALLEL_RAM_FRACTION = 0.9

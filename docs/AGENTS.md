@@ -481,10 +481,11 @@ after:
 | the old pipeline | 32 | every target ended short (88.88% money, +0.4385 security on joesguns) and prep was estimated at 70.0s against 128.8s |
 | now | 0 | 100.000% money, +0.0000 security, prep 70.0s against 70.0s |
 
-The threshold the search picks moved with the fix too (93.40% versus 86.76% on `joesguns --prep`),
-because pricing the batch honestly changes which threshold wins: the fixed run runs fewer, cheaper
-batches, but it starts the next cycle prepped instead of re-prepping. Deviations are 0 on all three farms
-in the *Page* table below, which makes `pnpm run test:batch --strict` a usable regression gate.
+The threshold the search picks moved with the fix too (93.40% versus 86.76% on `joesguns --prep`, and
+95.02% once the top-up knobs stopped padding the thread counts), because pricing the batch honestly
+changes which threshold wins: the fixed run runs fewer, cheaper batches, but it starts the next cycle
+prepped instead of re-prepping. Deviations are 0 on all three farms in the *Page* table below, which makes
+`pnpm run test:batch --strict` a usable regression gate.
 
 **Two batch shapes: `batchStrategy`.** HWGW lands hack, weaken, grow, weaken one delay apart, which
 needs four delays per cycle and two weakens per batch. HGW (`batchStrategy: "hgw"`, the default) drops the
@@ -498,19 +499,36 @@ shapes share the same thread sizing, the same packer and the same cycle predicti
 
 The trade is threads against operations: HGW carries a fatter grow and one weaken instead of two, so it
 fits in less RAM per batch and can afford more batches per cycle on a RAM-bound farm. Measured as total
-money/second over the ten scenarios, every farm, both shapes x both placements, all at 0 deviations:
+money/second over the ten scenarios, all at 0 deviations, averaged over 20 / 12 / 8 seeds (a
+single seed swings 10% either way, because a failed hack skips its batch's income):
 
 | Farm | HWGW / RAM | HWGW / per-host | HGW / RAM | HGW / per-host |
 |---|---:|---:|---:|---:|
-| purchased | 4.274m/s | 4.443m/s | 4.534m/s | **4.770m/s** |
-| nuked world | 3.716m/s | 3.802m/s | 3.914m/s | **4.004m/s** |
-| both | 6.891m/s | 6.956m/s | 7.133m/s | **7.249m/s** |
+| purchased (20 seeds) | 4.464m/s | 4.624m/s | 4.369m/s | **4.625m/s** |
+| nuked world (12) | 4.087m/s | 4.182m/s | 4.143m/s | **4.250m/s** |
+| both (8) | 7.588m/s | 7.676m/s | 7.631m/s | **7.750m/s** |
 
-HGW wins on every farm and so does per-host placement, which is why the shipped defaults are
-`batchStrategy: "hgw"` and `threadPlacement: "perHost"` ([batchOptions.ts](../src/libraries/batchOptions.ts)).
+The placement is the part that always pays (+3.3% / +2.3% / +1.2% over RAM placement). The shape is
+close to a wash: HGW and HWGW/per-host tie on the purchased farm, and HGW is 1.6% / 1.0% ahead on the
+world and combined farms, where the extra batch per cycle is worth more. HGW also loses its symmetry
+without per-host sizing — `HGW / RAM` is the worst column on the purchased farm — because the fatter grow
+made it size one global count for a farm that cannot use it. So the shipped defaults are
+`batchStrategy: "hgw"` and `threadPlacement: "perHost"`
+([batchOptions.ts](../src/libraries/batchOptions.ts)): best or tied on every farm, never the worst.
 Neither changes what the pipeline does — both change how the same plan is shaped and placed, and both are
-single fields swapped from the bench, so `--hwgw` and `--ram-placement` still run the old combination as a
-comparison.
+single fields swapped from the bench, so `--hwgw` and `--ram-placement` still run the other combination.
+
+**The two top-up knobs now do nothing.** `growThreadsTopUp` and `weakenSecurityTopUp` used to pad the
+thread math by 10% and 1% (`Math.ceil(base * 1.1)`, `ceil(secDelta * 1.01)`). They were compensating for
+the undershoot the three fixes above removed: with exact math and the game clamping money at `moneyMax`
+and security at `minDifficulty`, the surplus threads buy nothing — they only take RAM from batch slots.
+Measured with the paddings off, 0 deviations and exactly 0 residue (`moneyMax - endMoney` and
+`endSecurity - minDifficulty` both 0) on 5 seeds x 3 farms, for all four strategy combinations. They now
+default to 1, meaning "exactly what the formula asks for", and the additive branch in
+`calculateGrowThreads` is gone so 1 means 1; both remain as parameters for deliberate experiments, and a
+value below 1 undershoots. Turning the old defaults back on costs 8-13% of the income, so that is where
+the growth in the table above came from (the single-seed numbers before this change were 4.274 / 4.443 /
+4.534 / 4.770 on the purchased farm).
 
 **`threadPlacement`: size for the weakest worker, then rescale.** Sizing for the weakest worker is safe
 but pessimistic: an op that lands on home does 1.4375x what its thread count assumes, so the farm carries
