@@ -1568,8 +1568,9 @@ export interface TabDefinition {
 
 export interface TabbedLogOptions {
   /**
-   * Build React only for the active tab (faster refresh). Inactive tabs stay empty until
-   * the next render with that tab selected — do not use when users click tabs between renders.
+   * Build React only for the active tab (faster refresh). Tabs the user already visited keep
+   * their last panel mounted, so switching back is instant and never flashes an empty panel;
+   * the main loop re-renders the selected tab right after the click.
    */
   lazyInactivePanels?: boolean
 }
@@ -1704,7 +1705,23 @@ function TabbedLogView(props: TabbedLogViewProps): ReactNode {
     })
   )
 
-  const panelContent = panels[activeId] ?? buildTextBlock(EMPTY_TAB_PLACEHOLDER, layout)
+  // Every built panel stays mounted and inactive ones are hidden, so switching tabs is a
+  // style change instead of a React remount (and never shows an empty panel).
+  const panelChildren: ReactNode[] = []
+  for (const { id } of tabOrder) {
+    const content = id === activeId ? (panels[id] ?? buildTextBlock(EMPTY_TAB_PLACEHOLDER, layout)) : panels[id]
+    if (content === undefined || content === null) continue
+    panelChildren.push(
+      React.createElement(
+        "div",
+        {
+          key: id,
+          style: { display: id === activeId ? "block" : "none", margin: "0", padding: "0" },
+        },
+        content
+      )
+    )
+  }
 
   const panelScroll = React.createElement(
     "div",
@@ -1731,7 +1748,7 @@ function TabbedLogView(props: TabbedLogViewProps): ReactNode {
           : {}),
       },
     },
-    panelContent
+    ...panelChildren
   )
 
   return React.createElement(
@@ -1768,6 +1785,8 @@ export class TabbedScriptLogBuilder {
   private displayTabId: string
   private layout?: Partial<TableLayout>
   private readonly lazyInactivePanels: boolean
+  /** Panels already built for a tab while `lazyInactivePanels` is on, so switching back is free. */
+  private lazyBuiltPanels = new Map<string, ReactNode>()
   private pendingLayoutRefresh = false
   private tailScriptPid?: number
 
@@ -1784,6 +1803,7 @@ export class TabbedScriptLogBuilder {
   reset(): this {
     this.builders.clear()
     this.panelDimensions.clear()
+    this.lazyBuiltPanels.clear()
     this.displayTabId = this.tabOrder[0]?.id ?? ""
     return this
   }
@@ -1792,6 +1812,7 @@ export class TabbedScriptLogBuilder {
   clearPanels(): this {
     this.builders.clear()
     this.panelDimensions.clear()
+    this.lazyBuiltPanels.clear()
     return this
   }
 
@@ -1806,6 +1827,11 @@ export class TabbedScriptLogBuilder {
     for (const id of this.panelDimensions.keys()) {
       if (!keep.has(id)) {
         this.panelDimensions.delete(id)
+      }
+    }
+    for (const id of this.lazyBuiltPanels.keys()) {
+      if (!keep.has(id)) {
+        this.lazyBuiltPanels.delete(id)
       }
     }
     return this
@@ -1954,9 +1980,23 @@ export class TabbedScriptLogBuilder {
 
     const panels: Record<string, ReactNode> = {}
     if (this.lazyInactivePanels) {
+      // Tabs the user already visited keep their last panel so switching back paints
+      // immediately; the main loop refreshes the active one right after the click.
+      for (const [id, node] of this.lazyBuiltPanels) {
+        const builder = this.builders.get(id)
+        if (builder && !builder.isEmpty()) {
+          panels[id] = node
+        } else {
+          this.lazyBuiltPanels.delete(id)
+        }
+      }
       const activeBuilder = this.builders.get(this.displayTabId)
       if (activeBuilder && !activeBuilder.isEmpty()) {
-        panels[this.displayTabId] = activeBuilder.build(layout)
+        const activePanel = activeBuilder.build(layout)
+        panels[this.displayTabId] = activePanel
+        this.lazyBuiltPanels.set(this.displayTabId, activePanel)
+      } else {
+        this.lazyBuiltPanels.delete(this.displayTabId)
       }
     } else {
       for (const { id } of this.tabOrder) {
