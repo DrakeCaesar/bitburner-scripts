@@ -14,6 +14,7 @@
 /dist/
 /playground/dist/
 /src/dnet/solvers/solverWorker.js
+/src/libraries/stock/simWorker.js
 
 # Unified native build (root CMakeLists.txt + CMakePresets.json)
 /cmake-build/

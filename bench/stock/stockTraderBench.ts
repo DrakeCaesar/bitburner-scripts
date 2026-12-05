@@ -79,6 +79,7 @@ const CONFIG_FLAGS: Record<string, ConfigFlagSpec> = {
   "stop-loss": { key: "stopLossPct", kind: "number" },
   "min-shares": { key: "minShares", kind: "number" },
   shorts: { key: "enableShorts", kind: "boolean" },
+  "no4s-cycle-aware": { key: "no4sCycleAware", kind: "boolean" },
 }
 
 interface CliOptions {
@@ -330,6 +331,7 @@ Config overrides (defaults come from src/libraries/stock/config.ts)
   --money-keep <n>          Cash kept back in dollars; the larger reserve wins (default 0)
   --min-shares <n>          Skip orders below this size (default 50)
   --shorts <0|1>            Enable short positions
+  --no4s-cycle-aware <0|1>  Find the market cycle from prices when there is no 4S data (default 1)
   --no4s-entry-edge <f>     Entry threshold when there is no 4S data (default 0.003)
   --no4s-rotation <f>       Rotation hurdle when there is no 4S data (default 64)
   --history-ticks <n>       Updates used to estimate edge and volatility without 4S (default 40)

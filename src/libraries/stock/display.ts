@@ -1,9 +1,11 @@
 import { NS } from "@ns"
 import { col, renderTabbedTailLog, TabbedScriptLogBuilder, W, type TabDefinition } from "@/libraries/scriptLogUiLayout.js"
+import { buildStockChartNode, CHART_HEIGHT_PX, CHART_WIDTH_PX } from "@/libraries/stock/chart.js"
 import { formatSnapshotMoney } from "@/libraries/stock/trader.js"
 import type { StockSymbolSnapshot, StockTraderSnapshot } from "@/libraries/stock/types.js"
 
 export const STOCK_TABS: TabDefinition[] = [
+  { id: "chart", label: "Chart" },
   { id: "overview", label: "Overview" },
   { id: "positions", label: "Positions" },
   { id: "log", label: "Log" },
@@ -97,12 +99,30 @@ function populateLogTab(tabbedLog: TabbedScriptLogBuilder, snapshot: StockTrader
   }
 }
 
+function populateChartTab(tabbedLog: TabbedScriptLogBuilder, snapshot: StockTraderSnapshot): void {
+  const builder = tabbedLog.tab("chart")
+  const chart = snapshot.chart
+  if (!chart) {
+    builder.text("Chart unavailable.")
+    return
+  }
+  builder.react(buildStockChartNode(chart), { widthPx: CHART_WIDTH_PX, heightPx: CHART_HEIGHT_PX })
+  const band = chart.band
+  builder.text(
+    band
+      ? `Backdrop: ${band.seeds} simulated runs x ${band.ticks} updates, ${(band.winRate * 100).toFixed(0)}% finished up. ` +
+          `Live: ${chart.netWorth.length} update${chart.netWorth.length === 1 ? "" : "s"} so far. ${chart.status}`
+      : `Backdrop simulation: ${chart.status}`,
+  )
+}
+
 export async function renderStockTraderDashboard(
   ns: NS,
   tabbedLog: TabbedScriptLogBuilder,
   snapshot: StockTraderSnapshot
 ): Promise<void> {
   tabbedLog.clearPanels()
+  populateChartTab(tabbedLog, snapshot)
   populateOverviewTab(ns, tabbedLog, snapshot)
   populatePositionsTab(ns, tabbedLog, snapshot)
   populateLogTab(tabbedLog, snapshot)

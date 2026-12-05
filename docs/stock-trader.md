@@ -260,6 +260,21 @@ Robustness, seeds 201-260, paired against the v4 rules: $100m (1000 updates) 1.0
 $1t 1.09×, 10 000 updates 1.12×; without 4S at $100m 1.53×. At $1t the market is still the limit
 rather than the rules: about half the money can be placed above the entry bars.
 
+**The refinements were also checked without 4S**, where they were never tuned (the table above only
+measured the cycle-aware estimator on its own). Paired against the same strategy with the three
+refinements switched off, on held-out seeds:
+
+| horizon | v5 / v4 rules (95%) | better on | mean drawdown | worst drawdown |
+|---|---|---|---|---|
+| $250m, 3000 updates, stream 5, 80 seeds | **4.83×** (3.95-5.92) | 77/80 | 11.7% vs 30.5% | 29.6% vs 64.5% |
+| $10b, 3000 updates, seeds 201-300 | **3.76×** (3.27-4.31) | 97/100 | 9.5% vs 23.5% | 33.1% vs 58.6% |
+
+Almost all of it is the cycle-aware estimator: switching only that off costs the same (0.216× at
+$250m). The other two are return-neutral there but improve the deep-10% drawdown — variance drag
+17.1% vs 19.3% with it off, the idle-cash pass 17.1% vs 23.7% — so the package is worth keeping even
+though $250m is far below the capital where the idle pass was tuned. `--no4s-cycle-aware 0` reproduces
+the old estimator.
+
 **Concentration has a tail.** A small account holds one or two companies, so a cycle flip on that
 company hits most of the portfolio: the worst of 100 seeds draws down 28.7% (v3: 10.2%). `maxWeight
 0.6` trades some return for less of this.
@@ -350,6 +365,28 @@ policy rather than part of a config; a line that never traded is labelled `(no t
   comparison against the shipped defaults in the terminal.
 - In game, the trader's Positions tab shows an **Edge** column next to Forecast and Vol, so you can
   see what the script is acting on.
+
+### The in-game Chart tab
+
+The tail window opens on **Chart**, which is the benchmark's picture moved into the game:
+
+- a **backdrop** of 100 simulated runs of the real strategy on the same market model, drawn as a
+  p10–p90 band with the median through it, and the share of runs that finished up;
+- the **live session** on top, one point per stock update, started from the same capital;
+- when the session reaches the end of the band, the backdrop is **re-simulated with twice the
+  horizon** (250 → 500 → … → 4000 updates, i.e. up to 6.7 h of game time) and replaces the old one.
+  Past that the band stops growing and the line simply runs on.
+
+The simulation is a **Web Worker**, not a loop in the trader. Bitburner runs a script's synchronous
+code on the main thread, so a 100-seed Monte Carlo inside the trader would stutter the game and delay
+its own ticks; as a worker it cannot, and it costs **no game RAM** (the generated
+`libraries/stock/simWorker.js` is read as text and run from a blob, never exec'd). Cost measured at 100
+seeds: 2.4 s for 250 updates, 6.6 s for 1000 — which is why the horizon doubles rather than starting
+long.
+
+Two honesty notes. The backdrop models **zero hacking influence** by default: the real effect depends
+on how much of your hacking lands on held companies, so the band is a floor. And it is a simulation
+of the same rules on the same model — a guide to what the session should look like, not a promise.
 
 ## 10. Tuning the config by search
 

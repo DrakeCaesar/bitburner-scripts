@@ -4,6 +4,8 @@ import { parseStockTraderArgs } from "@/libraries/stock/args.js"
 import { mergeStockTraderConfig } from "@/libraries/stock/config.js"
 import { STOCK_TABS, renderStockTraderDashboard } from "@/libraries/stock/display.js"
 import { publishStockInfluence, stockInfluenceFor } from "@/libraries/stock/influence.js"
+import { SimBridge } from "@/libraries/stock/simBridge.js"
+import type { SimJob } from "@/libraries/stock/simTypes.js"
 import {
   collectTraderSnapshot,
   createStockTraderState,
@@ -14,6 +16,17 @@ import {
   runStockTradingTick,
 } from "@/libraries/stock/trader.js"
 import { createTabbedTailLog, openTailLog } from "@/libraries/scriptLogUiLayout.js"
+
+/** Backdrop: how many simulated runs, and the first horizon. Each extension doubles it. */
+const BACKDROP_SEEDS = 100
+const BACKDROP_FIRST_TICKS = 250
+/**
+ * Stop doubling here: 4000 updates is 6.7 h of game time and ~26 s of worker CPU for 100 seeds
+ * (measured: 2.4 s at 250, 6.6 s at 1000). Past it the live line simply runs past the band's end.
+ */
+const BACKDROP_MAX_TICKS = 4000
+/** Samples per curve. ~80 keeps the SVG small however long the horizon gets. */
+const BACKDROP_SAMPLES = 80
 
 async function runLiquidateMode(ns: NS): Promise<void> {
   openTailLog(ns, "WSE Liquidate")
@@ -73,8 +86,33 @@ async function runTradeMode(ns: NS): Promise<void> {
   // A stale broadcast would keep workers pushing forecasts for positions this script no longer manages.
   ns.atExit(() => publishStockInfluence(ns, {}))
 
+  // Backdrop simulation runs in a Web Worker (0 game RAM, off the main thread). The Chart tab draws
+  // its p10-p90 band behind the live session line; when the session outgrows the horizon, a longer
+  // one replaces it.
+  const sim = new SimBridge(ns)
+  ns.atExit(() => sim.dispose())
+  const simJob = (ticks: number, capital: number): SimJob => {
+    const reset = ns.getResetInfo()
+    const merged = mergeStockTraderConfig(config)
+    return {
+      ticks,
+      seeds: BACKDROP_SEEDS,
+      seedStream: 1,
+      capital,
+      config: merged,
+      bitNode: reset.currentNode,
+      ownedSf8: reset.ownedSF.get(8) ?? 0,
+      marketData: hasMarketData(ns),
+      // The real rate depends on how much hacking lands on held companies; 0 is the honest floor.
+      influence: 0,
+      sampleEvery: Math.max(1, Math.ceil(ticks / BACKDROP_SAMPLES)),
+    }
+  }
+
   let sessionStartNetWorth = 0
   let tickCount = 0
+  const netWorthHistory: number[] = []
+  let nextHorizon = BACKDROP_FIRST_TICKS
 
   while (true) {
     try {
@@ -97,6 +135,16 @@ async function runTradeMode(ns: NS): Promise<void> {
       publishStockInfluence(ns, stockInfluenceFor(ns))
 
       const snapshot = collectTraderSnapshot(ns, config, sessionStartNetWorth, tickCount, actions, state)
+      netWorthHistory.push(snapshot.totalNetWorth)
+
+      // First backdrop once there is a starting capital, then one that outgrows the session when the
+      // line reaches the end of the current band.
+      const horizon = sim.band?.ticks ?? 0
+      if (sessionStartNetWorth > 0 && !sim.busy && (horizon === 0 || tickCount >= horizon) && nextHorizon <= BACKDROP_MAX_TICKS) {
+        if (sim.start(simJob(nextHorizon, sessionStartNetWorth))) nextHorizon *= 2
+      }
+      snapshot.chart = { netWorth: netWorthHistory, band: sim.band, status: sim.status }
+
       await renderStockTraderDashboard(ns, tabbedLog, snapshot)
     } catch (err) {
       ns.clearLog()

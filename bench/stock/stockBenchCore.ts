@@ -28,6 +28,7 @@ import {
   StockMarketSim,
   createNsStub,
   mulberry32,
+  randomSeeds,
   type SimTrade,
 } from "./stockMarketModel.js"
 
@@ -424,25 +425,7 @@ export function seedRange(from: number, count: number): number[] {
   return seeds
 }
 
-/**
- * Deterministic pseudo-random seeds: `stream` picks the sequence, `count` how many of it to use.
- * Same stream and count always give the same seeds, and a shorter run is a prefix of a longer one,
- * so raising the count only ever adds markets instead of replacing the sample. Contiguous seeds
- * share too much structure (every run sees market 1, then 2, ...) and a fixed stride keeps whatever
- * correlation the stride has; drawing from a seeded stream avoids both.
- */
-export function randomSeeds(stream: number, count: number): number[] {
-  const rng = mulberry32(Math.max(1, Math.floor(stream) || 1))
-  const seeds: number[] = []
-  const seen = new Set<number>()
-  while (seeds.length < Math.max(0, Math.floor(count))) {
-    const candidate = 1 + Math.floor(rng() * 2_000_000_000)
-    if (seen.has(candidate)) continue
-    seen.add(candidate)
-    seeds.push(candidate)
-  }
-  return seeds
-}
+export { randomSeeds }
 
 export function aggregate(results: readonly BenchResult[]): Aggregate {
   const returns = results.map((r) => r.returnPct)

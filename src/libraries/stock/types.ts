@@ -1,3 +1,5 @@
+import type { StockChartSnapshot } from "./chart.js"
+
 /** TIX API PositionType: Long = "L", Short = "S". */
 export type StockPositionSide = "L" | "S"
 
@@ -36,4 +38,6 @@ export interface StockTraderSnapshot {
   tickCount: number
   lastTickActions: string[]
   configSummary: string
+  /** Backdrop simulation and the session curve, for the Chart tab. */
+  chart?: StockChartSnapshot
 }

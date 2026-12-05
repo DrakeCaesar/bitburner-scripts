@@ -22,6 +22,10 @@ const { bundleSolverWorker } = nodeRequire("./build/bundleSolverWorker.cjs") as 
   bundleSolverWorker: () => string
 }
 
+const { bundleStockSimWorker } = nodeRequire("./build/bundleStockSimWorker.cjs") as {
+  bundleStockSimWorker: () => string
+}
+
 /** Game scripts pushed from src/ — do not download back into data/. */
 function isGameScriptFile(file: string): boolean {
   const lower = file.replace(/\\/g, "/").replace(/^\/+/, "").toLowerCase()
@@ -92,8 +96,34 @@ function solverWorkerBundle(): Plugin {
   }
 }
 
+/** The backdrop simulation worker (read as text, run from a blob by the trader) — same mechanism. */
+function stockSimWorkerBundle(): Plugin {
+  let bundled = bundleStockSimWorker()
+
+  return {
+    name: "stock-sim-worker-bundle",
+    enforce: "pre" as const,
+    buildStart() {
+      bundled = bundleStockSimWorker()
+    },
+    configureServer(server: ViteDevServer) {
+      server.watcher.on("change", (file: string) => {
+        const norm = file.replace(/\\/g, "/")
+        if (!norm.includes("/src/libraries/stock/")) return
+        if (norm.endsWith("/simWorker.js")) return
+        bundled = bundleStockSimWorker()
+      })
+    },
+    transform(code: string, id: string) {
+      const norm = id.replace(/\\/g, "/")
+      if (!norm.endsWith("/libraries/stock/simWorker.js")) return
+      return { code: bundled, map: null }
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [solverWorkerBundle(), bitburnerImportPaths()],
+  plugins: [solverWorkerBundle(), stockSimWorkerBundle(), bitburnerImportPaths()],
   server: {
     watch: {
       ignored: ["**/ipvgo-engine/**"],
