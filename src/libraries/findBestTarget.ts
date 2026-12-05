@@ -9,13 +9,6 @@ import { col, W, type ReactTableConfig } from "./scriptLogUiLayout.js"
 import { getEffectiveMaxRam } from "./ramUtils.js"
 import { analyzeServerThresholds, type ThresholdComparisonRow } from "./thresholdSearch.js"
 
-export { analyzeServerThresholds } from "./thresholdSearch.js"
-export type {
-  AnalyzeServerThresholdsOptions,
-  ServerThresholdAnalysis,
-  ThresholdComparisonRow,
-} from "./thresholdSearch.js"
-
 const DEFAULT_PROFITABILITY_TABLE_ROWS = 20
 
 const PROFIT_WITH_PREP_COL = 4

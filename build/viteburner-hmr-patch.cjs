@@ -23,6 +23,25 @@ function fixGamePaths(content) {
     .replace(/(\/libraries\/[^'"]+)\.ts(?=['"])/g, "$1.js")
 }
 
+/**
+ * The game's RAM calculator queues the source of an `export ... from` re-export verbatim and then
+ * looks it up as a file name: `otherScripts.get("/libraries/foo.js")`. Script names are stored
+ * without a leading slash, so the lookup misses and every importer fails with
+ * `"/libraries/foo.js" does not exist on server: home` — while the file is right there. Imports are
+ * resolved properly; re-exports are not. Nothing in the upload path can fix that, so report it.
+ */
+const RE_EXPORT_RE = /\bexport\s*(?:\*(?:\s+as\s+[\w$]+)?|\{[^}]*\})\s*from\s*(["'])([^"']+)\1/g
+
+function findRawReExports(content) {
+  const found = []
+  for (const match of content.matchAll(RE_EXPORT_RE)) {
+    const spec = match[2]
+    if (/^(https?:)?\/\//.test(spec)) continue
+    found.push(spec)
+  }
+  return found
+}
+
 function viteIdToProjectFile(server, id) {
   const root = slash(resolve(server.config.root))
   let normalized = slash(id).replace(/\?.*$/, "")
@@ -194,7 +213,23 @@ function applyViteburnerHmrPatch() {
 
   WsAdapter.prototype.fixImport = function fixImport(content, data, serverName) {
     const fixed = originalFixImport.call(this, content, data, serverName)
-    return fixGamePaths(fixed)
+    const withGamePaths = fixGamePaths(fixed)
+
+    const reExports = findRawReExports(withGamePaths)
+    if (reExports.length) {
+      this.reportedReExports ??= new Set()
+      const key = `${data.file}:${reExports.join(",")}`
+      if (!this.reportedReExports.has(key)) {
+        this.reportedReExports.add(key)
+        logger.error(
+          `sync problem ${data.file}: re-exports ${reExports.map((spec) => `"${spec}"`).join(", ")}. ` +
+            `The game does not resolve a re-export's source, so RAM calculation fails with ` +
+            `"does not exist on server" even when the file is uploaded. Use import + export.`
+        )
+      }
+    }
+
+    return withGamePaths
   }
 
   WsAdapter.prototype.fetchModule = async function fetchModule(data) {
@@ -264,4 +299,4 @@ function applyViteburnerHmrPatch() {
   }
 }
 
-module.exports = { applyViteburnerHmrPatch }
+module.exports = { applyViteburnerHmrPatch, findRawReExports }

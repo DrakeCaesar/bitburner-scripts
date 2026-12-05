@@ -7,11 +7,11 @@ export const KOTH_GAUSS_WIDTH_LENGTH_OFFSET = 2
 export const KOTH_GAUSS_WIDTH_PLUS = 1
 export const SOLVER_MAX_PROBES = 600
 
-export { DEFAULT_LADDER_SNIPE_TUNING, TUNED_LADDER_SNIPE_DIFF60, type LadderSnipeTuning } from "./tuning.js"
-export { runSolverCoreLadderSnipe } from "./ladderSnipeSolver.js"
-
 import { runSolverCoreLadderSnipe } from "./ladderSnipeSolver.js"
 import { TUNED_LADDER_SNIPE_DIFF60, type LadderSnipeTuning } from "./tuning.js"
+
+export { TUNED_LADDER_SNIPE_DIFF60 }
+export type { LadderSnipeTuning }
 
 export const STOP_PROBE = Symbol("koth-stop-probe")
 

@@ -89,14 +89,14 @@ This section documents a real failure mode: RAM calculation (and runtime imports
 **Do not**
 
 - Put `"/src/libraries/..."` in import strings — that is not a path on `home`.
-- Rely on path rewrites fixing `export { } from "..."` — use a direct import and export, or import from the module consumers need.
+- Re-export (`export { x } from "..."`, `export * from "..."`) from a synced module. This is a game bug, not a path problem: for an `import` the game calls `getModuleScript`, which resolves the specifier and strips a leading `/`, so `"/libraries/x.js"` finds `libraries/x.js`. For a **re-export it pushes the specifier verbatim** into the module queue (`RamCalculations.ts`, the `ExportNamedDeclaration` visitor) and then does `otherScripts.get("/libraries/x.js")` against a map keyed by bare paths — which always misses. The script then cannot calculate RAM even though the file is on `home`. Write the import and export separately (`import { x } from "./x.js"` + `export { x }`): the import resolves normally and the export needs no lookup.
 - Assume renaming a source file fixes game errors without a full resync (`u` in viteburner) — stale `.js` on `home` may still reference old paths.
 - Use `sourcemap: "inline"` for synced scripts unless you have a specific reason (this repo uses `sourcemap: false` in `viteburner` config).
 
 **Do**
 
 - Use `@/` or relative `./` imports with a `.js` extension in TypeScript source.
-- Import constants from the defining module (e.g. `OFFICE_FUND_BUFFER` from `farmland.js`) instead of re-exporting through another file unless necessary.
+- Import constants from the defining module (e.g. `OFFICE_FUND_BUFFER` from `farmland.js`) instead of re-exporting through another file. `build/viteburner-hmr-patch.cjs` logs `sync problem <file>: re-exports ...` while uploading one, because nothing downstream can make it work.
 - Keep dynamic `import()` relative when possible; the `bitburnerImportPaths` plugin in `vite.config.ts` still normalizes `/src/libraries/` → `/libraries/` and `.ts` → `.js` in emitted code for cases viteburner does not fix.
 - After changing `vite.config.ts`, **restart** `pnpm run dev`, then press **`u`** for a full upload.
 - If debugging, check synced files on `home` (e.g. `libraries/corporation/office.js`) for leftover `/src/` or `.ts` in import/export strings. Remove a stray `home/src/` folder if created during experiments.
@@ -113,6 +113,21 @@ Cannot calculate RAM usage of corporation.js. Reason: "/src/libraries/corporatio
 ```
 
 Typical causes: unrewritten `export { } from "/src/.../farmland.ts"` in uploaded JS, or dynamic `import("/src/.../farmland.ts")`, often after switching to `@/` without the Vite plugin or before removing re-exports.
+
+**When the path is right but the file is still missing**
+
+```
+Cannot calculate RAM usage of batch.js. Reason: "/libraries/thresholdSearch.js" does not exist on server: home
+```
+
+`/libraries/thresholdSearch.js` is exactly where `src/libraries/thresholdSearch.ts` belongs, so the rewrite is
+fine. Two causes, told apart by `cat libraries/thresholdSearch.js` on `home`:
+
+- **The file is there** → something re-exports it (see the `export { } from` rule above). A re-export source is
+  never resolved, so the message quotes the specifier as written — leading `/` and all — while an `import` of
+  the same path recurses into the file happily. Fix the source; re-uploading cannot help.
+- **The file is not there** → the module never reached `home`: a watcher event that never fired, or an upload
+  that failed. Press **`u`** in the `pnpm run dev` terminal for a full upload.
 
 ### Script entry points
 
@@ -456,8 +471,8 @@ The model is a port of the game (`Hacking.ts`, `Server/formulas/grow.ts`, `Serve
 `ns.hack/grow/weaken`), while the pipeline itself is not reimplemented: `calculateBatchThreads`,
 `calculateBatchTimings`, `analyzeServerThresholds`, `prepareServerMultiNode` and `executeBatches` are
 the shipped functions, run through a fake `NS`. (`analyzeServerThresholds` lives in
-`libraries/thresholdSearch.ts`, re-exported by `findBestTarget.ts`, so the bench runs the search without
-pulling in the tail-UI imports.) `exec` schedules an operation for `now + duration + additionalMsec`,
+`libraries/thresholdSearch.ts` and the bench imports it from there, so the search runs without pulling in
+the tail-UI imports `findBestTarget.ts` needs.) `exec` schedules an operation for `now + duration + additionalMsec`,
 keeps the RAM reserved until it lands, applies the effect in finish order, writes `ns.hack`'s return into
 port 21 (capacity 50, oldest dropped), and the clock only moves when the batch code sleeps. The hack roll
 is keyed by pid rather than drawn from one stream, so two runs of the same scenario agree operation by
