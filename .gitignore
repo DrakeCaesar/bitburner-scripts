@@ -60,6 +60,9 @@ build/Debug/
 /bench/dnet/labyrinthBenchCore.mjs
 /bench/batch/batchSimCore.mjs
 
+# Bundled from the bitburner-src checkout by build/ram/bundle.cjs (pnpm run ram).
+/build/ram/core.cjs
+
 NetScriptDefinitions.d.ts
 
 # https://github.com/github/gitignore/blob/main/Node.gitignore

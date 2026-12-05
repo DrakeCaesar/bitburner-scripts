@@ -1,0 +1,69 @@
+# Bitburner RAM
+
+Shows what the game will charge for your scripts, computed by **the game's own calculator** (bundled
+from `bitburner-src`), not by a re-implementation.
+
+## What you see
+
+**In the editor margin**, for any file under `src/` — here `src/stockTrader.ts`:
+
+```
+  35.55 GB │ /**
+           │  * Stock trader: allocate by the edge that will be left …
+           │  */
+           │ import { NS } from "@ns"
+           │
+   1.75 GB │ import { … } from "./libraries/batchCalculations.js"
+           │ import { … } from "./libraries/stock/config.js"
+           │ …
+  25.10 GB │ import { … } from "./libraries/stock/trader.js"
+```
+
+- the **total** on the first line (green, bold);
+- the RAM each **`import` brings in**, including that module's own imports (**blue**);
+- the RAM each **line of this file** adds to the bill (**blue** too — it is the same kind of number:
+  what this file makes the script pay);
+- `↳` on a line that calls something already paid for (grey) — hover it to see where the charge is;
+- every other line gets an empty cell, so the column stays aligned.
+
+An import statement can never own a charge: the game's walker does not descend into
+`ImportDeclaration` at all, so a binding is not a reference. Blue therefore means "this is where the
+script pays for it", never "this is mentioned here".
+
+A name costs its RAM **once per script**, at its first reference — so the number next to a line is the
+same number the type definitions report (`@remarks — RAM cost: 2 GB`), and the `↳` lines cost
+nothing. Hover anything for the names behind it. The status bar shows the active file's total; the
+sidebar shows the whole tree.
+
+**In the Explorer sidebar** ("Bitburner RAM"): every entry script by cost, expanding into the modules
+it pulls in, expanding into the functions that cost RAM. Clicking a row opens the file at the charge.
+
+## Settings
+
+| Setting                        | Default |                                                                             |
+| ------------------------------ | ------- | --------------------------------------------------------------------------- |
+| `bitburnerRam.sf4`             | `3`     | Source-File 4 level. With none, the game charges Singularity functions 16x. |
+| `bitburnerRam.bitNode`         | `1`     | BN4 removes the Singularity surcharge.                                      |
+| `bitburnerRam.showTotal`       | `true`  | Total on line 1.                                                            |
+| `bitburnerRam.showImportCosts` | `true`  | Per-import subtree cost.                                                    |
+| `bitburnerRam.showLineCosts`   | `true`  | Per-line cost.                                                              |
+| `bitburnerRam.reserveColumn`   | `true`  | Pad every line so the column is aligned instead of ragged.                  |
+
+## Why the numbers are exact
+
+The hard part is the walk: `RamCalculations.ts` builds a pessimistic dependency graph over every
+`Identifier` node of every reachable module, then charges each name once. That is why a `{ window: 20 }`
+object key costs 25 GB, and why a hand-rolled preview drifts. This extension ships that file, compiled
+from a `bitburner-src` checkout, and feeds it the same per-module JavaScript Viteburner uploads.
+
+The bundle is built when the extension is packaged, so the version it reports (`bitburner-src@<commit>`,
+shown in the status bar tooltip) is fixed at install time. Rebuild with `pnpm ram:extension` to follow a
+newer game.
+
+## Commands
+
+- **Bitburner RAM: Refresh** — rebuild everything (also the way to pick up a new game checkout).
+- **Bitburner RAM: Copy report for this file** — the module tree as text.
+
+Requires a workspace with `src/` and a `pnpm run dev` (Viteburner) layout. The CLI equivalent is
+`pnpm ram <name> --lines`.

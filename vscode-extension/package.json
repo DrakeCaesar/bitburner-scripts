@@ -1,0 +1,92 @@
+{
+  "name": "bitburner-ram",
+  "displayName": "Bitburner RAM",
+  "description": "Shows what the Bitburner game will charge for each script, using the game's own RAM calculator — in the editor margin and in a sidebar tree.",
+  "version": "0.2.0",
+  "publisher": "local",
+  "private": true,
+  "license": "ISC",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "id": "bitburnerRam.scripts",
+          "name": "Bitburner RAM"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "bitburnerRam.refresh",
+        "title": "Refresh",
+        "category": "Bitburner RAM",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "bitburnerRam.copyReport",
+        "title": "Copy report for this file",
+        "category": "Bitburner RAM"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "bitburnerRam.refresh",
+          "when": "view == bitburnerRam.scripts",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Bitburner RAM",
+      "properties": {
+        "bitburnerRam.sf4": {
+          "type": "number",
+          "enum": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "default": 3,
+          "markdownDescription": "Source-File 4 level. With none, the game charges Singularity functions **16x** (level 1: 4x, level 2+: 1x). This is the only environmental input to RAM cost."
+        },
+        "bitburnerRam.bitNode": {
+          "type": "number",
+          "default": 1,
+          "markdownDescription": "BitNode number. BN4 removes the Singularity surcharge, like SF4 level 2."
+        },
+        "bitburnerRam.showTotal": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the script's total RAM at the start of its first line."
+        },
+        "bitburnerRam.showImportCosts": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show, next to each `import`, how much RAM that import brings in (its whole subtree)."
+        },
+        "bitburnerRam.showLineCosts": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the RAM each line of the current file charges."
+        },
+        "bitburnerRam.reserveColumn": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Pad every line so the margin column stays aligned. Turn off to leave lines without a cost unindented."
+        }
+      }
+    }
+  }
+}

@@ -6,7 +6,12 @@ import tseslint from "typescript-eslint"
 export default tseslint.config(
   {
     ignores: [
-      "build/**",
+      // Legacy bundlers and watch scripts. `build/**` would also prune build/ram, which is linted.
+      "build/*.js",
+      "build/*.cjs",
+      "build/*.mjs",
+      "build/.cmake/**",
+      "build/_deps/**",
       "dist/**",
       "ideas/**",
       "node_modules/**",
@@ -23,6 +28,9 @@ export default tseslint.config(
       "bench/koth/kingOfTheHillBench.mjs",
       "bench/koth/kingOfTheHillCore.mjs",
       "bench/stock/stockTraderBench.mjs",
+      "build/ram/core.cjs",
+      // `core.js` is the bundle entry; esbuild replaces these two defines.
+      "build/ram/core.js",
     ],
   },
   js.configs.recommended,
@@ -73,10 +81,21 @@ export default tseslint.config(
     files: ["bench/**/*.{js,mjs,ts}", "webui/**/*.js"],
     languageOptions: { globals: globals.browser },
   },
-  // Node-side tooling: the engine, the bench CLIs and build scripts.
+  // Node-side tooling: the engine, the bench CLIs, the RAM tool and the extension host.
   {
-    files: ["bench/**/*.{js,mjs}", "docs/**/*.{js,mjs}", "ipvgo-engine/**/*.{js,mjs,cjs}", "*.{js,mjs,cjs}"],
+    files: [
+      "bench/**/*.{js,mjs}",
+      "docs/**/*.{js,mjs}",
+      "build/ram/**/*.{js,cjs}",
+      "vscode-extension/**/*.js",
+      "ipvgo-engine/**/*.{js,mjs,cjs}",
+      "*.{js,mjs,cjs}",
+    ],
     languageOptions: { globals: globals.node },
+    rules: {
+      // These are CommonJS entry points, not TypeScript modules.
+      "@typescript-eslint/no-require-imports": "off",
+    },
   },
   // Type-aware linting for everything the TS project covers. kingOfTheHillBench.ts is only
   // ever run through esbuild, so it stays out of tsconfig and needs a default project.

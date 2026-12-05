@@ -18,11 +18,18 @@ Interactive shells are unaffected: `fnm env` prepends its multishell dir, which 
 ### Development and file sync
 
 - `pnpm run dev` — Runs **viteburner**, which connects to the game, compiles TypeScript, and syncs scripts with hot reload. **Assume this is always running** — edits in `src/` appear in the game automatically; no manual copy step is needed.
+- `pnpm run ram` — Prints the RAM the game would charge for every entry script, straight out of `bitburner-src` (see [docs/ram-usage.md](./ram-usage.md)). Add a name filter for one script, `--lines` for per-line attribution, `--all` for libraries.
+- `pnpm run ram:extension` — Packages the VS Code extension in `vscode-extension/` (margin column, sidebar tree, status bar) into `dist/bitburner-ram-<version>.vsix`.
+- `pnpm run ram:test` — The RAM invariants plus a fake-editor run of the packaged extension.
 
 ### Code quality
 
 - `pnpm run lint` — Run prettier, eslint, and sort-package-json (auto-fixes)
 - ESLint uses the flat config in `eslint.config.mjs`. `src/` and the bench TS cores are linted type-aware (TS project service), Node tooling gets Node globals, and prettier runs last as an ESLint rule. A new file that needs type info but sits outside `tsconfig.json` must be added to its `include` or to the config's `allowDefaultProject`.
+
+### RAM cost
+
+`pnpm run ram` is the local answer to "what will `mem` say?". It bundles the game's own `RamCalculations.ts` from the `bitburner-src` checkout (default `../bitburner-src`, override with `BITBURNER_SRC`) — the walker, the cost table and the module resolution are the game's, not a copy — and feeds it the same per-module JavaScript viteburner uploads. `--sf4`/`--bn` set the only environmental input, the Singularity surcharge. Never reimplement the walk: a hand-rolled copy is what makes third-party RAM previews drift and over-report.
 
 ### Legacy watch scripts
 
@@ -45,6 +52,8 @@ This repository contains scripts for the Bitburner programming game. Scripts run
   - `bench/batch/` — batch simulator (HWGW and HGW): the shipped batch pipeline against simulated servers
   - `bench/scratch/` — one-off sims and coding-contract solvers, not wired to any script
 - `build/` — Bundlers and watch/sync tooling
+  - `build/ram/` — the RAM reporter: bundles the game's calculator, reports per-script/per-module/per-line costs, and packages the editor extension
+- `vscode-extension/` — the "Bitburner RAM" extension: a presentation layer over `build/ram` (no RAM logic of its own)
 - `docs/` — Markdown documentation, including this guide
 - `webui/` — Shared UI kit (`toolUi.css`, `toolUi.js`) linked by every browser tool
 - `index.html` — landing page for the local HTML tools
@@ -92,7 +101,7 @@ This section documents a real failure mode: RAM calculation (and runtime imports
 - Re-export (`export { x } from "..."`, `export * from "..."`) from a synced module. **ESLint rejects it**: `no-restricted-syntax` in `eslint.config.mjs` fails on `ExportAllDeclaration` and on a `ExportNamedDeclaration` with a source (type-only re-exports excepted), so it shows as you type and again in `pnpm run lint`. This is a game bug, not a path problem: for an `import` the game calls `getModuleScript`, which resolves the specifier and strips a leading `/`, so `"/libraries/x.js"` finds `libraries/x.js`. For a **re-export it pushes the specifier verbatim** into the module queue (`RamCalculations.ts`, the `ExportNamedDeclaration` visitor) and then does `otherScripts.get("/libraries/x.js")` against a map keyed by bare paths — which always misses. The script then cannot calculate RAM even though the file is on `home`. Write the import and export separately (`import { x } from "./x.js"` + `export { x }`): the import resolves normally and the export needs no lookup.
 - Assume renaming a source file fixes game errors without a full resync (`u` in viteburner) — stale `.js` on `home` may still reference old paths.
 - Use `sourcemap: "inline"` for synced scripts unless you have a specific reason (this repo uses `sourcemap: false` in `viteburner` config).
-- Reference `document` or `window` by name in a synced module. `RamCalculations.ts` charges `RamCostConstants.Dom` — **25 GB each**, once per script, for the first identifier with that name it finds anywhere in the module graph, whether or not the code that uses it ever runs. That is a quarter of `home`'s starting RAM, so it matters early in a BitNode. The walker visits **every `Identifier` node**, so the name must not appear as an object key, a property or a local variable either: `{ window: 20 }`, `options.window` and `const window = new FloatingWindow(...)` each cost the full 25 GB, while `eval("window")` costs nothing (it is a string literal) and type positions are erased. Use `domDocument()` from [libraries/domAccess.ts](./../src/libraries/domAccess.ts) for the one object with no free equivalent; everything the UI needs from `window` is a plain global — `requestAnimationFrame`, `cancelAnimationFrame`, `getComputedStyle`, `innerWidth`, `innerHeight`, `addEventListener`, `dispatchEvent` — and React is `globalThis.React` (set in `src/index.tsx`). Name locals and properties for what they are (`floatWindow`, `panel`, `scoreWindow`), never `window`. Audited over the emitted JS of every import graph: **all 42 entry scripts are at 0 GB**.
+- Reference `document` or `window` by name in a synced module. `RamCalculations.ts` charges `RamCostConstants.Dom` — **25 GB each**, once per script, for the first identifier with that name it finds anywhere in the module graph, whether or not the code that uses it ever runs. That is a quarter of `home`'s starting RAM, so it matters early in a BitNode. The walker visits **every `Identifier` node**, so the name must not appear as an object key, a property or a local variable either: `{ window: 20 }`, `options.window` and `const window = new FloatingWindow(...)` each cost the full 25 GB, while `eval("window")` costs nothing (it is a string literal) and type positions are erased. Use `domDocument()` from [libraries/domAccess.ts](./../src/libraries/domAccess.ts) for the one object with no free equivalent; everything the UI needs from `window` is a plain global — `requestAnimationFrame`, `cancelAnimationFrame`, `getComputedStyle`, `innerWidth`, `innerHeight`, `addEventListener`, `dispatchEvent` — and React is `globalThis.React` (set in `src/index.tsx`). Name locals and properties for what they are (`floatWindow`, `panel`, `scoreWindow`), never `window`. Audited over the emitted JS of every import graph: **no script pays it**. Re-check with `pnpm run ram --all --entries` — any `dom` row is a regression.
 
 **Do**
 
