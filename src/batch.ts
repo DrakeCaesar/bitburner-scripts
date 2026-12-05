@@ -1,5 +1,10 @@
 import { NS } from "@ns"
-import { copyRequiredScripts, killOtherInstances, prepareServerMultiNode } from "./libraries/batchCalculations.js"
+import {
+  calculateBatchSteal,
+  copyRequiredScripts,
+  killOtherInstances,
+  prepareServerMultiNode,
+} from "./libraries/batchCalculations.js"
 import {
   calculateBatchThreads,
   calculateBatchTimings,
@@ -13,7 +18,7 @@ import {
   buildThresholdComparisonTableConfig,
   findBestTarget,
 } from "./libraries/findBestTarget.js"
-import { sumBatchWorkerRam, getEffectiveMaxRam } from "./libraries/ramUtils.js"
+import { sumBatchWorkerRam, getEffectiveMaxRam, getThreadMathCores } from "./libraries/ramUtils.js"
 import { DEFAULT_BATCH_OPTIONS, type BatchOptions } from "./libraries/batchOptions.js"
 import type { ReactTableConfig } from "./libraries/scriptLogUiLayout.js"
 import {
@@ -107,7 +112,7 @@ export async function main(ns: NS) {
     const ramThreshold = options.ramThreshold
     const nodeRamLimit = Math.min(...nodes.map((node) => getEffectiveMaxRam(ns, node, options.homeReserveGb)))
 
-    const myCores = ns.getServer(nodes[0]).cpuCores
+    const myCores = getThreadMathCores(ns, nodes, options)
     killAllHackingScriptsOnNodes(ns, nodes)
     const target = await findBestTarget(
       ns,
@@ -238,7 +243,7 @@ export async function main(ns: NS) {
     const lastOperationFinishTime = timings.weakenTime + 2 * timings.effectiveBatchDelay + lastBatchOffset
     const predictedBatchCycleTime = lastOperationFinishTime
     const targetMaxMoney = ns.getServerMaxMoney(target.serverName)
-    const moneyPerBatch = targetMaxMoney * (1 - threads.actualThreshold)
+    const moneyPerBatch = calculateBatchSteal(ns, server, player, threads.hackThreads, threads.actualThreshold, options)
     const totalMoneyPerCycle = moneyPerBatch * batches
     const moneyPerSecond = predictedBatchCycleTime > 0 ? (totalMoneyPerCycle / predictedBatchCycleTime) * 1000 : 0
 

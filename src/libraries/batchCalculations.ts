@@ -1,7 +1,7 @@
 import { NS, Person, Player, Server } from "@ns"
 import { crawl } from "./crawl.js"
 import { DEFAULT_BATCH_OPTIONS, resolveBatchOptions, type BatchOptions } from "./batchOptions.js"
-import { getAvailableRam, getEffectiveMaxRam } from "./ramUtils.js"
+import { getAvailableRam, getEffectiveMaxRam, getThreadMathCores } from "./ramUtils.js"
 import { buildTable, type TableConfig } from "./tableBuilder.js"
 /**
  * Calculate XP gained from a hacking operation (hack/grow/weaken)
@@ -158,6 +158,25 @@ export function calculateGrowThreads(
   }
 }
 
+/**
+ * Money one batch takes. The threshold asks for `moneyMax * (1 - hackThreshold)`; the hack threads
+ * are floored, so the batch really steals `hackThreads * hackPercent * moneyMax`, up to one thread
+ * less. `scoreThreadFloor` prices the batch by the second number.
+ */
+export function calculateBatchSteal(
+  ns: NS,
+  server: Server,
+  player: Person,
+  hackThreads: number,
+  hackThreshold: number,
+  options: BatchOptions = DEFAULT_BATCH_OPTIONS
+): number {
+  const moneyMax = server.moneyMax ?? 0
+  if (!options.scoreThreadFloor) return moneyMax * (1 - hackThreshold)
+  const hackPercent = ns.formulas.hacking.hackPercent(server, player)
+  return Math.min(moneyMax, hackThreads * hackPercent * moneyMax)
+}
+
 export function getDelta(opTime: number, index: number) {
   return opTime / (2.5 + 2 * index)
 }
@@ -269,7 +288,7 @@ export async function prepareServerMultiNode(
     return { totalTime: 0, iterationDetails: [] }
   }
 
-  const myCores = ns.getServer(nodes[0]).cpuCores
+  const myCores = getThreadMathCores(ns, nodes, options)
   const growScriptRam = ns.getScriptRam("/hacking/grow.js")
   const weakenScriptRam = ns.getScriptRam("/hacking/weaken.js")
 
@@ -655,14 +674,27 @@ export async function prepareServerMultiNode(
 
       // Update simulated state with actual distributed threads
       if (actualGrowThreads > 0) {
-        const simServer = { ...server, hackDifficulty: simSec, moneyAvailable: simMoney }
-        const growMultiplier = ns.formulas.hacking.growPercent(simServer, actualGrowThreads, player, myCores)
-        simMoney = Math.min(moneyMax, simMoney * growMultiplier)
-        const growSecurityIncrease = ns.growthAnalyzeSecurity(actualGrowThreads, undefined, myCores)
-        simSec += growSecurityIncrease
+        const iterationServer = { ...server, hackDifficulty: simSec, moneyAvailable: simMoney }
+        if (options.prepGrowRamp) {
+          // The game applies each node's grow in turn, and every grow fortifies the server before
+          // the next one is computed, so later threads grow against higher security.
+          for (const capacity of nodeCapacities) {
+            if (capacity.growThreads <= 0) continue
+            const chunkCores = ns.getServer(capacity.name).cpuCores
+            const chunkServer = { ...server, hackDifficulty: simSec, moneyAvailable: simMoney }
+            const chunkGrowth = ns.formulas.hacking.growPercent(chunkServer, capacity.growThreads, player, chunkCores)
+            simMoney = Math.min(moneyMax, simMoney * chunkGrowth)
+            simSec += ns.growthAnalyzeSecurity(capacity.growThreads, undefined, chunkCores)
+          }
+        } else {
+          const growMultiplier = ns.formulas.hacking.growPercent(iterationServer, actualGrowThreads, player, myCores)
+          simMoney = Math.min(moneyMax, simMoney * growMultiplier)
+          const growSecurityIncrease = ns.growthAnalyzeSecurity(actualGrowThreads, undefined, myCores)
+          simSec += growSecurityIncrease
+        }
 
         // Calculate and track XP gain from grow
-        const growXp = calculateOperationXp(simServer, player, actualGrowThreads, ns)
+        const growXp = calculateOperationXp(iterationServer, player, actualGrowThreads, ns)
         xpKahan = kahanAdd(xpKahan, growXp)
         player = updatePlayerWithXp(player, growXp, ns)
       }

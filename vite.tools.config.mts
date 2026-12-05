@@ -98,6 +98,7 @@ export default defineConfig({
         index: resolve(repoRoot, "index.html"),
         stock: resolve(repoRoot, "bench/stock/stockTraderViz.html"),
         koth: resolve(repoRoot, "bench/koth/kingOfTheHillViz.html"),
+        batch: resolve(repoRoot, "bench/batch/batchSimViz.html"),
         // The IPvGO bench page is emitted by benchAlias() under bench/, not as a rollup input:
         // it is a self-contained page whose script the server owns.
       },

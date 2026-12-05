@@ -67,6 +67,17 @@
       <div class="meta">run: <code>pnpm run tools</code> | solver edits reload the page</div>
     </a>
 
+    <a class="tool" href="./bench/batch/batchSimViz.html">
+      <div class="name">Batch (HWGW) simulator</div>
+      <div class="desc">
+        The shipped batch pipeline against simulated servers: predicted vs simulated cycle time, hack
+        income, and money/security curves for the cycle. Checkboxes toggle the three model fixes the CLI
+        found (weakest-worker core sizing, the floored hack threads, the prep grow ramp) and the table
+        compares every combination.
+      </div>
+      <div class="meta">run: <code>pnpm run tools</code> | CLI: <code>pnpm run test:batch</code></div>
+    </a>
+
     <a class="tool" href="/bench">
       <div class="name">IPvGO engine bench</div>
       <div class="desc">

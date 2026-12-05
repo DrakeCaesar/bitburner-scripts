@@ -14,7 +14,26 @@ export interface BatchOptions {
   prepParallelRamFraction: number
   /** Milliseconds between HWGW operations within a batch. */
   batchDelay: number
+  /**
+   * Which worker's core count sizes the weaken/grow threads. The game applies the *running* host's
+   * cores, so "primary" (nodes[0], the old behaviour) under-sizes the work a 1-core cloud server
+   * does; "weakest" uses the minimum across the batch nodes, which holds on any host.
+   */
+  coreSizing: CoreSizing
+  /**
+   * Price a batch by the money its floored hack threads can actually take
+   * (`hackThreads × hackPercent × moneyMax`) instead of `moneyMax × (1 - threshold)`, which claims
+   * up to one thread's worth more than the batch can steal.
+   */
+  scoreThreadFloor: boolean
+  /**
+   * Prep dry run: apply the grow chunks one after another, each fortifying before the next lands,
+   * the way `processSingleServerGrowth` does, instead of one multiplier at the starting security.
+   */
+  prepGrowRamp: boolean
 }
+
+export type CoreSizing = "primary" | "weakest"
 
 export const DEFAULT_HOME_RESERVE_GB = 150
 export const DEFAULT_GROW_THREADS_TOP_UP = 1.1
@@ -32,6 +51,9 @@ export const DEFAULT_BATCH_OPTIONS: BatchOptions = {
   maxParallelBatches: DEFAULT_MAX_PARALLEL_BATCHES,
   prepParallelRamFraction: DEFAULT_PREP_PARALLEL_RAM_FRACTION,
   batchDelay: DEFAULT_BATCH_DELAY_MS,
+  coreSizing: "primary",
+  scoreThreadFloor: false,
+  prepGrowRamp: false,
 }
 
 export function resolveBatchOptions(partial?: Partial<BatchOptions>): BatchOptions {

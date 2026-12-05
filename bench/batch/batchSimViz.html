@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Batch (HWGW) simulator</title>
+    <link rel="stylesheet" href="../../webui/toolUi.css" />
+    <style>
+      /* Page-specific layout only; the shared kit (webui/toolUi.css) carries the shell. */
+      canvas {
+        width: 100%;
+        display: block;
+        background: #101010;
+        border: 1px solid var(--line-soft);
+      }
+      #moneyChart {
+        height: 220px;
+      }
+      #securityChart {
+        height: 170px;
+      }
+      .chartHead {
+        color: var(--text);
+        font-size: 12px;
+        margin: 8px 0 3px;
+      }
+      .chartHead .dim {
+        color: var(--dim);
+      }
+      /* The results table doubles as the chart legend: the swatch lives in the variant cell, so the
+         colour never drifts away from its name the way a separate swatch column does. */
+      .swatch {
+        display: inline-block;
+        width: 16px;
+        height: 3px;
+        margin-right: 6px;
+        vertical-align: middle;
+      }
+      #variantTable tr.off {
+        opacity: 0.45;
+      }
+      #variantTable tr.off .swatch {
+        background: var(--dim) !important;
+      }
+      #variantTable tr.current td {
+        background: var(--selected-bg);
+        font-weight: bold;
+      }
+      #variantTable button {
+        height: 18px;
+        padding: 0 6px;
+        font-size: 11px;
+        line-height: 16px;
+      }
+      section {
+        margin-bottom: 10px;
+      }
+      .hidden {
+        display: none;
+      }
+      /* The status text is one line: the header's long description should wrap first. */
+      header .pill {
+        flex: 0 0 auto;
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Batch (HWGW) simulator</h1>
+      <span class="sub">
+        The shipped batch pipeline (src/libraries/batchExecution.ts) against a simulated server farm built from the
+        game's own formulas. Every number on this page is predicted -> simulated, the way batch.ts prints its Results
+        tab.
+      </span>
+      <span id="status" class="pill dim">ready</span>
+    </header>
+
+    <main>
+      <section>
+        <h2>Scenario</h2>
+        <div class="fields">
+          <label class="field"
+            ><span>Target</span
+            ><select id="target"></select
+          ></label>
+          <label class="field"
+            ><span>Hack level</span><input id="level" type="text" inputmode="numeric" placeholder="200"
+          /></label>
+          <label
+            class="field"
+            title="Start the target at 50% money and full security, then run the script's own prep estimate and prep execution before the batch cycle."
+          >
+            <span>Prep first</span>
+            <span class="fieldToggle"><input id="prep" type="checkbox" data-checked="0" /></span>
+          </label>
+          <label class="field"
+            ><span>Seed</span><input id="seed" type="text" inputmode="numeric" placeholder="20260101"
+          /></label>
+          <label class="field"
+            ><span>Batch delay (ms)</span><input id="delay" type="text" inputmode="numeric" placeholder="5"
+          /></label>
+          <label class="field"
+            ><span>Home RAM (GB)</span
+            ><input id="homeRam" type="text" inputmode="numeric" data-group="1" placeholder="1024"
+          /></label>
+          <label class="field"
+            ><span>Home cores</span><input id="homeCores" type="text" inputmode="numeric" placeholder="8"
+          /></label>
+          <label class="field"
+            ><span>Node RAM (GB)</span
+            ><input id="nodeRam" type="text" inputmode="numeric" data-group="1" placeholder="512"
+          /></label>
+          <label class="field"
+            ><span>Node cores</span><input id="nodeCores" type="text" inputmode="numeric" placeholder="1"
+          /></label>
+          <label class="field"
+            ><span>Nodes</span><input id="nodeCount" type="text" inputmode="numeric" placeholder="6"
+          /></label>
+          <label class="field"
+            ><span>Home reserve (GB)</span><input id="reserve" type="text" inputmode="numeric" placeholder="150"
+          /></label>
+        </div>
+        <div class="hint">
+          Purchased cloud servers have one core, so "home 8 cores + nodes 1 core" is the farm the CLI measured. Set the
+          node cores to 8 to see the same batch math hold exactly.
+        </div>
+      </section>
+
+      <section>
+        <h2>Fixes</h2>
+        <div class="fields">
+          <label
+            class="field"
+            title="coreSizing: thread math uses the minimum core count across the batch nodes instead of nodes[0] (home). The game scales weaken and grow by the cores of the host that runs the op, and batches are placed by RAM alone."
+          >
+            <span>size for the weakest worker</span>
+            <span class="fieldToggle"><input id="fixCores" type="checkbox" data-checked="0" /></span>
+          </label>
+          <label
+            class="field"
+            title="scoreThreadFloor: hackThreads is floored, so moneyMax x (1 - threshold) claims up to one thread's worth more than a batch steals. Score and report hackThreads x hackPercent x moneyMax instead."
+          >
+            <span>price the banked thread floor</span>
+            <span class="fieldToggle"><input id="fixFloor" type="checkbox" data-checked="0" /></span>
+          </label>
+          <label
+            class="field"
+            title="prepGrowRamp: the prep dry run applies each node's grow in turn, each fortifying the server before the next lands, as processSingleServerGrowth does. Only the prep estimate changes, so ticking this turns Prep first on (and unticking Prep first drops it)."
+          >
+            <span>prep grow security ramp</span>
+            <span class="fieldToggle"><input id="fixPrepRamp" type="checkbox" data-checked="0" /></span>
+          </label>
+        </div>
+        <div class="buttons">
+          <button id="runBtn" class="primary">Run</button>
+          <button id="resetBtn" class="ghost">Reset to defaults</button>
+        </div>
+        <div class="hint">
+          Every run measures the baseline (no fixes), all three, each checked fix on its own, and the exact combination
+          the checkboxes describe. In the results table, click a row to hide or show its line, or use to load that
+          combination here. The prep ramp is the one fix that needs Prep first (it only changes the prep estimate), so
+          the two tick together.
+        </div>
+      </section>
+
+      <section id="results" class="hidden">
+        <h2>Result</h2>
+        <div class="cards" id="cards"></div>
+        <div class="chartHead">Target money <span class="dim">(share of moneyMax; dashed = moneyMax)</span></div>
+        <canvas id="moneyChart" width="1200" height="220"></canvas>
+        <div class="chartHead">Target security <span class="dim">(dashed = minDifficulty)</span></div>
+        <canvas id="securityChart" width="1200" height="170"></canvas>
+        <div class="chartHead">
+          Variants <span class="dim">(one line each in both charts; click a row to hide or show it, use runs it)</span>
+        </div>
+        <div class="scrollFrame">
+          <table id="variantTable">
+            <thead>
+              <tr>
+                <th>variant</th>
+                <th>left</th>
+                <th>threads h/w1/g/w2</th>
+                <th>batches</th>
+                <th>cycle</th>
+                <th>income</th>
+                <th>end money</th>
+                <th>sec over min</th>
+                <th>hacks</th>
+                <th>prep</th>
+                <th>checks</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="hint">
+          left = money-left threshold the batch search picked; cycle, income and prep are predicted -> simulated;
+          "checks" counts predictions that did not hold (0 = every prediction held).
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="../../webui/toolUi.js"></script>
+    <script type="module">
+      // One copy of the model on disk: the page and its worker both import batchSimCore, and Vite
+      // resolves it from source in dev (editing bench/batch reloads the page) and bundles it for a
+      // build. The factory is passed in because import.meta.url only type-checks here, not in the
+      // module.
+      import { initBatchSimViz } from "./batchSimViz.ts"
+      initBatchSimViz(() => new Worker(new URL("./batchSimWorker.ts", import.meta.url), { type: "module" }))
+    </script>
+  </body>
+</html>

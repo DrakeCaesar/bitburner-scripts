@@ -55,6 +55,7 @@ build/Debug/
 /bench/koth/kingOfTheHillBench.mjs
 /bench/dnet/dnetSolverBenchCore.mjs
 /bench/dnet/labyrinthBenchCore.mjs
+/bench/batch/batchSimCore.mjs
 
 NetScriptDefinitions.d.ts
 

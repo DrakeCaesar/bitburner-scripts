@@ -31,6 +31,7 @@ This repository contains scripts for the Bitburner programming game. Scripts run
 - `bench/` — Non-shipping code that measures or analyses:
   - `bench/stock/` — stock market model + benchmark CLI and GUI
   - `bench/koth/` — KingOfTheHill simulation, benchmark, viz and the `koth_tune/` C++/Python tuner
+  - `bench/batch/` — HWGW batch simulator: the shipped batch pipeline against simulated servers
   - `bench/scratch/` — one-off sims and coding-contract solvers, not wired to any script
 - `build/` — Bundlers and watch/sync tooling
 - `docs/` — Markdown documentation, including this guide
@@ -184,6 +185,7 @@ one command that serves them all** — it starts the Vite dev server (`http://lo
 |------|------|-------|
 | Stock trader benchmark | `bench/stock/stockTraderViz.html` | imports `stockBenchCore.ts`, module workers |
 | Darknet solver benches | `bench/koth/kingOfTheHillViz.html` | two tabs: KingOfTheHill profiles (`kingOfTheHillCore.ts`) and All solvers (`bench/dnet/allSolversTab.ts`); module workers |
+| Batch (HWGW) simulator | `bench/batch/batchSimViz.html` | imports `batchSimCore.ts`, module workers, one checkbox per model fix |
 | IPvGO engine bench | `ipvgo-engine/web/bench.html` (also `/bench`) | `/api` + `/health` proxied to the backend it starts |
 
 How the pages stay current while you edit them: every page is served through Vite, so the injected
@@ -408,6 +410,102 @@ Swept and not adopted: scanning for walls with `labradar` (one scan shows nine c
 Rules the layout knowledge follows: it is soft. An observation that cannot happen in the layout switches `geometry.ts` off for that labyrinth (`geometryOff`); an observation that contradicts the map (the game builds a new maze without notice) throws the map away and reads every worker's position again. Without geometry (`--unknown-host`, or a labyrinth name the table in `geometry.ts` lacks) the solver heads bottom-right and scans with `labradar` every six tiles until the end shows up: 221 / 481 for one worker on the 60x40 labyrinth.
 
 Under churn (`--disconnect 0.005 --loss 0.1 --stagger 10`) the 60x40 labyrinth takes 269 / 772 ticks with one worker and 188 / 363 with four. A worker that comes back as a new script starts over at the start and has to walk the known route again, which the solver cannot shorten: a stasis-linked neighbour is what keeps a walk of 100+ moves alive.
+
+#### Batch (HWGW) simulator
+
+`bench/batch/` runs the shipped batch pipeline against simulated servers. `batchSimCore.ts` is the model
+and the driver; the CLI (`pnpm run test:batch`, `batchSim.mjs`) prints, per target, the numbers
+`batch.ts` shows in its *Results* tab — predicted vs simulated cycle time, hack income, and the target's
+money/security when the cycle ends — and the page (`batchSimViz.html`, served by `pnpm run tools`) draws
+the same run as money and security over time, with one checkbox per model fix.
+
+The model is a port of the game (`Hacking.ts`, `Server/formulas/grow.ts`, `ServerHelpers.ts`
+`numCycleForGrowthCorrected` / `getWeakenEffect`, the `Server` constructor's `moneyMax = 25x` and
+`minDifficulty = round(sec/3)`, `PersonObjects/formulas/skill.ts`, and the delay-then-effect order of
+`ns.hack/grow/weaken`), while the pipeline itself is not reimplemented: `calculateBatchThreads`,
+`calculateBatchTimings`, `analyzeServerThresholds`, `prepareServerMultiNode` and `executeBatches` are
+the shipped functions, run through a fake `NS`. (`analyzeServerThresholds` lives in
+`libraries/thresholdSearch.ts`, re-exported by `findBestTarget.ts`, so the bench runs the search without
+pulling in the tail-UI imports.) `exec` schedules an operation for `now + duration + additionalMsec`,
+keeps the RAM reserved until it lands, applies the effect in finish order, writes `ns.hack`'s return into
+port 21 (capacity 50, oldest dropped), and the clock only moves when the batch code sleeps. The hack roll
+is keyed by pid rather than drawn from one stream, so two runs of the same scenario agree operation by
+operation however the variants differ around them. Nothing is stubbed out of the parts that matter, so a
+mistake in the thread math shows up as the target not returning to max money / min security.
+
+Defaults: nine foreign servers from `servers.ts` (BitNode 1 values) at the hack level each becomes
+interesting at, plus one unprepped run that exercises the prep estimate; home `1024GB/8c` and six
+`512GB/1c` purchased nodes, `homeReserveGb` 150, `batchDelay` 5 ms. `--target`, `--level`, `--prep`,
+`--seed`, `--home-ram`, `--home-cores`, `--node-ram`, `--node-cores`, `--node-count`, `--reserve`,
+`--delay`, `--verbose` (first cycle's op timeline) narrow or re-shape it; the page has the same fields
+and persists them in localStorage.
+
+Two kinds of check, reported per scenario: **pipeline** checks fail the run (they mean the simulation and
+the batch code disagree — a refused `exec`, no batch fitting, a cycle that overruns the prediction beyond
+the collector's poll interval, or income that never reaches the port), **model** checks say a prediction
+did not hold and are informational unless `--strict` is passed.
+
+**Three fixes, one `BatchOptions` field each.** The simulator found three places where the scripts'
+prediction does not survive the game's formulas. They ship as options that default to the old behaviour,
+so the page and the CLI can run either way (`--fix-cores`, `--fix-floor`, `--fix-prep-ramp`, `--fix-all`;
+the page has a checkbox each):
+
+| Option | Fix | What was wrong |
+|---|---|---|
+| `coreSizing: "weakest"` | `getThreadMathCores` (`ramUtils.ts`) | `batch.ts` and `prepareServerMultiNode` sized weaken/grow threads with `nodes[0]`'s cores, but the game scales both by the *running* host's cores and batches are placed by RAM alone: on a 1-core cloud server a weaken thread removes 0.05 instead of 0.0719 and a grow thread gets 1/1.4375 of the growth log the count assumed. Every batch leaks a little security and money, and the leak compounds with the batch count. |
+| `scoreThreadFloor: true` | `calculateBatchSteal` (`batchCalculations.ts`) | `moneyPerBatch = moneyMax x (1 - threshold)` ignores that `calculateHackThreads` floors, so a batch claims up to one thread's worth more than it steals — up to 10% at high thresholds (steal little), and a threshold that leaves 0 hack threads predicts money it cannot take at all. |
+| `prepGrowRamp: true` | `prepareServerMultiNode` dry run | It applied every grow at the iteration's *starting* security with one multiplier, while in the game the grows land one after another and each fortifies the server before the next (`processSingleServerGrowth`), so later threads grow against higher security. |
+
+Measured on the default farm (an 8-core home and 1-core purchased servers, the realistic case), reported
+as the model checks' deviation count:
+
+| Configuration | Deviations | What it looks like |
+|---|---:|---|
+| none (the old behaviour) | 32 | every target ends short and the prep estimate is 70.0s against 128.8s |
+| `scoreThreadFloor` only | 29 | the income prediction becomes reachable, the target still decays |
+| `prepGrowRamp` only | 32 | prep 70.0s -> 119.8s estimated, first-iteration money drift -7.68m -> +1.9k; the cycle is unchanged |
+| `coreSizing` only | 6 | every target returns to `100.000%` money and `+0.0000` security; the remaining deviations are the threshold floor |
+| all three | 0 | every prediction holds, prep estimated at 70.0s and 70.0s actual |
+
+Before and after on the same farm (`--target joesguns --level 200 --prep`): without the fixes the cycle
+predicts 94.91m of income and banks 80.03m, ending at 88.88% money and `+0.4385` security, and prep is
+estimated at 70.0s against 128.8s; with all three it predicts 57.90m and banks 56.49m with 7 of 7 hacks
+landing, ends at 100.00% money and `+0.0000`, and prep is 70.0s against 70.0s. The threshold the search
+picks differs too (93.40% versus 86.76%), because pricing the batch honestly changes which threshold wins
+— the fixed run runs fewer, cheaper batches, but it starts the next cycle prepped instead of re-prepping.
+
+The prep estimate needed both of its fixes: with `prepGrowRamp` alone the first iteration's money lands
+within 2k of the estimate but the weaken still under-delivers on a 1-core node, which is what the extra
+9s of the 119.8s estimate come from.
+
+Two smaller things the bench reports rather than fixes: `executeBatches` recomputes the hack threads per
+batch against the *predicted* player XP growth, so the first batch's thread count overstates the rest by
+a couple of percent, and a failed hack (`hackChance` is `(100 - security)/100` at best, so it never
+reaches 1) skips its batch's income. Both are normalised out of the income checks and shown per scenario.
+
+**Page.** `pnpm run tools` -> *Batch (HWGW) simulator*. The scenario and farm fields are the CLI's flags;
+the three fix checkboxes decide which variants run — every run measures the baseline (no fixes), all
+three, each checked fix on its own, and the exact combination the checkboxes describe, in module workers.
+The prep ramp is the one fix with a precondition — it only changes the prep estimate, so ticking it turns
+*Prep first* on and unticking *Prep first* drops it again, which keeps "every ticked fix has a standalone
+row" true.
+The charts are the target's money (share of moneyMax) and security over the cycle with one line per
+variant, drawn as steps because a server only moves when an operation lands; the x axis starts at the
+first operation, since a HWGW cycle waits out the whole weaken time and then lands inside a few hundred
+milliseconds. Both y axes are computed from every variant, not just the drawn ones, so switching a line
+off never rescales the picture, and a degenerate range keeps a floor under its span so a target that
+never moves is a visible flat line rather than a blank chart. One table under both charts doubles as the
+legend (the swatch sits in the variant cell, next to its name): a row toggles that line in both charts,
+the last visible line cannot be switched off, and `use` loads the row's combination into the checkboxes.
+The money chart is the demo: with the fixes the sawtooth returns to the dashed `moneyMax` line every
+batch, without them it walks downwards and the security line climbs.
+
+Series colours are fixed per variant so a line keeps its hue whatever else runs: baseline grey
+`#5f5f5f`, all three white `#ffffff` — drawn last, so the fully-fixed run is always the line on top —
+and the three single fixes on a blue/orange/green triad (cores `#4c9df0`, floor `#ff9e4a`, prep ramp
+`#3ddc84`) because blue against violet did not separate at a 2px stroke. A ticked combination that is
+none of those gets pink `#f472b6`. Lines are stacked by a `rank` on the variant (baseline 0, single
+fixes 1, selection 2, all three 3) rather than by their order in the table.
 
 ### Special considerations
 

@@ -1,9 +1,13 @@
 import { NS } from "@ns"
 import { analyzeAllServers } from "./libraries/findBestTarget.js"
+import { DEFAULT_BATCH_OPTIONS, type BatchOptions } from "./libraries/batchOptions.js"
 import { FloatingWindow } from "./libraries/floatingWindow.js"
 import { getNodesForBatching, parseBatchArgs } from "./libraries/serverManagement.js"
 import { buildTable } from "./libraries/tableBuilder.js"
-import { getEffectiveMaxRam } from "./libraries/ramUtils.js"
+import { getEffectiveMaxRam, getThreadMathCores } from "./libraries/ramUtils.js"
+
+/** Batch algorithm options — the same defaults `batch.ts` runs with. */
+const options: BatchOptions = DEFAULT_BATCH_OPTIONS
 
 export async function main(ns: NS) {
   const batchOptions = parseBatchArgs(ns.args)
@@ -31,7 +35,7 @@ export async function main(ns: NS) {
     return sum + getEffectiveMaxRam(ns, node)
   }, 0)
   const nodeRamLimit = Math.min(...nodes.map((node: string) => getEffectiveMaxRam(ns, node)))
-  const myCores = ns.getServer(nodes[0]).cpuCores
+  const myCores = getThreadMathCores(ns, nodes, options)
   const batchDelay = 50
 
   // Use the imported function to analyze servers
