@@ -5,7 +5,19 @@ import tseslint from "typescript-eslint"
 
 export default tseslint.config(
   {
-    ignores: ["build/**", "dist/**", "ideas/**", "node_modules/**", "out/**", "tests/**", "NetscriptDefinitions.d.ts"],
+    ignores: [
+      "build/**",
+      "dist/**",
+      "ideas/**",
+      "node_modules/**",
+      "out/**",
+      "tests/**",
+      "NetscriptDefinitions.d.ts",
+      // Bundled from *.entry.ts at every dev start / bench run (gitignored); linting the output
+      // only reports the bundler's own code as problems.
+      "src/dnet/solvers/solverWorker.js",
+      "src/libraries/stock/simWorker.js",
+    ],
   },
   js.configs.recommended,
   tseslint.configs.recommended,
