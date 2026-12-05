@@ -1,5 +1,6 @@
 import { invokeInfiltrateCompanyButton, invokeStartInfiltration, invokeTrustedClick } from "./infiltrationGameBridge.js"
 import type { CityName, LocationName, NS } from "@ns"
+import { domDocument } from "../domAccess.js"
 
 const SIDEBAR_CITY_PAGE = "City"
 const VICTORY_TITLE = "Infiltration successful!"
@@ -13,7 +14,7 @@ function normalizeText(text: string): string {
 }
 
 function findSidebarPageLink(pageName: string): HTMLElement | null {
-  for (const item of Array.from(document.querySelectorAll(".MuiListItem-root"))) {
+  for (const item of Array.from(domDocument().querySelectorAll(".MuiListItem-root"))) {
     for (const label of Array.from(item.querySelectorAll(".MuiTypography-root"))) {
       if (normalizeText(label.textContent ?? "") === pageName && item instanceof HTMLElement) {
         return item
@@ -24,7 +25,7 @@ function findSidebarPageLink(pageName: string): HTMLElement | null {
 }
 
 function findButtonByLabel(label: string): HTMLButtonElement | null {
-  for (const button of Array.from(document.querySelectorAll("button"))) {
+  for (const button of Array.from(domDocument().querySelectorAll("button"))) {
     if (normalizeText(button.textContent ?? "") === label) {
       return button
     }
@@ -48,7 +49,7 @@ export function clickStartInfiltration(): boolean {
 }
 
 export function isOnInfiltrationIntro(locationName: string): boolean {
-  for (const heading of Array.from(document.querySelectorAll("h4"))) {
+  for (const heading of Array.from(domDocument().querySelectorAll("h4"))) {
     const text = normalizeText(heading.textContent ?? "")
     if (text.startsWith("Infiltrating") && text.includes(locationName)) {
       return true
@@ -58,13 +59,13 @@ export function isOnInfiltrationIntro(locationName: string): boolean {
 }
 
 export function isOnAnyInfiltrationIntro(): boolean {
-  for (const heading of Array.from(document.querySelectorAll("h4"))) {
+  for (const heading of Array.from(domDocument().querySelectorAll("h4"))) {
     if (normalizeText(heading.textContent ?? "").startsWith("Infiltrating")) {
       return true
     }
   }
 
-  for (const button of Array.from(document.querySelectorAll("button"))) {
+  for (const button of Array.from(domDocument().querySelectorAll("button"))) {
     if (normalizeText(button.textContent ?? "") !== CANCEL_INTRO_BUTTON) continue
     if (button.closest(".MuiContainer-root")) {
       return true
@@ -75,7 +76,7 @@ export function isOnAnyInfiltrationIntro(): boolean {
 }
 
 function findCancelIntroButton(): HTMLButtonElement | null {
-  for (const button of Array.from(document.querySelectorAll("button"))) {
+  for (const button of Array.from(domDocument().querySelectorAll("button"))) {
     if (normalizeText(button.textContent ?? "") !== CANCEL_INTRO_BUTTON) continue
     if (button.closest(".MuiContainer-root")) {
       return button
@@ -100,7 +101,7 @@ export function resetToCityForNextVisit(): boolean {
 }
 
 export function isInfiltrationActive(): boolean {
-  for (const button of Array.from(document.querySelectorAll("button"))) {
+  for (const button of Array.from(domDocument().querySelectorAll("button"))) {
     const label = normalizeText(button.textContent ?? "")
     if (label.startsWith("Cancel Infiltration")) {
       return true
@@ -114,7 +115,7 @@ export function isCitySidebarAvailable(): boolean {
 }
 
 function isInfiltrationVictoryScreenVisible(): boolean {
-  for (const heading of Array.from(document.querySelectorAll("h4"))) {
+  for (const heading of Array.from(domDocument().querySelectorAll("h4"))) {
     if (normalizeText(heading.textContent ?? "") === VICTORY_TITLE) {
       return true
     }
@@ -125,7 +126,7 @@ function isInfiltrationVictoryScreenVisible(): boolean {
 const INFILTRATION_FAILURE_MODAL_PREFIX = "Infiltration was cancelled"
 
 function findInfiltrationFailureModalRoot(): HTMLElement | null {
-  for (const modal of Array.from(document.querySelectorAll(".MuiModal-root"))) {
+  for (const modal of Array.from(domDocument().querySelectorAll(".MuiModal-root"))) {
     const text = normalizeText(modal.textContent ?? "")
     if (text.includes(INFILTRATION_FAILURE_MODAL_PREFIX)) {
       return modal instanceof HTMLElement ? modal : null

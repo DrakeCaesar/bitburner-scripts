@@ -1,4 +1,5 @@
 import { NS } from "@ns"
+import { domDocument } from "./libraries/domAccess.js"
 
 let processedParagraphs: NodeListOf<HTMLParagraphElement>
 
@@ -6,7 +7,7 @@ export async function main(ns: NS) {
   ns.tprint("Hello World!")
 
   // Find all paragraphs on the page
-  const paragraphs = document.querySelectorAll(".jss1.MuiBox-root.css-0 > p")
+  const paragraphs = domDocument().querySelectorAll(".jss1.MuiBox-root.css-0 > p")
 
   // Pass list to later defined function
   passToFunction(paragraphs as NodeListOf<HTMLParagraphElement>)
@@ -16,13 +17,13 @@ export async function main(ns: NS) {
 
   // Add mutation observer
   const mutationObserver = new MutationObserver(() => {
-    const newParagraphs = document.querySelectorAll(".jss1.MuiBox-root.css-0 > p")
+    const newParagraphs = domDocument().querySelectorAll(".jss1.MuiBox-root.css-0 > p")
     if (newParagraphs.length !== processedParagraphs.length) {
       passToFunction(newParagraphs as NodeListOf<HTMLParagraphElement>)
       processedParagraphs = newParagraphs as NodeListOf<HTMLParagraphElement>
     }
   })
-  mutationObserver.observe(document, { childList: true, subtree: true })
+  mutationObserver.observe(domDocument(), { childList: true, subtree: true })
 }
 
 function passToFunction(paragraphs: NodeListOf<HTMLParagraphElement>) {

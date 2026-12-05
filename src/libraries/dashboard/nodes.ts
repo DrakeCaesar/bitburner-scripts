@@ -1,9 +1,10 @@
 import { NS } from "@ns"
 import { createStandardContainer, FloatingWindow } from "../floatingWindow"
 import { formatTableRow, getTableBorders } from "../tableBuilder"
+import { domDocument } from "../domAccess.js"
 
 interface NodesWindow {
-  window: FloatingWindow
+  floatWindow: FloatingWindow
   container: HTMLElement
 }
 
@@ -26,7 +27,7 @@ export function createNodesWindow(
 ): NodesWindow {
   const containerDiv = createStandardContainer(primaryColor)
 
-  const window = new FloatingWindow({
+  const floatWindow = new FloatingWindow({
     title: "Purchased Servers",
     content: containerDiv,
     id: "nodes-window",
@@ -36,10 +37,10 @@ export function createNodesWindow(
 
   // Toggle to collapsed state if needed
   if (isCollapsed) {
-    window.toggle()
+    floatWindow.toggle()
   }
 
-  return { window, container: containerDiv }
+  return { floatWindow, container: containerDiv }
 }
 
 function generateProgressBar(ram: number, maxRam: number): string {
@@ -262,12 +263,12 @@ export function updateNodesView(ns: NS, containerDiv: HTMLElement, _primaryColor
   containerDiv.innerHTML = ""
 
   // Add top border only (no header)
-  const topBorderSpan = document.createElement("span")
+  const topBorderSpan = domDocument().createElement("span")
   topBorderSpan.textContent = `${borders.top()}\n`
   containerDiv.appendChild(topBorderSpan)
 
   // Add home server rows (without "home" label to save space)
-  const homeSpan = document.createElement("span")
+  const homeSpan = domDocument().createElement("span")
   const homeRamProgressBar = generateProgressBar(homeRam / minHomeRam, maxHomeRam / minHomeRam)
   const homeCoresProgressBar = generateLinearProgressBar(homeCores, maxHomeCores)
   homeSpan.textContent =
@@ -285,14 +286,14 @@ export function updateNodesView(ns: NS, containerDiv: HTMLElement, _primaryColor
     "\n"
   containerDiv.appendChild(homeSpan)
 
-  const totalSpan = document.createElement("span")
+  const totalSpan = domDocument().createElement("span")
   totalSpan.textContent =
     formatTableRow([totalLabel.padStart(colWidths[0]), totalRamFormatted.padStart(valueLen)]) + "\n"
   containerDiv.appendChild(totalSpan)
 
   // Add purchased server rows
   for (const node of nodes) {
-    const rowSpan = document.createElement("span")
+    const rowSpan = domDocument().createElement("span")
     // Format: "node00 ████████" with padding before progress bar to right-align with home bars
     const nodeAndProgress = `${node.name} ${node.progressBar}`.padStart(colWidths[0])
     rowSpan.textContent = formatTableRow([
@@ -304,7 +305,7 @@ export function updateNodesView(ns: NS, containerDiv: HTMLElement, _primaryColor
   }
 
   // Add footer
-  const footerSpan = document.createElement("span")
+  const footerSpan = domDocument().createElement("span")
   footerSpan.textContent = `${borders.bottom()}\n` + `${nextAction}\n` + `${savingsInfo}`
   containerDiv.appendChild(footerSpan)
 }

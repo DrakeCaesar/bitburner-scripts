@@ -1,3 +1,4 @@
+import { domDocument } from "../domAccess.js"
 interface DocumentWithKeyWrap extends Document {
   _addEventListener?: typeof document.addEventListener
   _removeEventListener?: typeof document.removeEventListener
@@ -6,7 +7,7 @@ interface DocumentWithKeyWrap extends Document {
 }
 
 function getKeydownWrapperMap(): WeakMap<EventListenerOrEventListenerObject, EventListenerOrEventListenerObject> {
-  const doc = document as DocumentWithKeyWrap
+  const doc = domDocument() as DocumentWithKeyWrap
   if (!doc._keydownWrapperMap) {
     doc._keydownWrapperMap = new WeakMap()
   }
@@ -48,7 +49,7 @@ const CANCEL_LABEL = "Cancel Infiltration"
 const VICTORY_TITLE = "Infiltration successful!"
 
 function isInfiltrationVictoryScreenActive(): boolean {
-  const headings = document.querySelectorAll("h4")
+  const headings = domDocument().querySelectorAll("h4")
   for (let i = 0; i < headings.length; i++) {
     const text = headings[i].textContent?.replace(/\s+/g, " ").trim() ?? ""
     if (text === VICTORY_TITLE) {
@@ -59,7 +60,7 @@ function isInfiltrationVictoryScreenActive(): boolean {
 }
 
 function isInfiltrationMinigameActive(): boolean {
-  const buttons = document.querySelectorAll("button")
+  const buttons = domDocument().querySelectorAll("button")
   for (let i = 0; i < buttons.length; i++) {
     const label = buttons[i].textContent?.replace(/\s+/g, " ").trim() ?? ""
     if (label.startsWith(CANCEL_LABEL)) {
@@ -72,7 +73,7 @@ function isInfiltrationMinigameActive(): boolean {
 function isOnInfiltrationPage(): boolean {
   if (isInfiltrationMinigameActive()) return true
 
-  const headings = document.querySelectorAll("h4")
+  const headings = domDocument().querySelectorAll("h4")
   for (let i = 0; i < headings.length; i++) {
     const text = headings[i].textContent?.trim() ?? ""
     if (text.startsWith("Infiltrating ")) {
@@ -84,7 +85,7 @@ function isOnInfiltrationPage(): boolean {
   }
 
   // Intro screen uses "Cancel" before the minigame renames it.
-  const buttons = document.querySelectorAll("button")
+  const buttons = domDocument().querySelectorAll("button")
   for (let i = 0; i < buttons.length; i++) {
     const label = buttons[i].textContent?.replace(/\s+/g, " ").trim() ?? ""
     if (label === "Cancel" && buttons[i].closest(".MuiContainer-root")) {
@@ -172,7 +173,7 @@ function findStageInFiberAncestors(element: Element | null, seen: Set<ReactFiber
 }
 
 function findCancelButtonElement(): HTMLButtonElement | null {
-  const buttons = document.querySelectorAll("button")
+  const buttons = domDocument().querySelectorAll("button")
   for (let i = 0; i < buttons.length; i++) {
     const label = buttons[i].textContent?.replace(/\s+/g, " ").trim() ?? ""
     if (label.startsWith(CANCEL_LABEL) || label === "Cancel") {
@@ -194,24 +195,24 @@ function getInfiltrationFiberRoots(): Element[] {
 
   add(findCancelButtonElement())
 
-  add(document.getElementById("root"))
+  add(domDocument().getElementById("root"))
 
-  const containers = document.querySelectorAll(".MuiContainer-root")
+  const containers = domDocument().querySelectorAll(".MuiContainer-root")
   for (let i = 0; i < containers.length; i++) {
     add(containers[i])
   }
 
-  const papers = document.querySelectorAll(".MuiContainer-root .MuiPaper-root")
+  const papers = domDocument().querySelectorAll(".MuiContainer-root .MuiPaper-root")
   for (let i = 0; i < papers.length; i++) {
     add(papers[i])
   }
 
-  const grids = document.querySelectorAll("[style*='grid-template-columns']")
+  const grids = domDocument().querySelectorAll("[style*='grid-template-columns']")
   for (let i = 0; i < grids.length; i++) {
     add(grids[i])
   }
 
-  const headings = document.querySelectorAll("h4, h5")
+  const headings = domDocument().querySelectorAll("h4, h5")
   for (let i = 0; i < headings.length; i++) {
     add(headings[i])
   }
@@ -230,7 +231,7 @@ function getPlayerInfiltrationStage(): InfiltrationStageLike | null {
     // ignore
   }
 
-  const stage = (window as WindowWithPlayer).Player?.infiltration?.stage
+  const stage = (eval("window") as WindowWithPlayer).Player?.infiltration?.stage
   if (stage && typeof stage.onKey === "function") {
     return stage
   }
@@ -397,18 +398,15 @@ function dispatchDomKeyboardEvent(key: string, target?: HTMLElement | null): boo
     return false
   }
 
-  const dispatchTarget =
-    target ??
-    (document.activeElement instanceof HTMLElement && document.activeElement !== document.body
-      ? document.activeElement
-      : null)
+  const active = domDocument().activeElement
+  const dispatchTarget = target ?? (active instanceof HTMLElement && active !== domDocument().body ? active : null)
 
   if (dispatchTarget) {
     dispatchTarget.focus()
     return dispatchTarget.dispatchEvent(rawEvent)
   }
 
-  return document.dispatchEvent(rawEvent)
+  return domDocument().dispatchEvent(rawEvent)
 }
 
 function wrapKeydownListener(callback: EventListenerOrEventListenerObject): EventListenerOrEventListenerObject {
@@ -456,7 +454,7 @@ function resolveKeydownWrappedListener(
  * can detach wrapped keydown handlers after disableTrustedKeyInjection restores add.
  */
 function ensureKeydownRemoveEventListenerPatch(): void {
-  const doc = document as DocumentWithKeyWrap
+  const doc = domDocument() as DocumentWithKeyWrap
   if (doc._removeEventListener) {
     return
   }
@@ -491,7 +489,7 @@ function ensureKeydownRemoveEventListenerPatch(): void {
  * the infiltration minigame as trusted KeyboardEvents.
  */
 export function enableTrustedKeyInjection(): void {
-  const doc = document as DocumentWithKeyWrap
+  const doc = domDocument() as DocumentWithKeyWrap
   ensureKeydownRemoveEventListenerPatch()
 
   if (doc._addEventListener) {
@@ -539,7 +537,7 @@ export function disableTrustedKeyInjection(): void {
   infiltrationKeyHandler = null
   trustedKeyInjectionEnabled = false
 
-  const doc = document as DocumentWithKeyWrap
+  const doc = domDocument() as DocumentWithKeyWrap
   if (doc._addEventListener) {
     doc.addEventListener = doc._addEventListener
     delete doc._addEventListener

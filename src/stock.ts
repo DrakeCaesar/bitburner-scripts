@@ -1,4 +1,5 @@
 import { NS } from "@ns"
+import { domDocument } from "./libraries/domAccess.js"
 
 interface StockData {
   symbol: string
@@ -10,10 +11,10 @@ export async function main(ns: NS) {
   const symbols: string[] = ns.stock.getSymbols()
 
   // Create canvas element and context
-  const canvas = document.createElement("canvas")
-  canvas.width = window.innerWidth
-  canvas.height = window.innerHeight
-  document.body.appendChild(canvas)
+  const canvas = domDocument().createElement("canvas")
+  canvas.width = innerWidth
+  canvas.height = innerHeight
+  domDocument().body.appendChild(canvas)
   const context = canvas.getContext("2d")
 
   // Set canvas size and margins

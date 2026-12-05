@@ -4,6 +4,7 @@ import { FloatingWindow } from "./libraries/floatingWindow.js"
 import { getNodesForBatching, parseBatchArgs } from "./libraries/serverManagement.js"
 import { buildTable } from "./libraries/tableBuilder.js"
 import { getEffectiveMaxRam, getThreadMathCores } from "./libraries/ramUtils.js"
+import { domDocument } from "./libraries/domAccess.js"
 
 export async function main(ns: NS) {
   const batchOptions = parseBatchArgs(ns.args)
@@ -11,7 +12,7 @@ export async function main(ns: NS) {
   const batchCycles = batchOptions.batchCycles ?? 3
 
   // Remove existing window if it exists
-  const existingWindow = document.querySelector("#target-analysis-window")
+  const existingWindow = domDocument().querySelector("#target-analysis-window")
   if (existingWindow) {
     existingWindow.remove()
   }
@@ -71,15 +72,15 @@ export async function main(ns: NS) {
   })
 
   // Extract primary text color from game's CSS
-  const primaryElement = document.querySelector('[class*="css-"][class*="-primary"]') as HTMLElement
+  const primaryElement = domDocument().querySelector('[class*="css-"][class*="-primary"]') as HTMLElement
   let primaryColor = "#0f0" // Fallback green
   if (primaryElement) {
-    const computedStyle = window.getComputedStyle(primaryElement)
+    const computedStyle = getComputedStyle(primaryElement)
     primaryColor = computedStyle.color || primaryColor
   }
 
   // Create pre element for monospace formatting
-  const pre = document.createElement("pre")
+  const pre = domDocument().createElement("pre")
   pre.style.margin = "0"
   pre.style.fontFamily = "inherit"
   pre.style.fontSize = "12px"
@@ -93,7 +94,7 @@ export async function main(ns: NS) {
   const lines = fullTable.split("\n")
   const maxLineLength = Math.max(...lines.map((line) => line.length))
   // Approximate character width: 7.2px per character for 12px monospace font
-  const contentWidth = Math.min(maxLineLength * 7.2 + 40, window.innerWidth - 100)
+  const contentWidth = Math.min(maxLineLength * 7.2 + 40, innerWidth - 100)
 
   // Create floating window
   new FloatingWindow({

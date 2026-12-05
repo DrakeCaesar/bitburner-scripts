@@ -4,14 +4,15 @@ import { FloatingWindow } from "../floatingWindow"
 import { getNodesForBatching } from "../serverManagement"
 import { formatTableRow, getTableBorders } from "../tableBuilder"
 import { getEffectiveMaxRam } from "../ramUtils.js"
+import { domDocument } from "../domAccess.js"
 
 interface TargetsWindow {
-  window: FloatingWindow
+  floatWindow: FloatingWindow
   container: HTMLElement
 }
 
 export function createTargetsWindow(ns: NS, primaryColor: string): TargetsWindow {
-  const containerDiv = document.createElement("div")
+  const containerDiv = domDocument().createElement("div")
   containerDiv.style.fontFamily = "inherit"
   containerDiv.style.fontSize = "12px"
   containerDiv.style.whiteSpace = "pre"
@@ -19,7 +20,7 @@ export function createTargetsWindow(ns: NS, primaryColor: string): TargetsWindow
   containerDiv.style.color = primaryColor
   containerDiv.style.overflow = "auto"
 
-  const window = new FloatingWindow({
+  const floatWindow = new FloatingWindow({
     title: "Target Analysis",
     content: containerDiv,
     id: "target-analysis-window",
@@ -27,7 +28,7 @@ export function createTargetsWindow(ns: NS, primaryColor: string): TargetsWindow
     y: 700,
   })
 
-  return { window, container: containerDiv }
+  return { floatWindow, container: containerDiv }
 }
 
 export async function updateTargetsView(ns: NS, containerDiv: HTMLElement, _primaryColor: string): Promise<void> {
@@ -115,13 +116,13 @@ export async function updateTargetsView(ns: NS, containerDiv: HTMLElement, _prim
   containerDiv.innerHTML = ""
 
   // Add header
-  const headerSpan = document.createElement("span")
+  const headerSpan = domDocument().createElement("span")
   headerSpan.textContent = `${borders.top()}\n${formatTableRow(headerCells)}\n${borders.header()}\n`
   containerDiv.appendChild(headerSpan)
 
   // Add rows
   for (const data of topServers) {
-    const rowSpan = document.createElement("span")
+    const rowSpan = domDocument().createElement("span")
     rowSpan.textContent = formatTableRow([
       data.serverName.padEnd(serverLen),
       data.hackLevel.toString().padStart(lvlLen),
@@ -137,7 +138,7 @@ export async function updateTargetsView(ns: NS, containerDiv: HTMLElement, _prim
   }
 
   // Add footer
-  const footerSpan = document.createElement("span")
+  const footerSpan = domDocument().createElement("span")
   footerSpan.textContent = `${borders.bottom()}\n\nShowing top 20 of ${profitabilityData.length} servers | Total RAM: ${ns.format.ram(totalMaxRam)}`
   containerDiv.appendChild(footerSpan)
 }

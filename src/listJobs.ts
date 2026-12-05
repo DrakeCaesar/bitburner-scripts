@@ -1,10 +1,11 @@
 import { NS } from "@ns"
 
 import { FloatingWindow } from "./libraries/floatingWindow.js"
+import { domDocument } from "./libraries/domAccess.js"
 
 export function main(ns: NS) {
   // Remove existing jobs window if it exists
-  const existingWindow = document.querySelector("#jobs-list-window")
+  const existingWindow = domDocument().querySelector("#jobs-list-window")
   if (existingWindow) {
     existingWindow.remove()
   }
@@ -106,15 +107,15 @@ export function main(ns: NS) {
   }
 
   // Extract primary text color from game's CSS
-  const primaryElement = document.querySelector('[class*="css-"][class*="-primary"]') as HTMLElement
+  const primaryElement = domDocument().querySelector('[class*="css-"][class*="-primary"]') as HTMLElement
   let primaryColor = "#0f0" // Fallback green
   if (primaryElement) {
-    const computedStyle = window.getComputedStyle(primaryElement)
+    const computedStyle = getComputedStyle(primaryElement)
     primaryColor = computedStyle.color || primaryColor
   }
 
   // Create pre element for monospace formatting
-  const pre = document.createElement("pre")
+  const pre = domDocument().createElement("pre")
   pre.style.margin = "0"
   pre.style.fontFamily = "monospace"
   pre.style.fontSize = "12px"

@@ -1,6 +1,7 @@
+import { domDocument } from "./domAccess.js"
+
 const glowClass = "glow"
-const doc: Document = document
-const win: Window = window
+const doc = domDocument()
 const glowSize = 20
 
 /** The glow observer is parked on `document.body` so a later run of the script can find and stop it. */
@@ -290,7 +291,7 @@ export function removeGlowFromAllElements() {
   skillBarElements.forEach((element) => {
     element.style.transition = "none"
     element.style.width = ""
-    win.requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
       element.style.transition = ""
     })
   })

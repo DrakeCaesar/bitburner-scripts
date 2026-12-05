@@ -1,5 +1,6 @@
 import type { NS } from "@ns"
 import { waitForCityNavigationReady } from "./infiltrationNavigation.js"
+import { domDocument } from "../domAccess.js"
 
 const VICTORY_TITLE = "Infiltration successful!"
 
@@ -8,7 +9,7 @@ function normalizeText(text: string): string {
 }
 
 export function isInfiltrationVictoryScreen(): boolean {
-  for (const heading of Array.from(document.querySelectorAll("h4"))) {
+  for (const heading of Array.from(domDocument().querySelectorAll("h4"))) {
     if (normalizeText(heading.textContent ?? "") === VICTORY_TITLE) {
       return true
     }
@@ -17,7 +18,7 @@ export function isInfiltrationVictoryScreen(): boolean {
 }
 
 function findVictoryRoot(): Element | null {
-  for (const heading of Array.from(document.querySelectorAll("h4"))) {
+  for (const heading of Array.from(domDocument().querySelectorAll("h4"))) {
     if (normalizeText(heading.textContent ?? "") !== VICTORY_TITLE) continue
     return heading.closest(".MuiPaper-root")
   }
@@ -26,7 +27,9 @@ function findVictoryRoot(): Element | null {
 
 function findVictoryButtonByTextPrefix(prefix: string): HTMLButtonElement | null {
   const root = findVictoryRoot()
-  const buttons = root ? Array.from(root.querySelectorAll("button")) : Array.from(document.querySelectorAll("button"))
+  const buttons = root
+    ? Array.from(root.querySelectorAll("button"))
+    : Array.from(domDocument().querySelectorAll("button"))
 
   for (const button of buttons) {
     if (normalizeText(button.textContent ?? "").startsWith(prefix)) {

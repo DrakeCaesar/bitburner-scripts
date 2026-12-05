@@ -1,13 +1,14 @@
 import { NS } from "@ns"
 import { FloatingWindow } from "./libraries/floatingWindow.js"
+import { domDocument } from "./libraries/domAccess.js"
 
 export async function main(ns: NS) {
   // Remove existing floating windows if they exist
-  const existingWindows = document.querySelectorAll(".floating")
-  existingWindows.forEach((window) => window.remove())
+  const existingWindows = domDocument().querySelectorAll(".floating")
+  existingWindows.forEach((floating) => floating.remove())
 
   // Create a canvas element for demonstration
-  const canvas = document.createElement("canvas")
+  const canvas = domDocument().createElement("canvas")
   canvas.width = 350
   canvas.height = 200
   canvas.style.border = "1px solid #ccc"

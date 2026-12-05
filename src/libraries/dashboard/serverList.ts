@@ -3,6 +3,7 @@ import { crawl, isDarknetServer } from "../crawl"
 import { createStandardContainer, FloatingWindow } from "../floatingWindow"
 import { isAtMinSecurity } from "../removeSecurity.js"
 import { formatTableRow, getTableBorders } from "../tableBuilder"
+import { domDocument } from "../domAccess.js"
 
 function formatServerListSecurity(ns: NS, hostname: string): string {
   if (isDarknetServer(hostname)) return "-"
@@ -13,7 +14,7 @@ function formatServerListSecurity(ns: NS, hostname: string): string {
 }
 
 interface ServerListWindow {
-  window: FloatingWindow
+  floatWindow: FloatingWindow
   container: HTMLElement
 }
 
@@ -25,7 +26,7 @@ export function createServerListWindow(
 ): ServerListWindow {
   const containerDiv = createStandardContainer(primaryColor)
 
-  const window = new FloatingWindow({
+  const floatWindow = new FloatingWindow({
     title: "Server List",
     content: containerDiv,
     id: "server-list-window",
@@ -35,10 +36,10 @@ export function createServerListWindow(
 
   // Toggle to collapsed state if needed
   if (isCollapsed) {
-    window.toggle()
+    floatWindow.toggle()
   }
 
-  return { window, container: containerDiv }
+  return { floatWindow, container: containerDiv }
 }
 
 function formatNumber(ns: NS, num: number = 0): string {
@@ -156,7 +157,7 @@ export function updateServerList(ns: NS, containerDiv: HTMLElement, _primaryColo
   containerDiv.innerHTML = ""
 
   // Add header
-  const headerSpan = document.createElement("span")
+  const headerSpan = domDocument().createElement("span")
   headerSpan.textContent = `${borders.top()}\n${formatTableRow(headerCells)}\n${borders.header()}\n`
   containerDiv.appendChild(headerSpan)
 
@@ -176,7 +177,7 @@ export function updateServerList(ns: NS, containerDiv: HTMLElement, _primaryColo
     const timePadding = " ".repeat(Math.max(0, timeLen - timeFormatted.length))
     const timePadded = timePadding + timeFormatted.html
 
-    const rowSpan = document.createElement("span")
+    const rowSpan = domDocument().createElement("span")
     rowSpan.innerHTML = formatTableRow([
       target.padEnd(nameLen),
       levelDisplay.padStart(lvlLen),
@@ -192,7 +193,7 @@ export function updateServerList(ns: NS, containerDiv: HTMLElement, _primaryColo
   }
 
   // Add footer
-  const footerSpan = document.createElement("span")
+  const footerSpan = domDocument().createElement("span")
   footerSpan.textContent = borders.bottom()
   containerDiv.appendChild(footerSpan)
 }

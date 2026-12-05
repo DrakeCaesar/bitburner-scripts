@@ -23,6 +23,7 @@ import {
   type MinesweeperPhase,
 } from "./infiltrationMinesweeper.js"
 import { type InfiltrationRunView } from "./infiltrationRunStats.js"
+import { domDocument } from "../domAccess.js"
 
 export interface InfiltrationDomState {
   active: boolean
@@ -59,14 +60,14 @@ export interface InfiltrationDomState {
 }
 
 export interface InfiltrationDomWindow {
-  window: FloatingWindow
+  panel: FloatingWindow
   container: HTMLElement
 }
 
 const CANCEL_LABEL = "Cancel Infiltration"
 
 function findCancelButton(): HTMLButtonElement | null {
-  const buttons = document.querySelectorAll("button")
+  const buttons = domDocument().querySelectorAll("button")
   for (const button of Array.from(buttons)) {
     const label = button.textContent?.replace(/\s+/g, " ").trim() ?? ""
     if (label.startsWith(CANCEL_LABEL)) {
@@ -602,7 +603,7 @@ export function createInfiltrationDomWindow(
   container.style.maxHeight = showMinigameInfo ? "520px" : "460px"
   container.textContent = formatStateText(readInfiltrationDomState(), { showMinigameInfo })
 
-  const window = new FloatingWindow({
+  const panel = new FloatingWindow({
     title: "Infiltration",
     content: container,
     id: "infiltration-dom-window",
@@ -613,10 +614,10 @@ export function createInfiltrationDomWindow(
   })
 
   if (isCollapsed) {
-    window.toggle()
+    panel.toggle()
   }
 
-  return { window, container }
+  return { panel, container }
 }
 
 export function updateInfiltrationDomView(container: HTMLElement, extras?: InfiltrationDomViewExtras): void {

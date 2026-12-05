@@ -13,11 +13,12 @@ import {
   replaceOldProgressBars,
   stopObservingMutations,
 } from "./libraries/glowHelpFunction.js"
+import { domDocument } from "./libraries/domAccess.js"
 
 export async function main(): Promise<void> {
   // Define the CSS class for the glow effect
   const glowClass = "glow"
-  const doc: Document = document
+  const doc: Document = domDocument()
   const glowSize = 20
 
   toggleGlow()

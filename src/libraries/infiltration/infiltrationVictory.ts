@@ -14,6 +14,7 @@ import {
 } from "./infiltrationTargets.js"
 import { getInfiltrationRewardGoal } from "./infiltrationFactionGoals.js"
 import { waitForCityNavigationReady } from "./infiltrationNavigation.js"
+import { domDocument } from "../domAccess.js"
 
 const VICTORY_TITLE = "Infiltration successful!"
 const SHADOWS_OF_ANARCHY = "Shadows of Anarchy"
@@ -185,7 +186,7 @@ function getReactFiber(node: Element): ReactFiberLike | null {
 }
 
 export function isInfiltrationVictoryScreen(): boolean {
-  for (const heading of Array.from(document.querySelectorAll("h4"))) {
+  for (const heading of Array.from(domDocument().querySelectorAll("h4"))) {
     if (normalizeText(heading.textContent ?? "") === VICTORY_TITLE) {
       return true
     }
@@ -194,7 +195,7 @@ export function isInfiltrationVictoryScreen(): boolean {
 }
 
 function findVictoryRoot(): Element | null {
-  for (const heading of Array.from(document.querySelectorAll("h4"))) {
+  for (const heading of Array.from(domDocument().querySelectorAll("h4"))) {
     if (normalizeText(heading.textContent ?? "") !== VICTORY_TITLE) continue
     return heading.closest(".MuiPaper-root")
   }
@@ -203,7 +204,9 @@ function findVictoryRoot(): Element | null {
 
 function findVictoryButtonByTextPrefix(prefix: string): HTMLButtonElement | null {
   const root = findVictoryRoot()
-  const buttons = root ? Array.from(root.querySelectorAll("button")) : Array.from(document.querySelectorAll("button"))
+  const buttons = root
+    ? Array.from(root.querySelectorAll("button"))
+    : Array.from(domDocument().querySelectorAll("button"))
 
   for (const button of buttons) {
     if (normalizeText(button.textContent ?? "").startsWith(prefix)) {
@@ -418,10 +421,12 @@ async function setVictoryFactionState(ns: NS, factionName: string): Promise<bool
 async function waitForVictoryMenuOptions(ns: NS): Promise<Element[]> {
   const deadline = Date.now() + VICTORY_MENU_OPEN_WAIT_MS
   while (Date.now() < deadline) {
-    const options = Array.from(document.querySelectorAll('[role="option"], .MuiMenuItem-root')).filter((option) => {
-      const value = getVictoryMenuItemValue(option)
-      return value !== "" && value !== "none"
-    })
+    const options = Array.from(domDocument().querySelectorAll('[role="option"], .MuiMenuItem-root')).filter(
+      (option) => {
+        const value = getVictoryMenuItemValue(option)
+        return value !== "" && value !== "none"
+      }
+    )
     if (options.length > 0) return options
     await ns.sleep(VICTORY_POLL_MS)
   }
@@ -442,7 +447,9 @@ function openVictoryFactionMenuUi(): void {
   }
 
   for (const target of targets) {
-    target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window }))
+    target.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: domDocument().defaultView })
+    )
     target.click()
   }
 }

@@ -1,3 +1,4 @@
+import { domDocument } from "../domAccess.js"
 interface ReactFiberNode {
   memoizedProps?: Record<string, unknown>
   pendingProps?: Record<string, unknown>
@@ -29,7 +30,7 @@ function getReactFiber(node: Element): ReactFiberNode | null {
 }
 
 function findInfiltrateCompanyButton(): HTMLButtonElement | null {
-  for (const button of Array.from(document.querySelectorAll("button"))) {
+  for (const button of Array.from(domDocument().querySelectorAll("button"))) {
     if (normalizeText(button.textContent ?? "") === INFILTRATE_BUTTON) {
       return button
     }
@@ -82,7 +83,7 @@ export function invokeInfiltrateCompanyButton(): { ok: boolean; detail: string }
 }
 
 function findStartButton(): HTMLButtonElement | null {
-  for (const button of Array.from(document.querySelectorAll("button"))) {
+  for (const button of Array.from(domDocument().querySelectorAll("button"))) {
     if (normalizeText(button.textContent ?? "") !== START_BUTTON) continue
     if (button.disabled) continue
     return button

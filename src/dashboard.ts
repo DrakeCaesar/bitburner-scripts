@@ -3,6 +3,7 @@ import { createAugmentsWindow, updateAugmentsView } from "./libraries/dashboard/
 import { createNodesWindow, updateNodesView } from "./libraries/dashboard/nodes.js"
 import { createServerListWindow, updateServerList } from "./libraries/dashboard/serverList.js"
 import { formatNumber } from "./libraries/format.js"
+import { domDocument } from "./libraries/domAccess.js"
 
 /**
  * Unified Dashboard Script
@@ -22,15 +23,15 @@ export async function main(ns: NS): Promise<void> {
   }
 
   // Check for existing windows and preserve their positions
-  const existingServerList = document.querySelector("#server-list-window") as HTMLElement
-  const existingNodes = document.querySelector("#nodes-window") as HTMLElement
-  const existingTargets = document.querySelector("#target-analysis-window") as HTMLElement
-  const existingAugments = document.querySelector("#augments-window") as HTMLElement
+  const existingServerList = domDocument().querySelector("#server-list-window") as HTMLElement
+  const existingNodes = domDocument().querySelector("#nodes-window") as HTMLElement
+  const existingTargets = domDocument().querySelector("#target-analysis-window") as HTMLElement
+  const existingAugments = domDocument().querySelector("#augments-window") as HTMLElement
 
   // Extract positions and collapsed state from existing windows
   const getPosition = (element: HTMLElement | null): { x: number; y: number } | null => {
     if (!element) return null
-    const style = window.getComputedStyle(element)
+    const style = getComputedStyle(element)
     const matrix = new DOMMatrix(style.transform)
     return { x: matrix.m41 || 0, y: matrix.m42 || 0 }
   }
@@ -58,10 +59,10 @@ export async function main(ns: NS): Promise<void> {
   if (existingAugments) existingAugments.remove()
 
   // Extract primary text color from game's CSS (do this once)
-  const primaryElement = document.querySelector('[class*="css-"][class*="-primary"]') as HTMLElement
+  const primaryElement = domDocument().querySelector('[class*="css-"][class*="-primary"]') as HTMLElement
   let primaryColor = "#0f0" // Fallback green
   if (primaryElement) {
-    const computedStyle = window.getComputedStyle(primaryElement)
+    const computedStyle = getComputedStyle(primaryElement)
     primaryColor = computedStyle.color || primaryColor
   }
 
@@ -72,8 +73,8 @@ export async function main(ns: NS): Promise<void> {
   const augmentsWindow = createAugmentsWindow(ns, primaryColor, augmentsPos ?? undefined, augmentsCollapsed)
 
   // Get overview hooks for karma/stats display
-  const hook0 = document.getElementById("overview-extra-hook-0")
-  const hook1 = document.getElementById("overview-extra-hook-1")
+  const hook0 = domDocument().getElementById("overview-extra-hook-0")
+  const hook1 = domDocument().getElementById("overview-extra-hook-1")
 
   // Update loop - refresh all views every second
   while (true) {

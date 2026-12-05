@@ -14,9 +14,10 @@ import {
 } from "../augmentations.js"
 import { createStandardContainer, FloatingWindow } from "../floatingWindow"
 import { formatTableRow, getTableBorders } from "../tableBuilder"
+import { domDocument } from "../domAccess.js"
 
 interface AugmentsWindow {
-  window: FloatingWindow
+  floatWindow: FloatingWindow
   container: HTMLElement
 }
 
@@ -28,7 +29,7 @@ export function createAugmentsWindow(
 ): AugmentsWindow {
   const containerDiv = createStandardContainer(primaryColor)
 
-  const window = new FloatingWindow({
+  const floatWindow = new FloatingWindow({
     title: "Augmentations",
     content: containerDiv,
     id: "augments-window",
@@ -37,10 +38,10 @@ export function createAugmentsWindow(
   })
   // Toggle to collapsed state if needed
   if (isCollapsed) {
-    window.toggle()
+    floatWindow.toggle()
   }
 
-  return { window, container: containerDiv }
+  return { floatWindow, container: containerDiv }
 }
 
 function formatFactionText(factions: string[], maxWidth: number): string {
@@ -397,35 +398,35 @@ export function updateAugmentsView(ns: NS, containerDiv: HTMLElement, _primaryCo
   containerDiv.innerHTML = ""
 
   // Add header
-  const headerSpan = document.createElement("span")
+  const headerSpan = domDocument().createElement("span")
   headerSpan.textContent = tableHeader
   containerDiv.appendChild(headerSpan)
 
   // Add rows with conditional coloring
   for (let i = 0; i < rows.length; i++) {
     if (neuroFluxStartIndex !== null && i === neuroFluxStartIndex) {
-      const sepSpan = document.createElement("span")
+      const sepSpan = domDocument().createElement("span")
       sepSpan.textContent = `${borders.separator()}\n`
       containerDiv.appendChild(sepSpan)
     }
 
     const row = rows[i]
-    const rowSpan = document.createElement("span")
+    const rowSpan = domDocument().createElement("span")
     rowSpan.textContent = `┃ ${row.order} ┃ ${row.name} ┃ ${row.faction} ┃ `
     containerDiv.appendChild(rowSpan)
 
     // Rep requirement column (moved before price)
-    const repSpan = document.createElement("span")
+    const repSpan = domDocument().createElement("span")
     repSpan.textContent = row.rep
     if (row.repRed) repSpan.style.color = "rgb(195, 45, 45)"
     containerDiv.appendChild(repSpan)
 
-    const midSpan1 = document.createElement("span")
+    const midSpan1 = domDocument().createElement("span")
     midSpan1.textContent = " ┃ "
     containerDiv.appendChild(midSpan1)
 
     // Price column - green if affordable, red if unaffordable
-    const priceSpan = document.createElement("span")
+    const priceSpan = domDocument().createElement("span")
     priceSpan.textContent = row.price
     if (row.priceRed) {
       priceSpan.style.color = "rgb(195, 45, 45)"
@@ -434,31 +435,31 @@ export function updateAugmentsView(ns: NS, containerDiv: HTMLElement, _primaryCo
     }
     containerDiv.appendChild(priceSpan)
 
-    const midSpan2 = document.createElement("span")
+    const midSpan2 = domDocument().createElement("span")
     midSpan2.textContent = " ┃ "
     containerDiv.appendChild(midSpan2)
 
-    const adjustedSpan = document.createElement("span")
+    const adjustedSpan = domDocument().createElement("span")
     adjustedSpan.textContent = row.adjusted
     if (row.adjustedRed) adjustedSpan.style.color = "rgb(195, 45, 45)"
     containerDiv.appendChild(adjustedSpan)
 
-    const midSpan3 = document.createElement("span")
+    const midSpan3 = domDocument().createElement("span")
     midSpan3.textContent = " ┃ "
     containerDiv.appendChild(midSpan3)
 
-    const cumulativeSpan = document.createElement("span")
+    const cumulativeSpan = domDocument().createElement("span")
     cumulativeSpan.textContent = row.cumulative
     if (row.cumulativeRed) cumulativeSpan.style.color = "rgb(195, 45, 45)"
     containerDiv.appendChild(cumulativeSpan)
 
-    const endSpan = document.createElement("span")
+    const endSpan = domDocument().createElement("span")
     endSpan.textContent = ` ┃ ${row.owned} ┃ ${row.status} ┃\n`
     containerDiv.appendChild(endSpan)
   }
 
   // Add footer
-  const footerSpan = document.createElement("span")
+  const footerSpan = domDocument().createElement("span")
   footerSpan.textContent = tableFooter
   containerDiv.appendChild(footerSpan)
 }

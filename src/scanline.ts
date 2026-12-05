@@ -1,5 +1,6 @@
+import { domDocument } from "./libraries/domAccess.js"
 export async function main(): Promise<void> {
-  const doc: Document = document
+  const doc: Document = domDocument()
 
   // Create a new div element to hold the scanlines
   const scanlines = doc.createElement("div")

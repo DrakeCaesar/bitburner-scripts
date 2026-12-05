@@ -32,6 +32,7 @@ import {
   isOnAnyInfiltrationIntro,
   dismissInfiltrationFailureModal,
 } from "./infiltrationNavigation.js"
+import { domDocument } from "../domAccess.js"
 
 export type InfiltrationVictoryRewardResult = { ok: boolean; detail: string }
 export type InfiltrationTrainingLinesFn = (ns: NS, skill?: CombatGymSkill) => string[]
@@ -62,7 +63,7 @@ export interface InfiltrationSolverOptions {
 }
 
 export interface InfiltrationSolverState {
-  window: InfiltrationDomWindow | null
+  dom: InfiltrationDomWindow | null
   session: SolveSession | null
   wasActive: boolean
   /** Consecutive ticks with infiltration UI inactive after a prior active tick. */
@@ -132,19 +133,19 @@ function buildViewExtras(
 }
 
 export function refreshInfiltrationDomWindow(ns: NS, state: InfiltrationSolverState): void {
-  if (!state.window) return
+  if (!state.dom) return
 
   const domState = readInfiltrationDomState()
   const phaseKey = getMinigamePhaseKey(domState)
   updateInfiltrationDomView(
-    state.window.container,
+    state.dom.container,
     buildViewExtras(ns, domState, phaseKey, state.session, canSolveInfiltrationTask(domState), state)
   )
 }
 
 function getWindowPosition(element: HTMLElement | null): { x: number; y: number } | null {
   if (!element) return null
-  const style = window.getComputedStyle(element)
+  const style = getComputedStyle(element)
   const matrix = new DOMMatrix(style.transform)
   return { x: matrix.m41 || 0, y: matrix.m42 || 0 }
 }
@@ -172,22 +173,22 @@ export function setupInfiltrationSolver(ns: NS, options: InfiltrationSolverOptio
 
   let domWindow: InfiltrationDomWindow | null = null
   if (showDomWindow) {
-    const existingWindow = document.querySelector("#infiltration-dom-window") as HTMLElement | null
+    const existingWindow = domDocument().querySelector("#infiltration-dom-window") as HTMLElement | null
     const position = getWindowPosition(existingWindow)
     const isCollapsed = getWindowCollapsedState(existingWindow)
     existingWindow?.remove()
 
-    const primaryElement = document.querySelector('[class*="css-"][class*="-primary"]') as HTMLElement | null
+    const primaryElement = domDocument().querySelector('[class*="css-"][class*="-primary"]') as HTMLElement | null
     let primaryColor = "#0f0"
     if (primaryElement) {
-      primaryColor = window.getComputedStyle(primaryElement).color || primaryColor
+      primaryColor = getComputedStyle(primaryElement).color || primaryColor
     }
 
     domWindow = createInfiltrationDomWindow(primaryColor, position ?? undefined, isCollapsed, showMinigameInfo)
   }
 
   return {
-    window: domWindow,
+    dom: domWindow,
     session: null,
     wasActive: false,
     inactiveStreak: 0,
@@ -206,7 +207,7 @@ export function setupInfiltrationSolver(ns: NS, options: InfiltrationSolverOptio
 export function shutdownInfiltrationSolver(state: InfiltrationSolverState): void {
   clearInfiltrationKeyHandler()
   clearRememberedMines()
-  state.window?.window.close()
+  state.dom?.panel.close()
   restoreDocumentKeyboard()
 }
 
@@ -315,9 +316,9 @@ export async function tickInfiltrationSolver(
     }
   }
 
-  if (state.window) {
+  if (state.dom) {
     const viewExtras = buildViewExtras(ns, domState, phaseKey, state.session, canSolve, state)
-    updateInfiltrationDomView(state.window.container, viewExtras)
+    updateInfiltrationDomView(state.dom.container, viewExtras)
   }
 
   if (
@@ -337,9 +338,9 @@ export async function tickInfiltrationSolver(
       state.session.nextKeyIndex++
     }
 
-    if (state.window) {
+    if (state.dom) {
       updateInfiltrationDomView(
-        state.window.container,
+        state.dom.container,
         buildViewExtras(ns, domState, phaseKey, state.session, canSolve, state)
       )
     }
