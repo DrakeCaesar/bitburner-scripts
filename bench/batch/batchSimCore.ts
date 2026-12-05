@@ -19,7 +19,7 @@
  */
 
 import type { NS, Player, Server } from "@ns"
-import { prepareServerMultiNode, calculateBatchSteal } from "../../src/libraries/batchCalculations.js"
+import { prepareServerMultiNode } from "../../src/libraries/batchCalculations.js"
 import { DEFAULT_BATCH_OPTIONS, type BatchOptions } from "../../src/libraries/batchOptions.js"
 import {
   calculateBatchThreads,
@@ -1303,18 +1303,15 @@ export async function runScenario(
 
   const lastBatchOffset = (batches - 1) * timings.effectiveBatchDelay * 4
   const predictedCycleTime = timings.weakenTime + 2 * timings.effectiveBatchDelay + lastBatchOffset
-  const moneyPerBatch = calculateBatchSteal(
-    ns,
-    serverCopy(server),
-    player,
-    threads.hackThreads,
-    threads.actualThreshold,
-    options
-  )
-
   sim.trackTarget(targetName)
   const batchStart = sim.now
-  const { completeBatches, actualHackIncome } = await executeBatches(ns, config, threads, timings, batches)
+  const { completeBatches, actualHackIncome, predictedHackIncome } = await executeBatches(
+    ns,
+    config,
+    threads,
+    timings,
+    batches
+  )
   const actualCycleTime = sim.now - batchStart
   sim.sampleTarget(targetName, "start")
 
@@ -1339,7 +1336,7 @@ export async function runScenario(
     completeBatches,
     predictedCycleTime,
     actualCycleTime,
-    predictedCycleMoney: moneyPerBatch * completeBatches,
+    predictedCycleMoney: predictedHackIncome,
     achievableCycleMoney: stats.potential,
     actualCycleMoney: actualHackIncome,
     endMoney: sim.getServer(targetName).moneyAvailable,

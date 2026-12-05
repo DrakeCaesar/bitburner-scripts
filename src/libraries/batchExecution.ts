@@ -1,5 +1,6 @@
 import { NS, Player, Server } from "@ns"
 import {
+  calculateBatchSteal,
   calculateGrowThreads,
   calculateHackThreads,
   calculateOperationXp,
@@ -238,6 +239,13 @@ export function calculateBatchTimings(ns: NS, server: Server, player: Player, ba
 export interface BatchExecutionResult {
   completeBatches: number
   actualHackIncome: number
+  /**
+   * What the placed batches' own hack threads should take (`calculateBatchSteal` per batch, summed).
+   * `executeBatches` recomputes the hack threads of every batch against the predicted XP growth, so
+   * with `scoreThreadFloor` this is exact where `moneyPerBatch x completeBatches` overstates the
+   * later batches — on a thin batch (one or two hack threads) that is tens of percent.
+   */
+  predictedHackIncome: number
 }
 
 export async function executeBatches(
@@ -289,6 +297,8 @@ export async function executeBatches(
 
   // Pre-plan all operations for all batches
   const allOperations: BatchOperation[] = []
+  /** What each batch's own hack threads should take; summed over the batches that get placed. */
+  const batchSteals: number[] = []
 
   for (let batchCounter = 0; batchCounter < batches; batchCounter++) {
     const batchOffset = batchCounter * effectiveBatchDelay * 4
@@ -296,6 +306,7 @@ export async function executeBatches(
     // Calculate hack threads and XP with current player state (e.g., level 10)
     const { server: hackServer, player: hackPlayer } = hackServerInstance(server, currentPlayer)
     const hackThreads = calculateHackThreads(hackServer, hackPlayer, moneyMax, actualThreshold, ns)
+    batchSteals.push(calculateBatchSteal(ns, hackServer, hackPlayer, hackThreads, actualThreshold, options))
     const hackXp = calculateOperationXp(server, currentPlayer, hackThreads, ns)
     xpKahan = kahanAdd(xpKahan, hackXp)
     const playerAfterHack = updatePlayerWithKahanXp(currentPlayer, xpKahan, ns)
@@ -489,5 +500,9 @@ export async function executeBatches(
     }
   }
 
-  return { completeBatches, actualHackIncome }
+  // Only the batches that were actually placed contribute, and they are the first `completeBatches`
+  // in planning order.
+  const predictedHackIncome = batchSteals.slice(0, completeBatches).reduce((sum, steal) => sum + steal, 0)
+
+  return { completeBatches, actualHackIncome, predictedHackIncome }
 }

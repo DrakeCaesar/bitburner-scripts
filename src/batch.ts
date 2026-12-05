@@ -329,7 +329,13 @@ export async function main(ns: NS) {
     await renderLog()
 
     const batchStartTime = Date.now()
-    const { completeBatches, actualHackIncome } = await executeBatches(ns, batchConfig, threads, timings, batches)
+    const { completeBatches, actualHackIncome, predictedHackIncome } = await executeBatches(
+      ns,
+      batchConfig,
+      threads,
+      timings,
+      batches
+    )
     if (completeBatches == 0) {
       tabbedLog.tab("results").reset().text("ERROR: No batches were executed. Exiting.")
       await renderLog()
@@ -342,7 +348,7 @@ export async function main(ns: NS) {
     const actualBatchCycleTime = batchEndTime - batchStartTime
   const actualCycleMoney = actualHackIncome
 
-  const predictedCycleMoney = moneyPerBatch * completeBatches
+  const predictedCycleMoney = predictedHackIncome
   const showMoneyDelta = !batchOptions.disablePorts
   const moneyDelta = actualCycleMoney - predictedCycleMoney
   const moneyPercentDiff =

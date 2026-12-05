@@ -495,7 +495,7 @@ touched because `calculatePercentMoneyHacked` has no cores term. It is the exact
 |---|---:|---:|---:|---:|---:|
 | purchased (home 8c + 1c nodes) | 32 | 4 | 6 | 0 | 0 |
 | nuked world (cores 2-12) | 10 | 10 | 10 | 0 | 0 |
-| both | 19 | 10 | 10 | 1 | 1 |
+| both | 19 | 10 | 10 | 0 | 0 |
 
 `perHost` alone ends every scenario at `100.000%` money **and** `+0.0000` security: 4 deviations on the
 purchased farm, all of them the threshold floor, against 6 for `coreSizing` and 32 unfixed.
@@ -531,10 +531,18 @@ The prep estimate needed both of its fixes: with `prepGrowRamp` alone the first 
 within 2k of the estimate but the weaken still under-delivers on a 1-core node, which is what the extra
 9s of the 119.8s estimate come from.
 
-Two smaller things the bench reports rather than fixes: `executeBatches` recomputes the hack threads per
-batch against the *predicted* player XP growth, so the first batch's thread count overstates the rest by
-a couple of percent, and a failed hack (`hackChance` is `(100 - security)/100` at best, so it never
-reaches 1) skips its batch's income. Both are normalised out of the income checks and shown per scenario.
+One thing the bench reports rather than fixes: a failed hack (`hackChance` is `(100 - security)/100` at
+best, so it never reaches 1) skips its batch's income. It is normalised out of the income checks and
+shown per scenario.
+
+The other thing it used to report is now priced: `executeBatches` recomputes every batch's hack threads
+against the *predicted* player XP growth, so later batches take fewer threads than the first — tens of
+percent on a thin batch of one or two. `executeBatches` now returns `predictedHackIncome`, the sum of
+`calculateBatchSteal` over the batches it actually placed, each with its own thread count, and that is
+what `batch.ts` puts in its Results tab and what the bench compares against. With `scoreThreadFloor` off
+the sum is identical to the old `moneyPerBatch x completeBatches` (the per-batch steal is the constant
+`moneyMax x (1 - threshold)`), so in-game reporting does not change until the option is turned on; with
+it on, the ten-scenario run on the combined farm went from 1 deviation to 0.
 
 **Page.** `pnpm run tools` -> *Batch (HWGW) simulator*. The scenario and farm fields are the CLI's flags
 (including *Farm*, which switches the worker pool between purchased, nuked world and both);
