@@ -3,6 +3,7 @@ import {
   probeDraggableScreenRect,
   type WindowScreenRect,
 } from "./scriptLogWindowCoords.js"
+import { domDocument } from "./domAccess.js"
 
 interface FloatingWindowOptions {
   title?: string
@@ -24,7 +25,7 @@ interface FloatingWindowOptions {
 
 // Function to extract CSS classes from the existing overview element
 function extractCSSClasses(): typeof CSS_CLASSES {
-  const overviewElement = document.querySelector('[class*="-overviewContainer"]') as HTMLElement
+  const overviewElement = domDocument().querySelector('[class*="-overviewContainer"]') as HTMLElement
 
   if (!overviewElement) {
     throw new Error("Could not find overview container element to extract CSS classes")
@@ -159,7 +160,7 @@ export class FloatingWindow {
   }
 
   private createSvgIcon(classes: string, testId: string, pathData: string): SVGElement {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")
+    const svg = domDocument().createElementNS("http://www.w3.org/2000/svg", "svg")
     svg.setAttribute("class", classes)
     svg.setAttribute("focusable", "false")
     svg.setAttribute("aria-hidden", "true")
@@ -170,7 +171,7 @@ export class FloatingWindow {
   }
 
   private createButton(classes: string, ariaLabel: string, onClick: () => void): HTMLButtonElement {
-    const button = document.createElement("button")
+    const button = domDocument().createElement("button")
     button.className = classes
     button.setAttribute("tabindex", "0")
     button.setAttribute("type", "button")
@@ -178,7 +179,7 @@ export class FloatingWindow {
     button.onclick = onClick
 
     // Add touch ripple for MUI consistency
-    const touchRipple = document.createElement("span")
+    const touchRipple = domDocument().createElement("span")
     touchRipple.className = `MuiTouchRipple-root ${CSS_CLASSES.touchRipple}`
     button.appendChild(touchRipple)
 
@@ -224,7 +225,7 @@ export class FloatingWindow {
   }
 
   private createHeader(): HTMLElement {
-    const header = document.createElement("div")
+    const header = domDocument().createElement("div")
     header.className = `MuiBox-root ${CSS_CLASSES.header}`
 
     // Create icon SVG
@@ -235,7 +236,7 @@ export class FloatingWindow {
     )
 
     // Create title
-    const title = document.createElement("p")
+    const title = domDocument().createElement("p")
     title.className = `MuiTypography-root MuiTypography-body1 ${CSS_CLASSES.headerTitle}`
     title.textContent = this.options.title
 
@@ -258,7 +259,7 @@ export class FloatingWindow {
   private mountContent(host: HTMLElement, content: string | HTMLElement): void {
     host.replaceChildren()
     if (typeof content === "string") {
-      const paragraph = document.createElement("p")
+      const paragraph = domDocument().createElement("p")
       paragraph.className = `MuiTypography-root MuiTypography-body1 ${CSS_CLASSES.typography}`
       paragraph.style.margin = "0"
       paragraph.style.padding = "0"
@@ -276,9 +277,9 @@ export class FloatingWindow {
     this.element.style.margin = "0"
     this.element.style.boxSizing = "border-box"
 
-    const logShell = document.querySelector(".react-draggable .react-resizable")?.parentElement
+    const logShell = domDocument().querySelector(".react-draggable .react-resizable")?.parentElement
     if (logShell instanceof HTMLElement) {
-      const shellStyle = window.getComputedStyle(logShell)
+      const shellStyle = getComputedStyle(logShell)
       if (shellStyle.borderTopWidth !== "0px") {
         this.element.style.border = shellStyle.border
       }
@@ -305,7 +306,7 @@ export class FloatingWindow {
   }
 
   private createContentArea(): HTMLElement {
-    const contentArea = document.createElement("div")
+    const contentArea = domDocument().createElement("div")
     contentArea.style.minHeight = "0px"
     contentArea.style.transitionDuration = "300ms"
     contentArea.style.width = "100%" // Ensure the collapse root fills horizontally
@@ -322,14 +323,14 @@ export class FloatingWindow {
     }
 
     // Create the MuiCollapse wrapper structure
-    const collapseWrapper = document.createElement("div")
+    const collapseWrapper = domDocument().createElement("div")
     collapseWrapper.className = `MuiCollapse-wrapper MuiCollapse-vertical ${CSS_CLASSES.collapseWrapper}`
 
-    const wrapperInner = document.createElement("div")
+    const wrapperInner = domDocument().createElement("div")
     wrapperInner.className = `MuiCollapse-wrapperInner MuiCollapse-vertical ${CSS_CLASSES.collapseWrapperInner}`
 
     if (this.options.contentChrome === "tail") {
-      const contentHost = document.createElement("div")
+      const contentHost = domDocument().createElement("div")
       contentHost.className = "floating-window-content"
       contentHost.style.padding = "0"
       contentHost.style.margin = "0"
@@ -340,16 +341,16 @@ export class FloatingWindow {
       wrapperInner.appendChild(contentHost)
     } else {
       // Create MUI table structure (overview-style)
-      const table = document.createElement("table")
+      const table = domDocument().createElement("table")
       table.className = `MuiTable-root ${CSS_CLASSES.table}`
 
-      const tbody = document.createElement("tbody")
+      const tbody = domDocument().createElement("tbody")
       tbody.className = `MuiTableBody-root ${CSS_CLASSES.tableBody}`
 
-      const tableRow = document.createElement("tr")
+      const tableRow = domDocument().createElement("tr")
       tableRow.className = `MuiTableRow-root ${CSS_CLASSES.tableRow}`
 
-      const tableCell = document.createElement("th")
+      const tableCell = domDocument().createElement("th")
       tableCell.className = `MuiTableCell-root MuiTableCell-body MuiTableCell-sizeMedium ${CSS_CLASSES.tableCell}`
       tableCell.setAttribute("scope", "row")
       tableCell.style.padding = "0"
@@ -390,7 +391,7 @@ export class FloatingWindow {
     // If position was not explicitly provided, calculate relative to overview
     if (!this.hasCustomPosition) {
       // Get the transform values of the overview element
-      const style = window.getComputedStyle(overviewElement)
+      const style = getComputedStyle(overviewElement)
       const matrix = new DOMMatrix(style.transform)
       const overviewX = matrix.m41 || 0
       const overviewY = matrix.m42 || 0
@@ -409,14 +410,14 @@ export class FloatingWindow {
 
   private createElement(): void {
     // Find the overview element to copy styling and position next to it
-    const overviewElement = document.querySelector('[class*="-overviewContainer"]') as HTMLElement
+    const overviewElement = domDocument().querySelector('[class*="-overviewContainer"]') as HTMLElement
 
     if (!overviewElement) {
       throw new Error("Could not find overview container element")
     }
 
     // Create main container with exact MUI classes
-    this.element = document.createElement("div")
+    this.element = domDocument().createElement("div")
     this.element.className = `MuiPaper-root MuiPaper-elevation MuiPaper-elevation1 react-draggable react-draggable-dragged floating ${CSS_CLASSES.overviewContainer}`
 
     // Set ID if provided
@@ -424,7 +425,7 @@ export class FloatingWindow {
       this.element.id = this.options.id
     }
 
-    const dragContainer = document.createElement("div")
+    const dragContainer = domDocument().createElement("div")
     dragContainer.className = `drag MuiBox-root ${CSS_CLASSES.dragContainer}`
 
     const header = this.createHeader()
@@ -449,7 +450,7 @@ export class FloatingWindow {
     dragHandle.addEventListener("mousedown", (e) => {
       this.isDragging = true
       // Get the current transform values to maintain position
-      const style = window.getComputedStyle(this.element!)
+      const style = getComputedStyle(this.element!)
       const matrix = new DOMMatrix(style.transform)
       const currentX = matrix.m41 || 0
       const currentY = matrix.m42 || 0
@@ -486,13 +487,13 @@ export class FloatingWindow {
       this.element.style.transform = `translate(${x}px, ${y}px)`
     }
 
-    document.addEventListener("mousemove", this.onMouseMove)
+    domDocument().addEventListener("mousemove", this.onMouseMove)
 
     this.onMouseUp = () => {
       this.isDragging = false
     }
 
-    document.addEventListener("mouseup", this.onMouseUp)
+    domDocument().addEventListener("mouseup", this.onMouseUp)
 
     // Handle parent container resize
     const parent = this.element.parentElement
@@ -511,7 +512,7 @@ export class FloatingWindow {
     if (!parent) return
 
     // Get current position
-    const style = window.getComputedStyle(this.element)
+    const style = getComputedStyle(this.element)
     const matrix = new DOMMatrix(style.transform)
     let currentX = matrix.m41 || 0
     let currentY = matrix.m42 || 0
@@ -596,11 +597,11 @@ export class FloatingWindow {
 
   public close(): void {
     if (this.onMouseMove) {
-      document.removeEventListener("mousemove", this.onMouseMove)
+      domDocument().removeEventListener("mousemove", this.onMouseMove)
       this.onMouseMove = null
     }
     if (this.onMouseUp) {
-      document.removeEventListener("mouseup", this.onMouseUp)
+      domDocument().removeEventListener("mouseup", this.onMouseUp)
       this.onMouseUp = null
     }
     this.resizeObserver?.disconnect()
@@ -691,7 +692,7 @@ export class FloatingWindow {
 /** Transform translate from a floating/overview-style window element. */
 export function getFloatingWindowPosition(element: HTMLElement | null): { x: number; y: number } | null {
   if (!element) return null
-  const style = window.getComputedStyle(element)
+  const style = getComputedStyle(element)
   const matrix = new DOMMatrix(style.transform)
   return { x: matrix.m41 || 0, y: matrix.m42 || 0 }
 }
@@ -718,9 +719,9 @@ export function probeFloatingWindowRect(element: HTMLElement | null): FloatingWi
 
 /** Primary theme color from the game UI (fallback green). */
 export function readPrimaryUiColor(): string {
-  const primaryElement = document.querySelector('[class*="css-"][class*="-primary"]') as HTMLElement | null
+  const primaryElement = domDocument().querySelector('[class*="css-"][class*="-primary"]') as HTMLElement | null
   if (!primaryElement) return "#0f0"
-  return window.getComputedStyle(primaryElement).color || "#0f0"
+  return getComputedStyle(primaryElement).color || "#0f0"
 }
 
 // Convenience function for quick window creation
@@ -730,7 +731,7 @@ export function createFloatingWindow(options: FloatingWindowOptions = {}): Float
 
 // Helper function to create a standard container div for dashboard windows
 export function createStandardContainer(primaryColor: string): HTMLDivElement {
-  const containerDiv = document.createElement("div")
+  const containerDiv = domDocument().createElement("div")
   containerDiv.style.fontFamily = "inherit"
   containerDiv.style.fontSize = "12px"
   containerDiv.style.whiteSpace = "pre"

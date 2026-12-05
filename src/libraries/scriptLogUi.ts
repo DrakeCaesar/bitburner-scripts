@@ -11,6 +11,7 @@ import type {
   ThreeColumnTableConfig,
 } from "./tableBuilder.js"
 import { applyScriptTailScreenRect, probeScriptTailScreenRect, type WindowScreenRect } from "./scriptLogWindowCoords.js"
+import { domDocument } from "./domAccess.js"
 
 export interface TableLayout {
   fontSizePx: number
@@ -100,8 +101,16 @@ export type ReactRef = {
   useEffect: (effect: () => void | (() => void), deps?: unknown[]) => void
 }
 
+/**
+ * `React` is a plain global in every script: the game publishes it once at startup
+ * (`src/index.tsx` does `globalThis.React = React`), which is the same object a `window.React`
+ * lookup returns. Unlike `document`/`window` the name is not RAM-charged, so the UI may reference
+ * it directly — no handle needed.
+ */
+declare const React: ReactRef
+
 export function getReact(): ReactRef {
-  return eval("window.React") as ReactRef
+  return React
 }
 
 export function mergeLayout(partial?: Partial<TableLayout>): TableLayout {
@@ -114,19 +123,18 @@ const SCRIPT_LOG_PANEL_ATTR = "data-script-log-panel"
 /** Opaque background so sticky tab chips cover scrolling panel content. */
 const TAB_BAR_BG = "#141414"
 
-function isVerticallyScrollable(el: HTMLElement, win: Window): boolean {
-  const style = win.getComputedStyle(el)
+function isVerticallyScrollable(el: HTMLElement): boolean {
+  const style = getComputedStyle(el)
   const overflowY = style.overflowY
   return (overflowY === "scroll" || overflowY === "auto") && el.scrollHeight > el.clientHeight + 1
 }
 
 /** Innermost scroll container with offset, or innermost scrollable ancestor (includes el). */
 function findActiveScrollContainer(el: HTMLElement): HTMLElement | null {
-  const win = eval("window") as Window
   const scrollables: HTMLElement[] = []
   let node: HTMLElement | null = el
   while (node) {
-    if (isVerticallyScrollable(node, win)) scrollables.push(node)
+    if (isVerticallyScrollable(node)) scrollables.push(node)
     node = node.parentElement
   }
   if (scrollables.length === 0) return null
@@ -182,7 +190,7 @@ function findTabbedPanelScrollEl(viewport: HTMLElement): HTMLElement | null {
 
 function saveTabbedPanelScroll(pid: number, tabId: string): void {
   try {
-    const doc = eval("document") as Document
+    const doc = domDocument()
     const viewport = doc.querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
     if (!viewport) return
     const panel = findTabbedPanelScrollEl(viewport)
@@ -199,7 +207,7 @@ function restoreTabbedPanelScroll(pid: number, tabId: string | undefined, panelE
     const panel =
       panelEl ??
       (() => {
-        const doc = eval("document") as Document
+        const doc = domDocument()
         const viewport = doc.querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
         return viewport ? findTabbedPanelScrollEl(viewport) : null
       })()
@@ -219,7 +227,7 @@ function restoreTabbedPanelScroll(pid: number, tabId: string | undefined, panelE
 
 function saveTailScrollPosition(pid: number, activeTabId?: string): void {
   try {
-    const doc = eval("document") as Document
+    const doc = domDocument()
     const viewport = doc.querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
     if (!viewport) return
     const panelEl = findTabbedPanelScrollEl(viewport)
@@ -282,19 +290,18 @@ function applyTailScrollPosition(containerEl: HTMLElement, pid: number | undefin
 
   const scrollEl = findActiveScrollContainer(containerEl)
   if (!scrollEl) return
-  const win = eval("window") as Window
-  const flexDirection = win.getComputedStyle(scrollEl).flexDirection
+  const flexDirection = getComputedStyle(scrollEl).flexDirection
   if (flexDirection === "column-reverse") {
     scrollEl.scrollTop = scrollEl.scrollHeight - scrollEl.clientHeight
   }
 }
 
 /** Collect every vertically scrollable element in this script tail window. */
-function collectTailScrollables(viewport: HTMLElement, win: Window): HTMLElement[] {
+function collectTailScrollables(viewport: HTMLElement): HTMLElement[] {
   const seen = new Set<HTMLElement>()
   const scrollables: HTMLElement[] = []
   const add = (el: HTMLElement | null | undefined): void => {
-    if (!el || seen.has(el) || !isVerticallyScrollable(el, win)) return
+    if (!el || seen.has(el) || !isVerticallyScrollable(el)) return
     seen.add(el)
     scrollables.push(el)
   }
@@ -316,10 +323,10 @@ function collectTailScrollables(viewport: HTMLElement, win: Window): HTMLElement
 }
 
 /** True when this element or a flex ancestor up to the tail root uses column-reverse. */
-function isInColumnReverseFlex(el: HTMLElement, tailRoot: HTMLElement | null, win: Window): boolean {
+function isInColumnReverseFlex(el: HTMLElement, tailRoot: HTMLElement | null): boolean {
   let node: HTMLElement | null = el
   while (node && node !== tailRoot?.parentElement) {
-    const flexDirection = win.getComputedStyle(node).flexDirection
+    const flexDirection = getComputedStyle(node).flexDirection
     if (flexDirection === "column-reverse") return true
     node = node.parentElement
   }
@@ -327,10 +334,10 @@ function isInColumnReverseFlex(el: HTMLElement, tailRoot: HTMLElement | null, wi
 }
 
 /** scrollTop that shows the start of content (tab bar / table headers) in this container. */
-function setScrollableVisualTop(el: HTMLElement, win: Window, tailRoot: HTMLElement | null): void {
+function setScrollableVisualTop(el: HTMLElement, tailRoot: HTMLElement | null): void {
   const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight)
   if (maxScroll <= 0) return
-  if (isInColumnReverseFlex(el, tailRoot, win)) {
+  if (isInColumnReverseFlex(el, tailRoot)) {
     el.scrollTop = maxScroll
   } else {
     el.scrollTop = 0
@@ -340,14 +347,13 @@ function setScrollableVisualTop(el: HTMLElement, win: Window, tailRoot: HTMLElem
 /** Reset every tail scroll container so content starts at the top. */
 function setAllTailScrollToVisualTop(pid: number): void {
   try {
-    const doc = eval("document") as Document
+    const doc = domDocument()
     const viewport = doc.querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
     if (!viewport) return
-    const win = eval("window") as Window
     const tailRoot = viewport.closest(".react-resizable") as HTMLElement | null
 
-    for (const el of collectTailScrollables(viewport, win)) {
-      setScrollableVisualTop(el, win, tailRoot)
+    for (const el of collectTailScrollables(viewport)) {
+      setScrollableVisualTop(el, tailRoot)
     }
 
     viewport.firstElementChild?.scrollIntoView({ block: "start", inline: "nearest" })
@@ -367,7 +373,7 @@ function tabbedPanelHeightPx(layout: TableLayout): number | undefined {
 function applyTabbedTailChrome(pid: number, layout: TableLayout): void {
   if (layout.tailTabbed !== true || layout.tailViewportMaxHeightPx == null) return
   try {
-    const doc = eval("document") as Document
+    const doc = domDocument()
     const viewport = doc.querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
     if (!viewport) return
     const contentAreaH = layout.tailViewportMaxHeightPx
@@ -398,16 +404,15 @@ function applyTabbedTailChrome(pid: number, layout: TableLayout): void {
 }
 
 function scrollTabbedPanelAfterLayout(pid: number, layout: TableLayout): void {
-  const win = eval("window") as Window
   const tabId = layout.tailActiveTabId
   const tick = (): void => {
     applyTabbedTailChrome(pid, layout)
     restoreTabbedPanelScroll(pid, tabId)
   }
   tick()
-  win.requestAnimationFrame(() => {
+  requestAnimationFrame(() => {
     tick()
-    win.requestAnimationFrame(tick)
+    requestAnimationFrame(tick)
   })
 }
 
@@ -421,7 +426,7 @@ function applyDomTailWindowSize(pid: number, layout: TableLayout): void {
   const renderLayout = layoutForTailRender({ ...layout, tailScriptPid: pid })
   const next = resolveTailSize(renderLayout)
   try {
-    const doc = eval("document") as Document
+    const doc = domDocument()
     const viewport = doc.querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
     if (!viewport) return
     const tailRoot = viewport.closest(".react-resizable") as HTMLElement | null
@@ -455,7 +460,7 @@ function getTailTitleBarPx(layout: TableLayout): number {
 /** Read N from any tail logs panel `calc(100% - Npx)` — same chrome for every script window. */
 function probeBitburnerTitleBarPx(): number | null {
   try {
-    const doc = eval("document") as Document
+    const doc = domDocument()
     for (const el of Array.from(doc.querySelectorAll("div"))) {
       const match = el.style.height.match(LOGS_HEIGHT_CALC_RE)
       if (match) {
@@ -492,13 +497,12 @@ function ViewportShell(props: ViewportShellProps): ReactNode {
 
   React.useEffect(() => {
     if (!containerEl) return
-    const win = eval("window") as Window
     const syncScroll = (): void => {
       applyTailScrollPosition(containerEl, props.layout.tailScriptPid, props.layout.tailActiveTabId)
     }
     syncScroll()
-    const frame = win.requestAnimationFrame(syncScroll)
-    return () => win.cancelAnimationFrame(frame)
+    const frame = requestAnimationFrame(syncScroll)
+    return () => cancelAnimationFrame(frame)
   }, [containerEl, props.layout.tailViewportMaxHeightPx, props.layout.tailScriptPid, props.layout.tailActiveTabId])
 
   const viewportMax = props.layout.tailViewportMaxHeightPx
@@ -538,9 +542,8 @@ function buildViewportShell(content: ReactNode, layout: TableLayout): ReactNode 
 }
 
 function resolveTailWidth(layout: TableLayout): { width: number; capped: boolean; maxWidth: number; padded: number } {
-  const win = eval("window") as Window
   const contentWidth = layout.tailTableWidthPx ?? layout.tableWidthPx
-  const maxWidth = layout.tailMaxWidthPx ?? Math.floor(win.innerWidth * 0.95)
+  const maxWidth = layout.tailMaxWidthPx ?? Math.floor(innerWidth * 0.95)
   const floor = layout.tailWidthPx ?? 0
   const padded = Math.ceil(contentWidth)
   const uncapped = Math.max(floor, padded)
@@ -549,8 +552,7 @@ function resolveTailWidth(layout: TableLayout): { width: number; capped: boolean
 }
 
 function resolveTailMaxHeight(layout: TableLayout): number {
-  const win = eval("window") as Window
-  return layout.tailMaxHeightPx ?? win.innerHeight
+  return layout.tailMaxHeightPx ?? innerHeight
 }
 
 /** Tail window size from ch/row estimates (stable across redraws and restarts). */
@@ -675,7 +677,7 @@ function primeChWidthPx(fontSizePx: number): void {
   if (chWidthPxByFontSize.has(fontSizePx)) return
 
   try {
-    const doc = eval("document") as Document
+    const doc = domDocument()
     const chMeasureEl = doc.createElement("div")
     chMeasureEl.style.position = "absolute"
     chMeasureEl.style.visibility = "hidden"
@@ -1626,16 +1628,15 @@ function TabbedLogView(props: TabbedLogViewProps): ReactNode {
 
   React.useEffect(() => {
     if (!onActiveTabLayout) return
-    const win = eval("window") as Window
     let frame2 = 0
-    const frame1 = win.requestAnimationFrame(() => {
-      frame2 = win.requestAnimationFrame(() => {
+    const frame1 = requestAnimationFrame(() => {
+      frame2 = requestAnimationFrame(() => {
         onActiveTabLayout(activeId)
       })
     })
     return () => {
-      win.cancelAnimationFrame(frame1)
-      if (frame2) win.cancelAnimationFrame(frame2)
+      cancelAnimationFrame(frame1)
+      if (frame2) cancelAnimationFrame(frame2)
     }
   }, [activeId, onActiveTabLayout])
 
@@ -1651,13 +1652,12 @@ function TabbedLogView(props: TabbedLogViewProps): ReactNode {
 
   React.useEffect(() => {
     if (!panelEl) return
-    const win = eval("window") as Window
     const syncScroll = (): void => {
       applyTailScrollPosition(panelEl, layout.tailScriptPid, activeId)
     }
     syncScroll()
-    const frame = win.requestAnimationFrame(syncScroll)
-    return () => win.cancelAnimationFrame(frame)
+    const frame = requestAnimationFrame(syncScroll)
+    return () => cancelAnimationFrame(frame)
   }, [panelEl, layout.tailViewportMaxHeightPx, layout.tailScriptPid, activeId])
 
   const panelMaxHeight = tabbedPanelHeightPx(layout)
@@ -2025,7 +2025,7 @@ type ScriptLogTailRoots = {
 
 function findScriptTailRoots(pid: number): ScriptLogTailRoots | null {
   try {
-    const doc = eval("document") as Document
+    const doc = domDocument()
     const viewport = doc.querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
     if (!viewport) return null
     const resizable = viewport.closest(".react-resizable") as HTMLElement | null
@@ -2042,7 +2042,7 @@ function isScriptTailCollapsed(roots: ScriptLogTailRoots): boolean {
   for (const paper of Array.from(papers)) {
     if (!(paper instanceof HTMLElement)) continue
     if (paper.classList.contains("drag")) continue
-    if (window.getComputedStyle(paper).display === "none") return true
+    if (getComputedStyle(paper).display === "none") return true
   }
   return false
 }
@@ -2062,12 +2062,11 @@ export function applyScriptTailWindowRect(pid: number, rect: ScriptLogWindowRect
   if (!roots) return
   applyScriptTailScreenRect(roots.draggable, roots.resizable, rect)
   lastTailSizeByPid.set(pid, { width: rect.width, height: rect.height })
-  const win = eval("window") as Window
   const tick = (): void => {
     applyScriptTailScreenRect(roots.draggable, roots.resizable, rect)
   }
   tick()
-  win.requestAnimationFrame(tick)
+  requestAnimationFrame(tick)
 }
 
 type ReactDomRef = {
@@ -2176,10 +2175,9 @@ export async function renderScriptLogToContainer(
   syncScriptLogContainerLayout(container, renderLayout)
   mountScriptLogReactRoot(container).render(buildViewportShell(content, renderLayout))
   if (renderLayout.tailTabbed) {
-    const win = eval("window") as Window
     const applyChrome = (): void => applyTabbedTailChrome(pid, renderLayout)
     applyChrome()
-    win.requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
       applyChrome()
       restoreTabbedPanelScroll(pid, renderLayout.tailActiveTabId)
     })
@@ -2197,10 +2195,9 @@ export async function renderScriptLog(ns: NS, content: ReactNode, layout?: Parti
   ns.ui.renderTail()
   syncTailSize(ns, renderLayout)
   if (renderLayout.tailTabbed) {
-    const win = eval("window") as Window
     const applyChrome = (): void => applyTabbedTailChrome(pid, renderLayout)
     applyChrome()
-    win.requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
       applyChrome()
       restoreTabbedPanelScroll(pid, renderLayout.tailActiveTabId)
     })

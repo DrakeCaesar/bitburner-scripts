@@ -28,15 +28,19 @@ const MAX_RETURNS = 3000
 const DROP = CYCLE * 10
 
 export interface BlindCycleOptions {
-  /** Updates on each side of a candidate boundary used to score it. */
-  window: number
+  /**
+   * Updates on each side of a candidate boundary used to score it. Named `scoreWindow`, not
+   * `window`: the game's RAM walker charges 25 GB for *any* identifier with that name, including an
+   * object key or a property access, so `{ window: 20 }` would cost a quarter of `home`.
+   */
+  scoreWindow: number
   /** Updates of history needed before a phase is trusted. */
   minUpdates: number
   /** Weight of the previous segment's edge, in updates of evidence, against the current segment's mean. */
   priorUpdates: number
 }
 
-export const DEFAULT_BLIND_CYCLE_OPTIONS: BlindCycleOptions = { window: 20, minUpdates: 150, priorUpdates: 150 }
+export const DEFAULT_BLIND_CYCLE_OPTIONS: BlindCycleOptions = { scoreWindow: 20, minUpdates: 150, priorUpdates: 150 }
 
 interface Segment {
   /** Signed edge carried from the previous segment, or null before the first full segment. */
@@ -148,7 +152,7 @@ export function observeBlindCycle(
     state.offset += DROP
   }
   const n = localCount(state)
-  const w = options.window
+  const w = options.scoreWindow
 
   // Score the boundary that now has a full window on both sides.
   const b = n - w

@@ -19,6 +19,7 @@ import {
   type ScriptLogWindowRect,
   type TableLayout,
 } from "./scriptLogUi.js"
+import { domDocument } from "./domAccess.js"
 
 export type { ScriptLogWindowRect }
 
@@ -41,7 +42,7 @@ export type AdaptiveTailLogHandle = {
 }
 
 function createScriptLogMountContainer(primaryColor: string): HTMLDivElement {
-  const container = document.createElement("div")
+  const container = domDocument().createElement("div")
   container.style.fontFamily = "monospace"
   container.style.fontSize = "12px"
   container.style.lineHeight = "1.2"
@@ -78,7 +79,7 @@ export function createAdaptiveTailLog(log: ScriptLogBuilder, options: AdaptiveTa
   }
 
   const enterFloating = (ns: NS): void => {
-    document.getElementById(options.windowId)?.remove()
+    domDocument().getElementById(options.windowId)?.remove()
 
     // Tail may already be hidden — use last saved viewport rect from normal renders.
     const rect = probeScriptTailWindow(ns.pid) ?? savedTailRect
@@ -126,7 +127,7 @@ export function createAdaptiveTailLog(log: ScriptLogBuilder, options: AdaptiveTa
     const painted = measureScriptLogViewportSize(container)
     const merged = mergeLayout(mergedLayout)
     const headerPx = (floatRoot.querySelector(".drag") as HTMLElement | null)?.offsetHeight ?? merged.tailTitleBarPx
-    const maxTotal = Math.floor(window.innerHeight * 0.95)
+    const maxTotal = Math.floor(innerHeight * 0.95)
     const contentHeightPx = Math.max(mergedLayout.tailContentHeightPx ?? 0, painted.heightPx)
     const renderLayout = layoutForTailRender({
       ...mergedLayout,
@@ -173,14 +174,13 @@ export function createAdaptiveTailLog(log: ScriptLogBuilder, options: AdaptiveTa
 
     const floatRoot = floatWindow?.getElement()
     if (floatRoot && mountContainer) {
-      const win = eval("window") as Window
       const applyLayout = (): void => {
         applyFloatingLayout(ns, mergedLayout, mountContainer!, floatRoot)
       }
       applyLayout()
-      win.requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
         applyLayout()
-        win.requestAnimationFrame(applyLayout)
+        requestAnimationFrame(applyLayout)
       })
     }
   }
