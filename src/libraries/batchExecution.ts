@@ -301,6 +301,9 @@ export function predictCycleTime(timings: BatchTimings, batches: number): number
 }
 
 export interface BatchExecutionResult {
+  /** Batches the RAM-ratio estimate asked for, before placement trimmed it. */
+  batches: number
+  /** Batches that actually fit the nodes — how many the cycle ran. */
   completeBatches: number
   actualHackIncome: number
   /**
@@ -317,7 +320,12 @@ export async function executeBatches(
   config: BatchConfig,
   threads: ReturnType<typeof calculateBatchThreads>,
   timings: ReturnType<typeof calculateBatchTimings>,
-  batchLimit?: number
+  batchLimit?: number,
+  /**
+   * Stop after placement: report what would run and what it would steal, without touching a node.
+   * `planBatches` is the only caller that wants this.
+   */
+  planOnly = false
 ): Promise<BatchExecutionResult> {
   const {
     target,
@@ -574,6 +582,14 @@ export async function executeBatches(
     log(`INFO: Could only fit ${completeBatches} complete batches out of ${batches} requested (${assignments.length} operations)`)
   }
 
+  // Only the batches that were actually placed contribute, and they are the first `completeBatches`
+  // in planning order.
+  const predictedHackIncome = batchSteals.slice(0, completeBatches).reduce((sum, steal) => sum + steal, 0)
+
+  if (planOnly) {
+    return { batches, completeBatches, actualHackIncome: 0, predictedHackIncome }
+  }
+
   if (usePorts) {
     clearHackIncomePort(ns)
   }
@@ -636,7 +652,23 @@ export async function executeBatches(
 
   // Only the batches that were actually placed contribute, and they are the first `completeBatches`
   // in planning order.
-  const predictedHackIncome = batchSteals.slice(0, completeBatches).reduce((sum, steal) => sum + steal, 0)
+  return { batches, completeBatches, actualHackIncome, predictedHackIncome }
+}
 
-  return { completeBatches, actualHackIncome, predictedHackIncome }
+/**
+ * Dry run of `executeBatches`: how many batches really fit the nodes, and what their hack threads
+ * would take. The pipeline plans from this instead of the RAM-ratio estimate so the cycle time and
+ * money it reports are the ones it will run — the ratio assumes a batch of reference-core size, which
+ * per-host sizing and node fragmentation both undercut (a farm planned for 142 batches runs 139).
+ * Logging is silenced here; the real run reports the same numbers, including the "could only fit"
+ * line if RAM moved in between.
+ */
+export async function planBatches(
+  ns: NS,
+  config: BatchConfig,
+  threads: ReturnType<typeof calculateBatchThreads>,
+  timings: ReturnType<typeof calculateBatchTimings>,
+  batchLimit?: number
+): Promise<BatchExecutionResult> {
+  return executeBatches(ns, { ...config, logMessage: undefined }, threads, timings, batchLimit, true)
 }

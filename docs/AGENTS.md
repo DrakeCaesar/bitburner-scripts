@@ -459,9 +459,9 @@ test of the accounting fix. Every farm holds 0 deviations now; before the fixes 
 10 (world) and 19 (both).
 
 Two kinds of check, reported per scenario: **pipeline** checks fail the run (they mean the simulation and
-the batch code disagree — a refused `exec`, no batch fitting, a cycle that overruns the prediction beyond
-the collector's poll interval, or income that never reaches the port), **model** checks say a prediction
-did not hold and are informational unless `--strict` is passed.
+the batch code disagree — a refused `exec`, no batch fitting, a batch the plan predicted that did not run,
+a cycle that overruns the prediction beyond the collector's poll interval, or income that never reaches the
+port), **model** checks say a prediction did not hold and are informational unless `--strict` is passed.
 
 **What the bench found, and what the pipeline does now.** The simulator was built to answer one
 question: does `batch.ts`'s prediction survive the game's formulas? It did not, in three places, and all
@@ -487,8 +487,22 @@ changes which threshold wins: the fixed run runs fewer, cheaper batches, but it 
 prepped instead of re-prepping. Deviations are 0 on all three farms in the *Page* table below, which makes
 `pnpm run test:batch --strict` a usable regression gate.
 
-**Two batch shapes: `batchStrategy`.** HWGW lands hack, weaken, grow, weaken one delay apart, which
-needs four delays per cycle and two weakens per batch. HGW (`batchStrategy: "hgw"`, the default) drops the
+**The batch count is a placement, not a division.** `Parallel Batches` used to be `totalRam / batchRam`,
+which assumes a batch of reference-core size. Per-host sizing makes the ops on a weak host bigger and free
+RAM is fragmented, so the ratio over-promised: one scenario planned 142 batches and ran 139, and 5 of the
+30 in the default set lost between one and five. `planBatches` now runs the same op planning and the
+same packer as `executeBatches` without touching a node, and the plan and the run share its count — cycle
+time, money/cycle and money/second are predicted from what will run, and `executeBatches` is capped at that
+number. The packer, the "could only fit N of M" log and the bench's *every planned batch ran* check stay:
+they now only fire when the farm changes between the plan and the exec (another script taking RAM, a node
+losing root), which is exactly the case an exact plan may not assume away.
+
+What that leaves on the money side is failed hacks: `hackChance` is below 1 even at min security, so
+`money/cycle` is a best case and a cycle lands 90-95% of its hacks — the bench reports that as
+`landed/total` and normalises it out of the income check, since no thread math can change it.
+
+**Two batch shapes: `batchStrategy`.** HWGW lands hack, weaken, grow, weaken one delay apart, which needs
+four delays per cycle and two weakens per batch. HGW (`batchStrategy: "hgw"`, the default) drops the
 first weaken: hack at `T - 2d`, grow at `T - d`, and a single weaken at `T` that clears *both* operations'
 security. It is three delays per cycle and one operation fewer per batch. The catch is the grow: it has to
 run while the hack's security is still up (and before the weaken removes it), so it is sized at

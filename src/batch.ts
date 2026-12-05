@@ -8,9 +8,9 @@ import {
 import {
   calculateBatchThreads,
   calculateBatchTimings,
+  planBatches,
   predictCycleTime,
   BATCH_HACK_INCOME_PORT,
-  capParallelBatches,
   executeBatches,
   getBatchHackingScripts,
 } from "./libraries/batchExecution.js"
@@ -230,20 +230,20 @@ export async function main(ns: NS) {
     const hackingScripts = getBatchHackingScripts(debug)
     const threads = calculateBatchThreads(ns, batchConfig)
     const timings = calculateBatchTimings(ns, server, player, batchDelay, options.batchStrategy)
+    // Ask the packer how many batches actually fit instead of dividing the RAM by a batch: the ratio
+    // assumes reference-core op sizes, and per-host sizing plus node fragmentation both undercut it.
+    const plan = await planBatches(ns, batchConfig, threads, timings)
+    const batches = plan.completeBatches
     const batchConfigEndTime = Date.now()
     const batchConfigDuration = batchConfigEndTime - batchConfigStartTime
     const prepToBatchGap = batchConfigStartTime - prepEndTime
 
-    const maxBatches = capParallelBatches(
-      Math.floor((totalMaxRam / threads.totalBatchRam) * ramThreshold),
-      options.maxParallelBatches
-    )
-    const batches = maxBatches
-
     const predictedBatchCycleTime = predictCycleTime(timings, batches)
     const targetMaxMoney = ns.getServerMaxMoney(target.serverName)
-    const moneyPerBatch = calculateBatchSteal(ns, server, player, threads.hackThreads)
-    const totalMoneyPerCycle = moneyPerBatch * batches
+    // Money per cycle is the placed batches' own steals (each batch's hack threads floor differently
+    // as the predicted XP grows), so the per-batch figure is their average.
+    const totalMoneyPerCycle = plan.predictedHackIncome
+    const moneyPerBatch = batches > 0 ? totalMoneyPerCycle / batches : 0
     const moneyPerSecond = predictedBatchCycleTime > 0 ? (totalMoneyPerCycle / predictedBatchCycleTime) * 1000 : 0
 
     const configRows: Array<{ label: string; value: string }> = [

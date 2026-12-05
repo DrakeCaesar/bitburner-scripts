@@ -25,8 +25,8 @@ import {
   calculateBatchThreads,
   calculateBatchTimings,
   getPortDrainIntervalMs,
+  planBatches,
   predictCycleTime,
-  capParallelBatches,
   executeBatches,
 } from "../../src/libraries/batchExecution.js"
 import { analyzeServerThresholds } from "../../src/libraries/thresholdSearch.js"
@@ -1265,10 +1265,10 @@ export async function runScenario(
 
   const threads = calculateBatchThreads(ns, config)
   const timings = calculateBatchTimings(ns, config.server, player, world.batchDelay, options.batchStrategy)
-  const batches = capParallelBatches(
-    Math.floor((totalMaxRam / threads.totalBatchRam) * options.ramThreshold),
-    options.maxParallelBatches
-  )
+  // The pipeline asks the packer how many batches fit rather than dividing the RAM, so the bench
+  // plans the same way: `batches` is what will run, and `completeBatches` matches unless RAM moved.
+  const plan = await planBatches(ns, config, threads, timings)
+  const batches = plan.completeBatches
 
   const predictedCycleTime = predictCycleTime(timings, batches)
   sim.trackTarget(targetName)
@@ -1278,7 +1278,7 @@ export async function runScenario(
     config,
     threads,
     timings,
-    batches
+    plan.completeBatches
   )
   const actualCycleTime = sim.now - batchStart
   sim.sampleTarget(targetName, "start")
@@ -1376,6 +1376,15 @@ export function pipelineChecks(result: ScenarioResult): Check[] {
       "pipeline",
       result.completeBatches > 0,
       `${result.completeBatches} of ${result.batches} planned fit the nodes`
+    ),
+    // The plan is a placement dry run, so this only fires when the farm changed between the plan and
+    // the exec — another script grabbing RAM, or a node losing root. That is the machinery the exact
+    // plan is allowed to rely on.
+    fmtCheck(
+      "every planned batch ran",
+      "pipeline",
+      result.completeBatches === result.batches,
+      `${result.completeBatches} of ${result.batches} planned batches were placed and run`
     ),
     fmtCheck(
       "cycle time within prediction",
