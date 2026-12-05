@@ -249,12 +249,12 @@ std::pair<int64_t, double> crest(ProbeSession &sess, int64_t xSeed, int64_t w,
   const LadderSnipeTuning &tune = activeLadderSnipeTuning();
   int64_t x = clampProbe(static_cast<double>(xSeed), lo, hi);
   std::optional<double> aOpt = sess.sampleAt(x);
-  double a = aOpt.value_or(0.0);
+  // double a = aOpt.value_or(0.0);
   if (!aOpt) {
     aOpt = sess.probe(x);
     if (sess.solved())
       return {x, aOpt.value_or(std::numeric_limits<double>::infinity())};
-    a = aOpt.value_or(-1e18);
+    // a = aOpt.value_or(-1e18);
   }
   const int64_t off = std::max<int64_t>(
       1, std::llround(tune.crestPairOffsetW * static_cast<double>(w)));
