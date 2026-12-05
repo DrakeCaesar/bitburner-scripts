@@ -6,6 +6,8 @@ export interface WireCutQuestion {
   type: "position" | "color"
   wireNumber?: number
   color?: WireColorName
+  /** Normalized CSS color of the queried color word, e.g. "rgb(0, 114, 178)". */
+  colorValue?: string
 }
 
 export interface WireCuttingDomState {
@@ -13,6 +15,8 @@ export interface WireCuttingDomState {
   wireCount: number
   /** Unique colors per wire (0-based index). */
   wireColors: WireColorName[][]
+  /** Unique normalized CSS colors per wire (0-based index). */
+  wireColorValues: string[][]
   /** Wires already cut in the UI. */
   cutWires: boolean[]
   /** 1-based wire numbers still to cut. */
@@ -53,7 +57,7 @@ export function isWireCuttingTaskRoot(taskRoot: Element): boolean {
   return findWireGridCells(taskRoot).length > 0
 }
 
-function parseQuestion(text: string): WireCutQuestion | null {
+function parseQuestion(text: string, colorValue?: string): WireCutQuestion | null {
   const positionMatch = text.match(/cut wire number\s+(\d+)/i)
   if (positionMatch) {
     return { type: "position", wireNumber: Number(positionMatch[1]) }
@@ -61,19 +65,56 @@ function parseQuestion(text: string): WireCutQuestion | null {
 
   const colorMatch = text.match(/cut all wires colored\s+(red|yellow|blue|white)/i)
   if (colorMatch) {
-    return { type: "color", color: colorMatch[1].toUpperCase() as WireColorName }
+    return {
+      type: "color",
+      color: colorMatch[1].toUpperCase() as WireColorName,
+      colorValue,
+    }
   }
 
   return null
 }
 
-function parseWireColor(styleColor: string): WireColorName | null {
-  const color = styleColor.trim().toLowerCase()
-  if (color === "red") return "RED"
-  if (color === "blue") return "BLUE"
-  if (color === "white") return "WHITE"
-  if (color.includes("255, 193, 7") || color === "#ffc107") return "YELLOW"
-  return null
+/**
+ * Palette values the wire grid can render, keyed by normalized CSS color. The game moved to the
+ * Okabe-Ito palette in 2026-07; the older Material colors stay listed for pre-change builds.
+ */
+const WIRE_COLOR_NAMES = new Map<string, WireColorName>([
+  ["rgb(213, 94, 0)", "RED"], // #D55E00
+  ["rgb(240, 228, 66)", "YELLOW"], // #F0E442
+  ["rgb(0, 114, 178)", "BLUE"], // #0072B2
+  ["rgb(255, 255, 255)", "WHITE"], // #FFFFFF
+  ["red", "RED"],
+  ["rgb(255, 0, 0)", "RED"],
+  ["rgb(255, 193, 7)", "YELLOW"], // #FFC107
+  ["yellow", "YELLOW"],
+  ["blue", "BLUE"],
+  ["rgb(0, 0, 255)", "BLUE"],
+  ["white", "WHITE"],
+])
+
+/** Browsers serialize inline hex colors as "rgb(r, g, b)"; normalize both forms for comparisons. */
+function normalizeWireColor(value: string): string {
+  const color = value.trim().toLowerCase()
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(color)
+  if (!hex) return color
+
+  let digits = hex[1]
+  if (digits.length === 3) {
+    digits = digits
+      .split("")
+      .map((digit) => digit + digit)
+      .join("")
+  }
+  const channels = [0, 2, 4].map((offset) => parseInt(digits.slice(offset, offset + 2), 16))
+  return `rgb(${channels.join(", ")})`
+}
+
+/** The color word of a "Cut all wires colored X." rule is rendered in the exact color to match. */
+function readQuestionColorValue(paragraph: Element): string | undefined {
+  const span = paragraph.querySelector("span")
+  if (!(span instanceof HTMLElement)) return undefined
+  return normalizeWireColor(span.style.color) || undefined
 }
 
 function cellText(element: Element): string {
@@ -209,7 +250,16 @@ function expectedRowLetter(layout: WireGridLayout, wire: number, row: number): s
 
 function inferCutWires(layout: WireGridLayout): boolean[] {
   if (layout.row3Len >= layout.wireCount) {
-    return new Array(layout.wireCount).fill(false)
+    // A cut wire renders an empty cell (rather than a missing one) in rows 3 and 4.
+    const cut: boolean[] = []
+    let sawEmpty = false
+    for (let wire = 0; wire < layout.wireCount; wire++) {
+      const index = layout.rowStarts[3] + wire
+      const isEmpty = index < layout.dataCells.length && cellText(layout.dataCells[index]) === ""
+      cut.push(isEmpty)
+      sawEmpty = sawEmpty || isEmpty
+    }
+    return sawEmpty ? cut : new Array<boolean>(layout.wireCount).fill(false)
   }
 
   const row3Letters: string[] = []
@@ -239,35 +289,54 @@ function inferCutWires(layout: WireGridLayout): boolean[] {
   return new Array(layout.wireCount).fill(false)
 }
 
-function parseWireGrid(taskRoot: Element): Pick<WireCuttingDomState, "wireCount" | "wireColors" | "cutWires"> | null {
+function parseWireGrid(
+  taskRoot: Element
+): Pick<WireCuttingDomState, "wireCount" | "wireColors" | "wireColorValues" | "cutWires"> | null {
   const gridCells = findWireGridCells(taskRoot)
   const layout = buildWireGridLayout(gridCells)
   if (!layout) return null
 
   const cutWires = inferCutWires(layout)
   const wireColors: WireColorName[][] = []
+  const wireColorValues: string[][] = []
 
   for (let wire = 0; wire < layout.wireCount; wire++) {
     const colors = new Set<WireColorName>()
+    const values = new Set<string>()
     for (let row = 0; row < 11; row++) {
       if (row === 3 || row === 4) continue
       const index = layout.rowStarts[row] + wire
       if (index >= layout.dataCells.length) continue
-      const color = parseWireColor((layout.dataCells[index] as HTMLElement).style.color)
+      const value = normalizeWireColor((layout.dataCells[index] as HTMLElement).style.color)
+      if (!value) continue
+      values.add(value)
+      const color = WIRE_COLOR_NAMES.get(value)
       if (color) colors.add(color)
     }
     wireColors.push([...colors])
+    wireColorValues.push([...values])
   }
 
-  return { wireCount: layout.wireCount, wireColors, cutWires }
+  return { wireCount: layout.wireCount, wireColors, wireColorValues, cutWires }
 }
 
-function shouldCutWire(wireIndex: number, wireColors: WireColorName[], questions: WireCutQuestion[]): boolean {
+function shouldCutWire(
+  wireIndex: number,
+  wireColors: WireColorName[],
+  wireColorValues: string[],
+  questions: WireCutQuestion[]
+): boolean {
   for (const question of questions) {
     if (question.type === "position" && question.wireNumber === wireIndex + 1) {
       return true
     }
-    if (question.type === "color" && question.color && wireColors.includes(question.color)) {
+    if (question.type !== "color") continue
+    // The question renders its color word in the exact CSS color to match, so prefer that over the
+    // palette names: it keeps working when the game renames or recolors the palette.
+    if (question.colorValue && wireColorValues.includes(question.colorValue)) {
+      return true
+    }
+    if (question.color && wireColors.includes(question.color)) {
       return true
     }
   }
@@ -279,7 +348,9 @@ export function computeWiresToCut(state: Omit<WireCuttingDomState, "remainingWir
 
   for (let wire = 0; wire < state.wireCount; wire++) {
     if (state.cutWires[wire]) continue
-    if (shouldCutWire(wire, state.wireColors[wire] ?? [], state.questions)) {
+    const wireColors = state.wireColors[wire] ?? []
+    const wireColorValues = state.wireColorValues[wire] ?? []
+    if (shouldCutWire(wire, wireColors, wireColorValues, state.questions)) {
       targets.push(wire + 1)
     }
   }
@@ -293,7 +364,8 @@ export function parseWireCuttingState(taskRoot: Element): WireCuttingDomState | 
 
   const questions: WireCutQuestion[] = []
   for (const paragraph of Array.from(taskRoot.querySelectorAll("p"))) {
-    const question = parseQuestion(paragraph.textContent?.trim() ?? "")
+    const text = paragraph.textContent?.trim() ?? ""
+    const question = parseQuestion(text, readQuestionColorValue(paragraph))
     if (question) questions.push(question)
   }
 
