@@ -6,28 +6,37 @@
  * instead of shifting only on annotated lines. `bitburnerRam.reserveColumn` turns the padding off.
  */
 const path = require("node:path")
+const fs = require("node:fs")
 const vscode = require("vscode")
 
-const { buildServer, listSourceFiles, transformSource, moduleName, normalizeSpecifier } = require("./ram/scripts.cjs")
-const { analyzeScripts } = require("./ram/analyze.cjs")
+const { listSourceFiles, transformSource, moduleName, normalizeSpecifier } = require("./ram/scripts.cjs")
+const { analyzeScripts, entryPoints, subtreeModules } = require("./ram/analyze.cjs")
 
 const ROOT_ID = "bitburnerRam.scripts"
 const DEBOUNCE_MS = 300
 /** `1024.00 GB` — the widest label the column ever needs. */
 const COLUMN_WIDTH = 10
 const NBSP = "\u00a0"
+/** Attributed prices kept for instant switching; the least recently opened file is dropped first. */
+const ANALYSIS_CACHE_LIMIT = 24
 
 let context
 let root
 let srcDir
 /** module name -> uploaded JS, kept in step with the editor. */
 let scripts = new Map()
+/** module name -> the source text that produced its entry in `scripts`; unchanged text costs nothing. */
+const sourceText = new Map()
 /** Last whole-workspace report (costs only), for the tree. */
 let report = { results: [], game: { commit: "?", dirty: false } }
 /** Last attributed report for the file on screen. */
 let active
-/** module name -> attributed report, cleared whenever the map or the settings change. */
+/** module name -> attributed report, dropped only for the files that actually changed. */
 const analysisCache = new Map()
+/** entry module -> { row, dependencies } from the last whole-workspace pass. */
+const reportCache = new Map()
+/** Document whose text still needs syncing; the debounce may not have fired when the user moves on. */
+let pendingDocument
 let core
 let tree
 let statusBar
@@ -70,25 +79,82 @@ function resolveWorkspace() {
   return true
 }
 
+/**
+ * Re-read `src/` from disk, re-transforming only the files whose text changed. An editor that
+ * merely saves, or a switch between files, costs nothing here.
+ *
+ * @returns {boolean} true when anything changed, so the cached prices must be revisited
+ */
 function rebuild() {
   if (!resolveWorkspace()) return false
-  scripts = buildServer(listSourceFiles(srcDir), srcDir)
-  analysisCache.clear()
-  return true
+  const next = new Map()
+  const changed = []
+  for (const file of listSourceFiles(srcDir)) {
+    let text
+    try {
+      text = fs.readFileSync(file, "utf8")
+    } catch {
+      continue
+    }
+    const name = moduleName(file, srcDir)
+    const existing = scripts.get(name)
+    if (existing && sourceText.get(name) === text) {
+      next.set(name, existing)
+      continue
+    }
+    sourceText.set(name, text)
+    next.set(name, transformSource(file, text, srcDir))
+    changed.push(name)
+  }
+  for (const name of [...sourceText.keys()]) {
+    if (!next.has(name)) sourceText.delete(name)
+  }
+  // A new or deleted file can change any import graph; a text change only reaches its importers.
+  const structural = changed.some((name) => !scripts.has(name)) || next.size < scripts.size
+  scripts = next
+  if (structural) {
+    analysisCache.clear()
+    reportCache.clear()
+  }
+  for (const name of changed) invalidate(name)
+  return structural || changed.length > 0
 }
 
-/** Re-transform one open document so unsaved edits are priced too. */
+/**
+ * Drop every cached price that read `changed`: the module itself and every script importing it.
+ * A price is a walk of the import graph, so nothing else can be affected.
+ */
+function invalidate(changed) {
+  for (const [filename, analysis] of analysisCache) {
+    const modules = analysis.breakdown?.modules ?? []
+    if (filename === changed || modules.some((module) => module.filename === changed)) {
+      analysisCache.delete(filename)
+    }
+  }
+  for (const [filename, cached] of reportCache) {
+    if (cached.dependencies.has(changed)) reportCache.delete(filename)
+  }
+}
+
+/**
+ * Re-transform one open document so unsaved edits are priced too.
+ *
+ * @returns {boolean} true when the document's text differed from what is already priced
+ */
 function syncDocument(document) {
   if (!srcDir) return false
   const file = document.uri.fsPath
   const relative = path.relative(srcDir, file)
   if (relative.startsWith("..") || path.isAbsolute(relative)) return false
   if (!/\.(ts|tsx|js|jsx)$/.test(file)) return false
+  const name = moduleName(file, srcDir)
   try {
-    const script = transformSource(file, document.getText(), srcDir)
+    const text = document.getText()
+    if (scripts.has(name) && sourceText.get(name) === text) return false
+    const script = transformSource(file, text, srcDir)
     scripts.set(script.filename, script)
-    // The graph changed for this module and for everything that imports it.
-    analysisCache.clear()
+    sourceText.set(script.filename, text)
+    invalidate(script.filename)
     return true
   } catch {
     return false
@@ -309,20 +375,28 @@ function updateStatusBar(analysis) {
 
 function analysisFor(filename) {
   const cached = analysisCache.get(filename)
-  if (cached) return cached
+  if (cached) {
+    // Re-insert so the map stays in least-recently-used order.
+    analysisCache.delete(filename)
+    analysisCache.set(filename, cached)
+    return cached
+  }
   if (!scripts.has(filename)) return undefined
   try {
     const { bitNode, sf4 } = settings()
     const rows = analyzeScripts(scripts, {
       core,
       breakdown: true,
-      filter: filename,
+      only: [filename],
       bitNode,
       sf4,
       pathOf: displayPath,
     })
     const row = rows.results.find((entry) => entry.filename === filename)
-    if (row) analysisCache.set(filename, row)
+    if (row) {
+      analysisCache.set(filename, row)
+      while (analysisCache.size > ANALYSIS_CACHE_LIMIT) analysisCache.delete(analysisCache.keys().next().value)
+    }
     return row
   } catch {
     return undefined
@@ -366,7 +440,7 @@ class RamTreeProvider {
   }
 
   childrenOf(analysis, filename) {
-    const modules = analysis.breakdown.modules
+    const modules = analysis.breakdown?.modules ?? []
     const own = modules.find((entry) => entry.filename === filename)
     const children = modules
       .filter((entry) => entry.parent === filename)
@@ -445,17 +519,46 @@ function refreshActive() {
   updateStatusBar(active)
 }
 
-/** Debounced entry point for text and editor churn. */
-function scheduleRefresh() {
+/** Text changed: re-price once the burst of keystrokes settles. */
+function scheduleRefresh(document) {
+  pendingDocument = document ?? vscode.window.activeTextEditor?.document
   if (timer) clearTimeout(timer)
-  timer = setTimeout(() => {
-    timer = undefined
-    try {
-      refreshActive()
-    } catch (error) {
-      console.error("[bitburner-ram]", error)
+  timer = setTimeout(flushRefresh, DEBOUNCE_MS)
+}
+
+/**
+ * Pay for anything pending, then repaint the active editor. Editor switches call this straight
+ * away: prices are cached per module, so the margin is repainted on the same tick instead of
+ * after a debounce plus a re-analysis.
+ */
+function flushRefresh() {
+  if (timer) clearTimeout(timer)
+  timer = undefined
+  try {
+    const document = pendingDocument
+    pendingDocument = undefined
+    if (document) syncDocument(document)
+    refreshActive()
+  } catch (error) {
+    console.error("[bitburner-ram]", error)
+  }
+}
+
+/** Whole-workspace costs for the tree, re-pricing only entries whose import graph moved. */
+function buildReport() {
+  const { bitNode, sf4 } = settings()
+  const results = []
+  for (const filename of entryPoints(scripts, core)) {
+    let cached = reportCache.get(filename)
+    if (!cached) {
+      const row = analyzeScripts(scripts, { core, bitNode, sf4, only: [filename], pathOf: displayPath }).results[0]
+      if (!row) continue
+      cached = { row, dependencies: subtreeModules(scripts, core, filename) }
+      reportCache.set(filename, cached)
     }
-  }, DEBOUNCE_MS)
+    results.push(cached.row)
+  }
+  return { results, game: { commit: core.GAME_COMMIT, dirty: core.GAME_DIRTY } }
 }
 
 /** Re-price the whole workspace for the sidebar, then repaint the active editor. */
@@ -464,11 +567,10 @@ function fullRefresh() {
     statusBar.text = "$(sync~spin) RAM: costing scripts…"
     statusBar.show()
   }
-  rebuild()
-  const { bitNode, sf4 } = settings()
-  report = analyzeScripts(scripts, { core, bitNode, sf4, pathOf: displayPath })
-  analysisCache.clear()
-  if (tree) tree.refresh()
+  if (rebuild() || report.results.length === 0) {
+    report = buildReport()
+    if (tree) tree.refresh()
+  }
   refreshActive()
 }
 
@@ -514,9 +616,9 @@ function activate(extensionContext) {
       await vscode.env.clipboard.writeText(lines.join("\n"))
       void vscode.window.showInformationMessage(`Copied ${active.path} RAM report`)
     }),
-    vscode.window.onDidChangeActiveTextEditor(() => scheduleRefresh()),
+    vscode.window.onDidChangeActiveTextEditor(() => flushRefresh()),
     vscode.workspace.onDidChangeTextDocument((event) => {
-      if (event.document === vscode.window.activeTextEditor?.document) scheduleRefresh()
+      if (event.document === vscode.window.activeTextEditor?.document) scheduleRefresh(event.document)
     }),
     vscode.workspace.onDidSaveTextDocument(() => scheduleFullRefresh()),
     vscode.workspace.onDidChangeConfiguration((event) => {
@@ -543,7 +645,10 @@ function deactivate() {
   if (fullTimer) clearTimeout(fullTimer)
   timer = undefined
   fullTimer = undefined
+  pendingDocument = undefined
   analysisCache.clear()
+  reportCache.clear()
+  sourceText.clear()
   scripts = new Map()
 }
 

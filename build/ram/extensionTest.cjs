@@ -61,21 +61,46 @@ function fakeVscode({ file }) {
     }
   }
 
-  const text = fs.readFileSync(file, "utf8")
-  const lines = text.split(/\r?\n/)
   const createdTypes = []
-  const editor = {
-    document: {
-      uri: { fsPath: file, scheme: "file" },
-      fileName: file,
-      lineCount: lines.length,
-      getText: () => text,
-      lineAt: (index) => ({ text: lines[index] ?? "" }),
-    },
-    setDecorations(type, options) {
-      decorations.set(type.key, options)
-    },
+  /** One editor per file, created on demand: switching is `current = editorFor(other)`. */
+  const editors = new Map()
+  function makeEditor(filePath) {
+    let text = fs.readFileSync(filePath, "utf8")
+    let lines = text.split(/\r?\n/)
+    const editor = {
+      document: {
+        uri: { fsPath: filePath, scheme: "file" },
+        fileName: filePath,
+        get lineCount() {
+          return lines.length
+        },
+        getText: () => text,
+        lineAt: (index) => ({ text: lines[index] ?? "" }),
+      },
+      setDecorations(type, options) {
+        decorations.set(type.key, options)
+      },
+      /** Simulates typing: the buffer changes but the file on disk does not. */
+      setText(next) {
+        text = next
+        lines = text.split(/\r?\n/)
+      },
+    }
+    return editor
   }
+  function editorFor(filePath) {
+    let editor = editors.get(filePath)
+    if (!editor) {
+      editor = makeEditor(filePath)
+      editors.set(filePath, editor)
+    }
+    return editor
+  }
+  const editor = editorFor(file)
+  let current = editor
+  let activeListener
+  let textListener
+  let saveListener
 
   const statusBar = {
     text: "",
@@ -116,7 +141,9 @@ function fakeVscode({ file }) {
     DecorationRangeBehavior: { ClosedClosed: 1 },
     StatusBarAlignment: { Left: 1, Right: 2 },
     window: {
-      activeTextEditor: editor,
+      get activeTextEditor() {
+        return current
+      },
       createTextEditorDecorationType: (options = {}) => {
         const key = decorations.size + Math.random()
         createdTypes.push({ key, options })
@@ -128,14 +155,23 @@ function fakeVscode({ file }) {
         return { dispose() {} }
       },
       showInformationMessage: async () => undefined,
-      onDidChangeActiveTextEditor: () => ({ dispose() {} }),
+      onDidChangeActiveTextEditor: (listener) => {
+        activeListener = listener
+        return { dispose() {} }
+      },
     },
     workspace: {
       workspaceFolders: [{ uri: { fsPath: ROOT } }],
       getWorkspaceFolder: () => ({ uri: { fsPath: ROOT } }),
       getConfiguration: () => ({ get: (key, fallback) => config[key] ?? fallback }),
-      onDidChangeTextDocument: () => ({ dispose() {} }),
-      onDidSaveTextDocument: () => ({ dispose() {} }),
+      onDidChangeTextDocument: (listener) => {
+        textListener = listener
+        return { dispose() {} }
+      },
+      onDidSaveTextDocument: (listener) => {
+        saveListener = listener
+        return { dispose() {} }
+      },
       onDidChangeConfiguration: () => ({ dispose() {} }),
     },
     commands: {
@@ -147,9 +183,34 @@ function fakeVscode({ file }) {
     env: { clipboard: { writeText: async (value) => (clipboard.text = value) } },
   }
 
-  return { vscode, decorations, commands, clipboard, editor, statusBar, createdTypes, provider: () => treeProvider }
+  return {
+    vscode,
+    decorations,
+    commands,
+    clipboard,
+    editor,
+    statusBar,
+    createdTypes,
+    provider: () => treeProvider,
+    /** Switch the fake editor, as clicking a tab does. Returns how long the extension blocked. */
+    switchTo(filePath) {
+      current = editorFor(filePath)
+      decorations.clear()
+      const start = process.hrtime.bigint()
+      activeListener?.()
+      return Number(process.hrtime.bigint() - start) / 1e6
+    },
+    /** Type into the active editor without saving. */
+    editActive(text) {
+      current.setText(text)
+      textListener?.({ document: current.document })
+    },
+    /** Save the active editor. */
+    save() {
+      saveListener?.(current.document)
+    },
+  }
 }
-
 /** Every label the extension rendered, with the padding turned back into plain spaces. */
 function labelsOf(decorations) {
   return [...decorations.values()]
@@ -222,6 +283,84 @@ async function runScenario({ name, file, expect, check }) {
   return { fake, labels, provider, roots }
 }
 
+/**
+ * Switching files must cost nothing: prices are cached per module and an editor switch changes no
+ * text, so the margin is repainted inside the event handler instead of after a debounce plus a
+ * fresh analysis of the file being opened.
+ */
+async function switchScenario({ costOf }) {
+  const trader = path.join(SRC, "libraries/stock/trader.ts")
+  const ui = path.join(SRC, "libraries/scriptLogUi.ts")
+  const fake = fakeVscode({ file: trader })
+  const calls = []
+  const analyzePath = path.join(STAGE, "ram", "analyze.cjs")
+  const realAnalyze = require(analyzePath)
+  const shim = {
+    ...realAnalyze,
+    analyzeScripts(scripts, options = {}) {
+      calls.push(options.only?.[0] ?? options.filter ?? `all ${scripts.size}`)
+      return realAnalyze.analyzeScripts(scripts, options)
+    },
+  }
+  const original = Module._load
+  Module._load = function (request, parent, isMain) {
+    if (request === "vscode") return fake.vscode
+    if (request === "./ram/analyze.cjs") return shim
+    return original.call(this, request, parent, isMain)
+  }
+  let extension
+  try {
+    extension = require(path.join(STAGE, "extension.js"))
+  } finally {
+    Module._load = original
+  }
+  extension.activate({ subscriptions: [] })
+
+  // Activation defers the first full pass; wait for the margin to appear.
+  const deadline = Date.now() + 60000
+  while (![...fake.decorations.values()].some((options) => options.length > 0) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  const firstPass = calls.length
+  assert.ok(firstPass > 0, "the first pass should price the workspace")
+
+  const traderCost = `${costOf("libraries/stock/trader.js").cost.toFixed(2)} GB`
+  const uiCost = `${costOf("libraries/scriptLogUi.js").cost.toFixed(2)} GB`
+
+  // A file never opened before has to be priced once.
+  calls.length = 0
+  const cold = fake.switchTo(ui)
+  assert.deepEqual(calls, ["libraries/scriptLogUi.js"], `an unseen file is priced once, got ${calls.join(",")}`)
+  assert.ok(labelsOf(fake.decorations).includes(uiCost), "the new file's total is painted")
+
+  // Going back is a cache hit: no analysis, no debounce, painted in the same tick.
+  calls.length = 0
+  const warm = fake.switchTo(trader)
+  assert.deepEqual(calls, [], `switching back must not re-price, got ${calls.join(",")}`)
+  assert.ok(labelsOf(fake.decorations).includes(traderCost), "the returning file's total is painted")
+  assert.ok(warm < 50, `switching back must be instant, took ${warm.toFixed(1)} ms`)
+  console.log(
+    `ok  switching: ${cold.toFixed(1)} ms to price an unseen file, ${warm.toFixed(2)} ms to return (no price)`
+  )
+
+  // A save that changes nothing must not re-cost the workspace.
+  calls.length = 0
+  fake.save()
+  await new Promise((resolve) => setTimeout(resolve, 2200))
+  assert.deepEqual(calls, [], `a no-op save must not re-price anything, got ${calls.join(",")}`)
+  console.log("ok  no-op save: nothing re-priced")
+
+  // An edit invalidates that file only, not the workspace.
+  calls.length = 0
+  fake.editActive(fs.readFileSync(trader, "utf8") + "\n// touched\n")
+  await new Promise((resolve) => setTimeout(resolve, 500))
+  assert.deepEqual(calls, ["libraries/stock/trader.js"], `an edit re-prices only that file, got ${calls.join(",")}`)
+  console.log("ok  edit: re-prices the edited file only")
+
+  extension.deactivate()
+  delete require.cache[path.join(STAGE, "extension.js")]
+}
+
 async function main() {
   if (!fs.existsSync(path.join(STAGE, "extension.js"))) {
     throw new Error(`run \`node build/ram/packageExtension.cjs\` first (no ${STAGE})`)
@@ -286,6 +425,8 @@ async function main() {
   const library = costOf("libraries/stock/trader.js")
   assert.ok(library && library.cost > 0, "trader.js prices as its own root")
   await runScenario({ name: "library", file: "libraries/stock/trader.ts", expect: library })
+
+  await switchScenario({ costOf })
 
   console.log("\nextension checks passed")
 }

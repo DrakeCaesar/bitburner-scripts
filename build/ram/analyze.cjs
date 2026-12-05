@@ -26,22 +26,48 @@ function entryPoints(scripts, core) {
 }
 
 /**
+ * Every module `entry` reads, itself included: the same walk the breakdown does, but without
+ * pricing anything. Used to tell whether a cached price is still valid after a file changed.
+ *
+ * @returns {Set<string>} module names
+ */
+function subtreeModules(scripts, core, entry) {
+  const seen = new Set([entry])
+  const queue = [entry]
+  while (queue.length > 0) {
+    const script = scripts.get(queue.pop())
+    if (!script) continue
+    for (const specifier of collectImports(script.code)) {
+      const resolved = core.resolveModuleSpecifier(specifier, script.filename, scripts)
+      if (resolved === undefined || seen.has(resolved)) continue
+      seen.add(resolved)
+      queue.push(resolved)
+    }
+  }
+  return seen
+}
+
+/**
  * Price `scripts` (a module-name -> uploaded-JS map).
  *
  * @param {object} options
  * @param {boolean} [options.breakdown]     attribute each script to modules and lines (slower)
  * @param {boolean} [options.all]           include libraries, not just entry scripts
  * @param {string}  [options.filter]        only module names containing this substring
+ * @param {string[]} [options.only]         only these exact module names
  * @param {(name: string) => string} [options.pathOf]  module name -> display path
  */
 function analyzeScripts(scripts, options = {}) {
   const core = options.core ?? require("./core.cjs")
   const pathOf =
     options.pathOf ?? ((filename) => (scripts.has(filename) ? sourcePath(scripts.get(filename)) : filename))
-  const entries = options.all || options.filter ? undefined : entryPoints(scripts, core)
+  const only = options.only ? new Set(options.only) : undefined
+  const entries = options.all || options.filter || only ? undefined : entryPoints(scripts, core)
   const selected = [...scripts.values()].filter(
     (script) =>
-      (!entries || entries.has(script.filename)) && (!options.filter || script.filename.includes(options.filter))
+      (!entries || entries.has(script.filename)) &&
+      (!options.filter || script.filename.includes(options.filter)) &&
+      (!only || only.has(script.filename))
   )
 
   const results = selected.map((script) => {
@@ -88,4 +114,4 @@ function analyzeScripts(scripts, options = {}) {
   }
 }
 
-module.exports = { analyzeScripts, entryPoints, singularityMultiplier }
+module.exports = { analyzeScripts, entryPoints, singularityMultiplier, subtreeModules }

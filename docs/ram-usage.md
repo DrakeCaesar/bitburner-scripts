@@ -153,6 +153,22 @@ vsix by hand (no `vsce`) and leaves `dist/bitburner-ram-<version>.vsix`; install
 `pnpm run ram:test` runs the invariants plus the extension against a fake `vscode` API, comparing
 every rendered number to the CLI's.
 
+### What is cached, and when it is dropped
+
+A price is a walk of one module's import graph, so it only depends on the text of the modules in that
+subtree. The extension leans on that:
+
+- the attributed price of a file is cached per module and dropped only for the modules that changed —
+  the file itself and anything importing it. Switching between two open files therefore re-prices
+  nothing and repaints the margin in the same tick, instead of after a debounce;
+- an editor switch reads `document.getText()` and compares it; identical text means no transpile, so a
+  switch costs a string comparison per module;
+- a save re-reads `src/` and re-transforms only the files whose text differs, then re-prices only the
+  entry scripts whose import graph contains a changed module. A save that changes nothing does no work
+  at all;
+- **Bitburner RAM: Refresh** (and a change to the settings, which reloads the game bundle) drops
+  everything.
+
 This is where the old `bitburner-ram-usage` project went wrong: it reimplemented the walker _and_ its
 own cost table, guessed TypeScript line numbers with a Jaccard-similarity heuristic over transpiled
 output, and recomputed every script on every keystroke. The expensive, error-prone part was never the

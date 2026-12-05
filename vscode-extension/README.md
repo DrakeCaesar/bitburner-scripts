@@ -38,6 +38,18 @@ sidebar shows the whole tree.
 **In the Explorer sidebar** ("Bitburner RAM"): every entry script by cost, expanding into the modules
 it pulls in, expanding into the functions that cost RAM. Clicking a row opens the file at the charge.
 
+## Refreshing
+
+A price is only a walk of one module's import graph, so a price depends on nothing but the text of the
+modules it reads. Prices are cached per module on that basis:
+
+- **switching files** repaints the margin from the cache on the same click — no re-analysis, no wait;
+- **typing** re-prices that one file once you pause for 300 ms;
+- **saving** re-reads `src/`, re-transforms only the files whose text changed, and re-prices only the
+  scripts whose imports those files appear in;
+- **Bitburner RAM: Refresh** drops everything (a settings change does the same, as it reloads the game
+  bundle).
+
 ## Settings
 
 | Setting                        | Default |                                                                             |
