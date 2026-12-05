@@ -88,7 +88,7 @@ if (allDifficulties) {
       `${String(d).padStart(4)}  ${String(stats.solved).padStart(6)}  ${String(stats.unsolved).padStart(8)}  ` +
         `${stats.avg?.toFixed(2).padStart(6) ?? "   n/a"}  ${String(stats.median ?? "n/a").padStart(6)}  ` +
         `${String(stats.min ?? "n/a").padStart(5)}  ${String(stats.max ?? "n/a").padStart(5)}  ` +
-        `${String(stats.p95 ?? "n/a").padStart(5)}`,
+        `${String(stats.p95 ?? "n/a").padStart(5)}`
     )
   }
   console.log("-".repeat(60))
@@ -114,7 +114,7 @@ for (const row of rows) {
   console.log(
     `${String(row.index).padStart(2)}  ${assignment.password.padEnd(12)}  ${String(assignment.passwordLength).padStart(3)}  ` +
       `${String(guesses).padStart(7)}  ${solved ? "yes" : "NO "}  ${String(bestVal).padStart(9)}  ` +
-      `${bestAlt != null ? bestAlt.toFixed(2).padStart(10) : "       n/a"}`,
+      `${bestAlt != null ? bestAlt.toFixed(2).padStart(10) : "       n/a"}`
   )
 }
 
@@ -124,6 +124,4 @@ if (stats.unsolved > 0) {
   console.error(`FAIL: ${stats.unsolved} unsolved`)
   process.exit(1)
 }
-console.log(
-  `avg=${stats.avg?.toFixed(3)} median=${stats.median} min=${stats.min} max=${stats.max} p95=${stats.p95}`,
-)
+console.log(`avg=${stats.avg?.toFixed(3)} median=${stats.median} min=${stats.min} max=${stats.max} p95=${stats.p95}`)

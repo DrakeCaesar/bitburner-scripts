@@ -80,25 +80,17 @@ interface VictoryRewardPlan {
 function describeVictorySellReason(ns: NS, rewardGoal: InfiltrationRewardGoal): string {
   if (isInfiltrationMoneyMode(ns)) return "money mode script arg"
   if (rewardGoal === "reputation") return "no faction rep grind target"
-  const moneyTier = getInfiltrationMoneyTier(
-    ns,
-    filterWorkableFactions(ns, getInfiltrationPurchaseFactions(ns))
-  )
+  const moneyTier = getInfiltrationMoneyTier(ns, filterWorkableFactions(ns, getInfiltrationPurchaseFactions(ns)))
   if (moneyTier === "pre-favor-aug") return "saving for pre-favor augment"
   if (moneyTier === "post-favor-aug") return "saving for post-favor augment"
   if (moneyTier === "neuroflux") return "saving for NeuroFlux Governor"
   return "no rep grind target"
 }
 
-function resolveVictoryRewardPlan(
-  ns: NS,
-  expected: VictoryScreenRewards
-): VictoryRewardPlan {
+function resolveVictoryRewardPlan(ns: NS, expected: VictoryScreenRewards): VictoryRewardPlan {
   const rewardGoal = getInfiltrationRewardGoal(ns)
   const grindFaction =
-    rewardGoal === "reputation" && !VICTORY_TEST_CYCLE_FACTIONS
-      ? getPreferredFactionForInfiltrationRep(ns)
-      : null
+    rewardGoal === "reputation" && !VICTORY_TEST_CYCLE_FACTIONS ? getPreferredFactionForInfiltrationRep(ns) : null
 
   if (VICTORY_TEST_CYCLE_FACTIONS) {
     const testFaction = getVictoryTestCycleFaction(ns)
@@ -111,27 +103,15 @@ function resolveVictoryRewardPlan(
     }
   }
 
-  if (
-    rewardGoal === "reputation" &&
-    grindFaction != null &&
-    expected.sellCash != null &&
-    expected.tradeRep != null
-  ) {
-    const paths = getInfiltrationVictoryRewardPaths(
-      ns,
-      expected.sellCash,
-      expected.tradeRep,
-      rewardGoal,
-      grindFaction
-    )
+  if (rewardGoal === "reputation" && grindFaction != null && expected.sellCash != null && expected.tradeRep != null) {
+    const paths = getInfiltrationVictoryRewardPaths(ns, expected.sellCash, expected.tradeRep, rewardGoal, grindFaction)
     if (paths.chosenPath === "donate") {
       return {
         rewardGoal,
         grindFaction,
         tradeFaction: null,
         repIntent: "donate",
-        reason:
-          `rep via donate to ${grindFaction} (${paths.donateRep} rep from cash vs ${expected.tradeRep} trade rep)`,
+        reason: `rep via donate to ${grindFaction} (${paths.donateRep} rep from cash vs ${expected.tradeRep} trade rep)`,
       }
     }
     return {
@@ -223,9 +203,7 @@ function findVictoryRoot(): Element | null {
 
 function findVictoryButtonByTextPrefix(prefix: string): HTMLButtonElement | null {
   const root = findVictoryRoot()
-  const buttons = root
-    ? Array.from(root.querySelectorAll("button"))
-    : Array.from(document.querySelectorAll("button"))
+  const buttons = root ? Array.from(root.querySelectorAll("button")) : Array.from(document.querySelectorAll("button"))
 
   for (const button of buttons) {
     if (normalizeText(button.textContent ?? "").startsWith(prefix)) {
@@ -367,8 +345,7 @@ function getVictoryComboboxDisplayValue(): string {
   const combobox = getVictoryFactionSelect()
   if (!combobox) return ""
 
-  const display =
-    combobox.closest(".MuiSelect-root")?.querySelector(".MuiSelect-select") ?? combobox
+  const display = combobox.closest(".MuiSelect-root")?.querySelector(".MuiSelect-select") ?? combobox
   const text = normalizeText(display.textContent ?? "")
   if (text) return text
 
@@ -419,11 +396,7 @@ function getVictoryTestCycleFaction(ns: NS): FactionName | null {
   return faction
 }
 
-async function waitForVictoryFactionState(
-  ns: NS,
-  factionName: string,
-  timeoutMs: number
-): Promise<boolean> {
+async function waitForVictoryFactionState(ns: NS, factionName: string, timeoutMs: number): Promise<boolean> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     if (readVictoryFactionState() === factionName) {
@@ -445,9 +418,7 @@ async function setVictoryFactionState(ns: NS, factionName: string): Promise<bool
 async function waitForVictoryMenuOptions(ns: NS): Promise<Element[]> {
   const deadline = Date.now() + VICTORY_MENU_OPEN_WAIT_MS
   while (Date.now() < deadline) {
-    const options = Array.from(
-      document.querySelectorAll('[role="option"], .MuiMenuItem-root')
-    ).filter((option) => {
+    const options = Array.from(document.querySelectorAll('[role="option"], .MuiMenuItem-root')).filter((option) => {
       const value = getVictoryMenuItemValue(option)
       return value !== "" && value !== "none"
     })
@@ -471,9 +442,7 @@ function openVictoryFactionMenuUi(): void {
   }
 
   for (const target of targets) {
-    target.dispatchEvent(
-      new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window })
-    )
+    target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window }))
     target.click()
   }
 }
@@ -650,7 +619,7 @@ function formatVictoryDeltaPercent(delta: number, expected: number): string {
 /** Skip audit noise when payout is >= 90% of expected or overshoots. */
 function shouldLogVictoryRewardShortfall(delta: number, expected: number): boolean {
   if (expected <= 0) return false
-  return delta / expected < 0.90
+  return delta / expected < 0.9
 }
 
 function logVictoryRewardAudit(
@@ -717,8 +686,7 @@ function logVictoryRewardAudit(
     const recipientNote = recipient
       ? `, closest trade-like gain ${recipient.faction} (+${recipient.delta})`
       : ", no faction gained trade-like rep"
-    const infiltratorNote =
-      soaDelta > 1 ? `, ${SHADOWS_OF_ANARCHY} infiltrator bonus +${soaDelta}` : ""
+    const infiltratorNote = soaDelta > 1 ? `, ${SHADOWS_OF_ANARCHY} infiltrator bonus +${soaDelta}` : ""
 
     console.log(
       "[infiltration victory] faction rep shortfall:" +
@@ -766,13 +734,8 @@ async function confirmVictoryReward(
 
     if (VICTORY_TEST_CYCLE_FACTIONS && audit.actualAction === "trade") {
       const repDelta =
-        audit.before.factionRep != null && after.factionRep != null
-          ? after.factionRep - audit.before.factionRep
-          : null
-      logVictoryTestCycleFaction(
-        audit.actualFaction,
-        repDelta != null ? `rep +${repDelta}` : "rep delta unknown"
-      )
+        audit.before.factionRep != null && after.factionRep != null ? after.factionRep - audit.before.factionRep : null
+      logVictoryTestCycleFaction(audit.actualFaction, repDelta != null ? `rep +${repDelta}` : "rep delta unknown")
     }
   }
 
@@ -795,9 +758,7 @@ async function donateInfiltrationProceeds(
   return { ok, donated: ok ? affordable : 0, repGain: ok ? afterRep - beforeRep : null }
 }
 
-export async function collectInfiltrationVictoryReward(
-  ns: NS
-): Promise<{ ok: boolean; detail: string }> {
+export async function collectInfiltrationVictoryReward(ns: NS): Promise<{ ok: boolean; detail: string }> {
   if (!isInfiltrationVictoryScreen()) {
     return { ok: false, detail: "not on victory screen" }
   }
@@ -811,8 +772,7 @@ export async function collectInfiltrationVictoryReward(
 
   const before = snapshotPlayerRewards(ns, faction ?? grindFaction)
   const allFactionRepsBefore = snapshotAllFactionReps(ns)
-  const intendedAction: VictorySubmitAction =
-    plan.repIntent === "trade" ? "trade" : "sell"
+  const intendedAction: VictorySubmitAction = plan.repIntent === "trade" ? "trade" : "sell"
   const auditBase = {
     intendedFaction: plan.repIntent === "trade" ? faction : grindFaction,
     intendedAction,
@@ -843,10 +803,7 @@ export async function collectInfiltrationVictoryReward(
     if (!isVictoryFactionReadyForTrade(faction)) {
       const state = readVictoryFactionState() ?? "?"
       const dropdown = getVictoryComboboxDisplayValue() || "none"
-      logVictoryTestCycleFaction(
-        faction,
-        `not ready, state "${state}", dropdown "${dropdown}"`
-      )
+      logVictoryTestCycleFaction(faction, `not ready, state "${state}", dropdown "${dropdown}"`)
       return {
         ok: false,
         detail: `faction state not ready (wanted ${faction}, state "${state}", dropdown "${dropdown}")`,
@@ -867,10 +824,7 @@ export async function collectInfiltrationVictoryReward(
 
     const dropdownAtSubmit = getVictoryComboboxDisplayValue() || "none"
     const factionStateAtSubmit = readVictoryFactionState() ?? ""
-    logVictoryTestCycleFaction(
-      faction,
-      `submit state "${factionStateAtSubmit}", dropdown "${dropdownAtSubmit}"`
-    )
+    logVictoryTestCycleFaction(faction, `submit state "${factionStateAtSubmit}", dropdown "${dropdownAtSubmit}"`)
     const traded = clickVictoryButton("Trade for")
     if (traded.ok) {
       return confirmVictoryReward(ns, `traded for ${faction} reputation`, {

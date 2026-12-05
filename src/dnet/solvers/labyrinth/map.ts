@@ -39,12 +39,7 @@ export function cellExplored(map: Record<string, LabyrinthCellWalls>, key: strin
   return map[key]?.seen === true
 }
 
-function passable(
-  map: Record<string, LabyrinthCellWalls>,
-  x: number,
-  y: number,
-  dir: LabyrinthDir,
-): boolean {
+function passable(map: Record<string, LabyrinthCellWalls>, x: number, y: number, dir: LabyrinthDir): boolean {
   const walls = map[cellKey(x, y)]
   const wallKey = DIR_TO_WALL[dir]
   return walls?.seen === true && walls[wallKey] === true
@@ -91,7 +86,7 @@ function canStepToTarget(
   x: number,
   y: number,
   targetX: number,
-  targetY: number,
+  targetY: number
 ): boolean {
   for (const dir of WALL_ORDER) {
     const [dx, dy] = LABYRINTH_DIRS[dir]
@@ -107,7 +102,7 @@ export function bfsPathToClaim(
   startX: number,
   startY: number,
   targetX: number,
-  targetY: number,
+  targetY: number
 ): [number, number][] | null {
   const startKey = cellKey(startX, startY)
   if (!cellExplored(map, startKey)) return null
@@ -156,12 +151,9 @@ export function corridorGridBetween(
   minX: number,
   minY: number,
   from: [number, number],
-  to: [number, number],
+  to: [number, number]
 ): [number, number] | null {
-  const toGrid = (x: number, y: number): [number, number] => [
-    ((x - minX) / 2) * 2,
-    ((y - minY) / 2) * 2,
-  ]
+  const toGrid = (x: number, y: number): [number, number] => [((x - minX) / 2) * 2, ((y - minY) / 2) * 2]
   const [gx1, gy1] = toGrid(from[0], from[1])
   const [gx2, gy2] = toGrid(to[0], to[1])
   if (gx2 > gx1) return [gy1, gx1 + 1]
@@ -217,7 +209,7 @@ export function sessionDisplayCoords(sess: {
 export function buildMapGrid(
   map: Record<string, LabyrinthCellWalls>,
   sessions: Record<string, { coords: [number, number] | null; lastCoords?: [number, number] | null }>,
-  options?: BuildMapGridOptions,
+  options?: BuildMapGridOptions
 ): MapGrid | null {
   const known = new Set<string>()
   for (const [k, cell] of Object.entries(map)) {
@@ -225,8 +217,7 @@ export function buildMapGrid(
   }
 
   const frontierSet = new Set(options?.frontier ?? [])
-  const goalKey =
-    options?.goal != null ? cellKey(options.goal[0], options.goal[1]) : null
+  const goalKey = options?.goal != null ? cellKey(options.goal[0], options.goal[1]) : null
   for (const k of frontierSet) known.add(k)
   if (options?.goal != null) {
     known.add(cellKey(options.goal[0], options.goal[1]))
@@ -295,10 +286,7 @@ export function buildMapGrid(
   const gw = cols * 2 - 1
   const cells: MapGridChar[][] = Array.from({ length: gh }, () => Array<MapGridChar>(gw).fill("unknown"))
 
-  const toGrid = (x: number, y: number): [number, number] => [
-    ((x - minX) / 2) * 2,
-    ((y - minY) / 2) * 2,
-  ]
+  const toGrid = (x: number, y: number): [number, number] => [((x - minX) / 2) * 2, ((y - minY) / 2) * 2]
 
   for (const k of known) {
     const pos = parseCellKey(k)
@@ -308,11 +296,7 @@ export function buildMapGrid(
     const explored = map[k]?.seen === true
     if (workerMarkers.has(k)) {
       cells[gy]![gx] = "worker"
-    } else if (
-      options?.goal != null &&
-      x === options.goal[0] &&
-      y === options.goal[1]
-    ) {
+    } else if (options?.goal != null && x === options.goal[0] && y === options.goal[1]) {
       cells[gy]![gx] = "goal"
     } else if (!explored && claimTargets.has(k)) {
       cells[gy]![gx] = "claimed"

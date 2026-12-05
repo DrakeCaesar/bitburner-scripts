@@ -58,10 +58,7 @@ function parseSimpleArithmeticExpression(expression) {
     const left = match[1]
     const operator = match[2]
     const right = match[3]
-    const result =
-      operator === "*"
-        ? parseFloat(left) * parseFloat(right)
-        : parseFloat(left) / parseFloat(right)
+    const result = operator === "*" ? parseFloat(left) * parseFloat(right) : parseFloat(left) / parseFloat(right)
     const resultString = Math.abs(result) < 0.000001 ? result.toFixed(20) : result.toString()
     remainingExpression = remainingExpression.replace(match[0], resultString)
     match = remainingExpression.match(multiplicationDivisionRegex)
@@ -73,10 +70,7 @@ function parseSimpleArithmeticExpression(expression) {
     const left = match[1]
     const operator = match[2]
     const right = match[3]
-    const result =
-      operator === "+"
-        ? parseFloat(left) + parseFloat(right)
-        : parseFloat(left) - parseFloat(right)
+    const result = operator === "+" ? parseFloat(left) + parseFloat(right) : parseFloat(left) - parseFloat(right)
     remainingExpression = remainingExpression.replace(match[0], result.toString())
     match = remainingExpression.match(additionSubtractionRegex)
   }

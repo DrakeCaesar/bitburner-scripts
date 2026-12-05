@@ -35,7 +35,7 @@ const EMPTY_PORT_DATA = "NULL PORT DATA"
 
 /** Drain at half the time needed to fill the port (50 writes × batch interval). */
 export function getPortDrainIntervalMs(batchIntervalMs: number): number {
-  return Math.max(1, Math.floor(batchIntervalMs * HACK_INCOME_PORT_CAPACITY / 2))
+  return Math.max(1, Math.floor((batchIntervalMs * HACK_INCOME_PORT_CAPACITY) / 2))
 }
 
 export function clearHackIncomePort(ns: NS, port = BATCH_HACK_INCOME_PORT): void {
@@ -47,10 +47,7 @@ function parsePortMoney(raw: unknown): number {
   return Number.isFinite(value) ? value : 0
 }
 
-export function drainHackIncomePort(
-  ns: NS,
-  port = BATCH_HACK_INCOME_PORT
-): { total: number; count: number } {
+export function drainHackIncomePort(ns: NS, port = BATCH_HACK_INCOME_PORT): { total: number; count: number } {
   return drainHackIncomePortHandle(ns.port.getHandle(port))
 }
 
@@ -151,7 +148,15 @@ export interface BatchConfig {
 }
 
 export function calculateBatchThreads(ns: NS, config: BatchConfig) {
-  const { server, player, hackThreshold, myCores, nodeRamLimit, debug = false, options = DEFAULT_BATCH_OPTIONS } = config
+  const {
+    server,
+    player,
+    hackThreshold,
+    myCores,
+    nodeRamLimit,
+    debug = false,
+    options = DEFAULT_BATCH_OPTIONS,
+  } = config
   const moneyMax = server.moneyMax!
   const scripts = getBatchHackingScripts(debug)
 
@@ -350,7 +355,10 @@ export async function executeBatches(
   const hgw = options.batchStrategy === "hgw"
   const scripts = getBatchHackingScripts(debug)
 
-  const maxBatches = capParallelBatches(Math.floor((totalMaxRam / totalBatchRam) * ramThreshold), options.maxParallelBatches)
+  const maxBatches = capParallelBatches(
+    Math.floor((totalMaxRam / totalBatchRam) * ramThreshold),
+    options.maxParallelBatches
+  )
   const batches = batchLimit !== undefined ? Math.min(batchLimit, maxBatches) : maxBatches
 
   const hackScriptRam = ns.getScriptRam(scripts.hack)
@@ -579,7 +587,9 @@ export async function executeBatches(
   })
 
   if (completeBatches < batches) {
-    log(`INFO: Could only fit ${completeBatches} complete batches out of ${batches} requested (${assignments.length} operations)`)
+    log(
+      `INFO: Could only fit ${completeBatches} complete batches out of ${batches} requested (${assignments.length} operations)`
+    )
   }
 
   // Only the batches that were actually placed contribute, and they are the first `completeBatches`
@@ -593,9 +603,7 @@ export async function executeBatches(
   if (usePorts) {
     clearHackIncomePort(ns)
   }
-  const expectedHackReports = usePorts
-    ? assignments.filter((a) => a.operation.scriptPath === scripts.hack).length
-    : 0
+  const expectedHackReports = usePorts ? assignments.filter((a) => a.operation.scriptPath === scripts.hack).length : 0
 
   // Execute all assigned operations
   let lastPid = 0

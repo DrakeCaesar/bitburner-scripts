@@ -41,12 +41,7 @@ export async function main(ns: NS): Promise<void> {
     const now = Date.now()
 
     // Travel logic — cheap checks every iteration
-    const skillLevels = [
-      player.skills.agility,
-      player.skills.dexterity,
-      player.skills.defense,
-      player.skills.strength,
-    ]
+    const skillLevels = [player.skills.agility, player.skills.dexterity, player.skills.defense, player.skills.strength]
     const skillGap = Math.max(...skillLevels) - Math.min(...skillLevels)
     const needsTravel =
       skillGap >= SKILL_GAP_TRAVEL_THRESHOLD &&
@@ -124,13 +119,10 @@ export async function main(ns: NS): Promise<void> {
         }
       }
 
-      trainingSkill = bestMs === Infinity
-        ? getLowestCombatGymSkill(ns)
-        : tiedSkills[0]
+      trainingSkill = bestMs === Infinity ? getLowestCombatGymSkill(ns) : tiedSkills[0]
 
       const allNull =
-        estimatesMs.str == null && estimatesMs.def == null &&
-        estimatesMs.dex == null && estimatesMs.agi == null
+        estimatesMs.str == null && estimatesMs.def == null && estimatesMs.dex == null && estimatesMs.agi == null
       const d: GymDashboardData = {
         levels: {
           str: freshPlayer.skills.strength,

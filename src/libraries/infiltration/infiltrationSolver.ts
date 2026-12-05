@@ -21,11 +21,7 @@ import {
   syncTrustedKeyInjection,
 } from "./infiltrationKeyInput.js"
 import type { InfiltrationRunStatsTracker } from "./infiltrationRunStats.js"
-import {
-  formatSentKeySequence,
-  formatSolverPreview,
-  solveInfiltrationTask,
-} from "./infiltrationSolvers.js"
+import { formatSentKeySequence, formatSolverPreview, solveInfiltrationTask } from "./infiltrationSolvers.js"
 import {
   clearInfiltrationRunOutcome,
   peekInfiltrationRunOutcome,
@@ -119,9 +115,7 @@ function buildViewExtras(
     runViewLines: solverState.formatRunViewLines?.(ns),
     showMinigameInfo,
     solverPreview:
-      showMinigameInfo && phaseKey
-        ? formatSolverPreview(domState.taskTitle, session?.pendingKeys ?? null)
-        : undefined,
+      showMinigameInfo && phaseKey ? formatSolverPreview(domState.taskTitle, session?.pendingKeys ?? null) : undefined,
     sendStatus:
       showMinigameInfo && phaseKey
         ? {
@@ -133,9 +127,7 @@ function buildViewExtras(
             sendState: describeSendState(phaseKey, session, canSolve, handlerMode),
           }
         : undefined,
-    formatSentKeys: showMinigameInfo
-      ? (keys: string[]) => formatSentKeySequence(domState.taskTitle, keys)
-      : undefined,
+    formatSentKeys: showMinigameInfo ? (keys: string[]) => formatSentKeySequence(domState.taskTitle, keys) : undefined,
   }
 }
 
@@ -164,10 +156,7 @@ function getWindowCollapsedState(element: HTMLElement | null): boolean {
   return !contentArea.classList.contains("MuiCollapse-entered")
 }
 
-export function setupInfiltrationSolver(
-  ns: NS,
-  options: InfiltrationSolverOptions = {}
-): InfiltrationSolverState {
+export function setupInfiltrationSolver(ns: NS, options: InfiltrationSolverOptions = {}): InfiltrationSolverState {
   const showDomWindow = options.showDomWindow ?? true
   const showMinigameInfo = options.showMinigameInfo ?? false
   const solveMinigames = options.solveMinigames ?? true
@@ -194,12 +183,7 @@ export function setupInfiltrationSolver(
       primaryColor = window.getComputedStyle(primaryElement).color || primaryColor
     }
 
-    domWindow = createInfiltrationDomWindow(
-      primaryColor,
-      position ?? undefined,
-      isCollapsed,
-      showMinigameInfo
-    )
+    domWindow = createInfiltrationDomWindow(primaryColor, position ?? undefined, isCollapsed, showMinigameInfo)
   }
 
   return {
@@ -277,8 +261,7 @@ export async function tickInfiltrationSolver(
   const domState = readInfiltrationDomState()
   const phaseKey = getMinigamePhaseKey(domState)
   const canSolve = canSolveInfiltrationTask(domState)
-  const infiltrationUiActive =
-    domState.active || isInfiltrationActive() || isOnAnyInfiltrationIntro()
+  const infiltrationUiActive = domState.active || isInfiltrationActive() || isOnAnyInfiltrationIntro()
 
   if (state.wasActive && !infiltrationUiActive) {
     state.inactiveStreak++
@@ -289,11 +272,7 @@ export async function tickInfiltrationSolver(
       return "failed"
     }
 
-    if (
-      state.inactiveStreak >= 4 &&
-      !state.isVictoryScreen?.() &&
-      peekInfiltrationRunOutcome() !== "victory"
-    ) {
+    if (state.inactiveStreak >= 4 && !state.isVictoryScreen?.() && peekInfiltrationRunOutcome() !== "victory") {
       if (dismissInfiltrationFailureModal()) {
         resetSolverAfterRunFailure(state)
         ns.print("Infiltration failed; closed failure modal")

@@ -100,10 +100,7 @@ export function isInfiltrationDebugMode(ns: NS): boolean {
   return ns.args.some((arg) => String(arg).toLowerCase() === "debug")
 }
 
-export function getInfiltrationRewardPerLevel(
-  target: InfiltrationTarget,
-  goal: InfiltrationRewardGoal
-): number {
+export function getInfiltrationRewardPerLevel(target: InfiltrationTarget, goal: InfiltrationRewardGoal): number {
   const reward = target.data.reward[goal === "money" ? "sellCash" : "tradeRep"]
   return reward / target.data.maxClearanceLevel
 }
@@ -190,12 +187,7 @@ export function getInfiltrationVictoryRewardPathsForTarget(
   )
 }
 
-export function shouldSellAndDonateForRep(
-  ns: NS,
-  sellCash: number,
-  tradeRep: number,
-  faction: FactionName
-): boolean {
+export function shouldSellAndDonateForRep(ns: NS, sellCash: number, tradeRep: number, faction: FactionName): boolean {
   const paths = getInfiltrationVictoryRewardPaths(ns, sellCash, tradeRep, "reputation", faction)
   return paths.chosenPath === "donate"
 }
@@ -230,19 +222,17 @@ function pickBestInfiltrationTarget(
   const useEffectiveRep = goal === "reputation" && repGrindFaction != null
 
   let best = targets[0]
-  let bestPaths = useEffectiveRep
-    ? getInfiltrationVictoryRewardPathsForTarget(ns, best, goal, repGrindFaction)
-    : null
+  let bestPaths = useEffectiveRep ? getInfiltrationVictoryRewardPathsForTarget(ns, best, goal, repGrindFaction) : null
   let bestRate = useEffectiveRep
     ? bestPaths!.effectiveRep / best.data.maxClearanceLevel
     : getInfiltrationRewardPerLevel(best, goal)
-  let bestTotal = useEffectiveRep ? bestPaths!.effectiveRep : best.data.reward[goal === "money" ? "sellCash" : "tradeRep"]
+  let bestTotal = useEffectiveRep
+    ? bestPaths!.effectiveRep
+    : best.data.reward[goal === "money" ? "sellCash" : "tradeRep"]
 
   for (let i = 1; i < targets.length; i++) {
     const target = targets[i]
-    const paths = useEffectiveRep
-      ? getInfiltrationVictoryRewardPathsForTarget(ns, target, goal, repGrindFaction)
-      : null
+    const paths = useEffectiveRep ? getInfiltrationVictoryRewardPathsForTarget(ns, target, goal, repGrindFaction) : null
     const rate = useEffectiveRep
       ? paths!.effectiveRep / target.data.maxClearanceLevel
       : getInfiltrationRewardPerLevel(target, goal)

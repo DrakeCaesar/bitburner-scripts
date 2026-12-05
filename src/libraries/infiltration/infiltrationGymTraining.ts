@@ -8,10 +8,7 @@ import {
   startGymWorkout,
   type CombatGymSkill,
 } from "../gymWorkout.js"
-import {
-  canAffordInfiltrationTravel,
-  travelToInfiltrationCity,
-} from "./infiltrationTargets.js"
+import { canAffordInfiltrationTravel, travelToInfiltrationCity } from "./infiltrationTargets.js"
 
 /** Gym-only training lines for the infiltration DOM overlay. */
 export function formatGymTrainingDomLines(ns: NS, skill?: CombatGymSkill): string[] {

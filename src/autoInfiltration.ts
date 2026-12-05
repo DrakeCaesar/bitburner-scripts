@@ -1,18 +1,10 @@
 import { NS } from "@ns"
-import {
-  prepareCombatSkillTraining,
-  renderCombatSkillTrainingTable,
-} from "./libraries/combatSkillTraining.js"
+import { prepareCombatSkillTraining, renderCombatSkillTrainingTable } from "./libraries/combatSkillTraining.js"
 import { getPreferredFactionForInfiltrationRep } from "./libraries/factionWork.js"
-import {
-  getSoonestLevelCombatGymSkill,
-  type CombatGymSkill,
-} from "./libraries/gymWorkout.js"
+import { getSoonestLevelCombatGymSkill, type CombatGymSkill } from "./libraries/gymWorkout.js"
 import { syncTrustedKeyInjection } from "./libraries/infiltration/infiltrationKeyInput.js"
 import { isInfiltrationActive } from "./libraries/infiltration/infiltrationNavigation.js"
-import {
-  runInfiltrationForTarget,
-} from "./libraries/infiltration/infiltrationRun.js"
+import { runInfiltrationForTarget } from "./libraries/infiltration/infiltrationRun.js"
 import {
   InfiltrationRunStatsTracker,
   formatCombatSkillTrainingDomLines,
@@ -107,18 +99,13 @@ export async function main(ns: NS): Promise<void> {
       syncTrainingDom(ns, solver, trainingStat)
 
       const rewardGoal = getInfiltrationRewardGoal(ns)
-      const grindFaction =
-        rewardGoal === "reputation" ? getPreferredFactionForInfiltrationRep(ns) : null
+      const grindFaction = rewardGoal === "reputation" ? getPreferredFactionForInfiltrationRep(ns) : null
       const globalBest = getBestInfiltrationTarget(ns, rewardGoal, undefined, grindFaction)
       const playerCity = ns.getPlayer().city
       const target = getBestInfiltrationTargetForPlayer(ns, rewardGoal, grindFaction)
 
       if (!target) {
-        if (
-          globalBest != null &&
-          globalBest.city !== playerCity &&
-          !canAffordInfiltrationTravel(ns)
-        ) {
+        if (globalBest != null && globalBest.city !== playerCity && !canAffordInfiltrationTravel(ns)) {
           ns.print(
             `Cannot afford travel (${ns.format.number(INFILTRATION_TRAVEL_COST)}) and no targets in ${playerCity}. Waiting...`
           )

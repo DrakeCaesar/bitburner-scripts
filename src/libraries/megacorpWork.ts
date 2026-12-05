@@ -351,11 +351,7 @@ export function tickInfiltrationMegacorpWork(
 }
 
 /** @deprecated Use tickInfiltrationMegacorpWork */
-export function ensureMegacorpSkillWork(
-  ns: NS,
-  _company: CompanyName,
-  focus = ns.singularity.isFocused()
-): boolean {
+export function ensureMegacorpSkillWork(ns: NS, _company: CompanyName, focus = ns.singularity.isFocused()): boolean {
   return tickInfiltrationMegacorpWork(ns, focus).ok
 }
 
@@ -513,9 +509,7 @@ export function buildMegacorpPositionRows(ns: NS, snapshot: MegacorpWorkSnapshot
     const qualified = skillsOk && repOk
     const fieldCandidate = qualifiedByField.get(info.field) === position
     const isSelected = best?.positionName === position
-    const repRate = qualified
-      ? companyRepPerSecond(ns, company, position, companyFavor)
-      : null
+    const repRate = qualified ? companyRepPerSecond(ns, company, position, companyFavor) : null
 
     let note = ""
     if (!skillsOk) {
@@ -648,9 +642,7 @@ export function buildCombatSkillPositionRows(
     const fieldCandidate = qualifiedByField.get(info.field) === position
     const isRepPick = repPick?.positionName === position
     const combined = getCombinedCombatExpFromCompany(ns, company, position, focus)
-    const repRate = qualified
-      ? companyRepPerSecond(ns, company, position, companyFavor)
-      : null
+    const repRate = qualified ? companyRepPerSecond(ns, company, position, companyFavor) : null
 
     let note = ""
     if (combined.total <= 0) {
@@ -776,7 +768,11 @@ export function buildCombatSkillPositionTableConfig(
   }
 }
 
-export function buildMegacorpTableConfig(ns: NS, rows: MegacorpRow[], snapshot: MegacorpWorkSnapshot): ReactTableConfig {
+export function buildMegacorpTableConfig(
+  ns: NS,
+  rows: MegacorpRow[],
+  snapshot: MegacorpWorkSnapshot
+): ReactTableConfig {
   const selectedRowIndex = rows.findIndex((r) => r.isSelected)
   const highlightCells =
     selectedRowIndex >= 0

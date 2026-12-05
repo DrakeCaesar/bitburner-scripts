@@ -3,12 +3,14 @@
  */
 
 import { NS, ReactNode } from "@ns"
-import type { Alignment, ColumnConfig, KeyValueTableConfig, TableConfig, ThreeColumnTableConfig } from "./tableBuilder.js"
-import {
-  applyScriptTailScreenRect,
-  probeScriptTailScreenRect,
-  type WindowScreenRect,
-} from "./scriptLogWindowCoords.js"
+import type {
+  Alignment,
+  ColumnConfig,
+  KeyValueTableConfig,
+  TableConfig,
+  ThreeColumnTableConfig,
+} from "./tableBuilder.js"
+import { applyScriptTailScreenRect, probeScriptTailScreenRect, type WindowScreenRect } from "./scriptLogWindowCoords.js"
 
 export interface TableLayout {
   fontSizePx: number
@@ -115,9 +117,7 @@ const TAB_BAR_BG = "#141414"
 function isVerticallyScrollable(el: HTMLElement, win: Window): boolean {
   const style = win.getComputedStyle(el)
   const overflowY = style.overflowY
-  return (
-    (overflowY === "scroll" || overflowY === "auto") && el.scrollHeight > el.clientHeight + 1
-  )
+  return (overflowY === "scroll" || overflowY === "auto") && el.scrollHeight > el.clientHeight + 1
 }
 
 /** Innermost scroll container with offset, or innermost scrollable ancestor (includes el). */
@@ -222,7 +222,6 @@ function saveTailScrollPosition(pid: number, activeTabId?: string): void {
     const doc = eval("document") as Document
     const viewport = doc.querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
     if (!viewport) return
-    const win = eval("window") as Window
     const panelEl = findTabbedPanelScrollEl(viewport)
     if (panelEl) {
       writeTabbedPanelScroll(pid, activeTabId, panelEl.scrollTop)
@@ -236,22 +235,17 @@ function saveTailScrollPosition(pid: number, activeTabId?: string): void {
   }
 }
 
-function applyTailScrollPosition(
-  containerEl: HTMLElement,
-  pid: number | undefined,
-  activeTabId?: string
-): void {
+function applyTailScrollPosition(containerEl: HTMLElement, pid: number | undefined, activeTabId?: string): void {
   if (pid == null) return
 
   const viewport = containerEl.hasAttribute(SCRIPT_LOG_VIEWPORT_ATTR)
     ? containerEl
     : (containerEl.closest(`[${SCRIPT_LOG_VIEWPORT_ATTR}]`) as HTMLElement | null)
-  const panelEl =
-    containerEl.hasAttribute(SCRIPT_LOG_PANEL_ATTR)
-      ? containerEl
-      : viewport
-        ? findTabbedPanelScrollEl(viewport)
-        : null
+  const panelEl = containerEl.hasAttribute(SCRIPT_LOG_PANEL_ATTR)
+    ? containerEl
+    : viewport
+      ? findTabbedPanelScrollEl(viewport)
+      : null
   if (panelEl) {
     const saved = readTabbedPanelScroll(pid, activeTabId)
     if (saved != null) {
@@ -447,20 +441,6 @@ function syncTabbedTailLayoutDom(pid: number, layout: TableLayout): void {
   scrollTabbedPanelAfterLayout(pid, layout)
 }
 
-function scrollTailToTopAfterLayout(pid: number, layout?: TableLayout): void {
-  if (layout?.tailTabbed) {
-    scrollTabbedPanelAfterLayout(pid, layout)
-    return
-  }
-  const win = eval("window") as Window
-  const tick = (): void => setAllTailScrollToVisualTop(pid)
-  tick()
-  win.requestAnimationFrame(() => {
-    tick()
-    win.requestAnimationFrame(tick)
-  })
-}
-
 /** Parsed from Bitburner logs panel `height: calc(100% - Npx)` (see script tail DOM). */
 const LOGS_HEIGHT_CALC_RE = /calc\(\s*100%\s*-\s*(\d+(?:\.\d+)?)px\s*\)/i
 
@@ -652,7 +632,11 @@ function baseCellStyle(
   }
 }
 
-export function cellStyle(layout: TableLayout, state: CellStyleState, align: Alignment = "left"): Record<string, string> {
+export function cellStyle(
+  layout: TableLayout,
+  state: CellStyleState,
+  align: Alignment = "left"
+): Record<string, string> {
   return {
     ...baseCellStyle(layout, layout.bodyRowHeightPx, BODY_BORDER, state),
     textAlign: align,
@@ -941,7 +925,7 @@ export function buildReactTable(config: ReactTableConfig): ReactNode {
         onClick: config.onRowClick ? () => config.onRowClick!(rowIdx) : undefined,
         style: config.onRowClick ? { cursor: "pointer" } : undefined,
       },
-      ...cells,
+      ...cells
     )
   })
 
@@ -1001,7 +985,9 @@ export function buildReactKeyValueTable(config: KeyValueTableConfig & Pick<React
   return buildReactTable({ layout: config.layout, ...keyValueToReactTableConfig(config) })
 }
 
-export function buildReactThreeColumnTable(config: ThreeColumnTableConfig & Pick<ReactTableConfig, "layout">): ReactNode {
+export function buildReactThreeColumnTable(
+  config: ThreeColumnTableConfig & Pick<ReactTableConfig, "layout">
+): ReactNode {
   return buildReactTable({ layout: config.layout, ...threeColumnToReactTableConfig(config) })
 }
 
@@ -1067,9 +1053,7 @@ function flattenTreeRows(rows: TreeTableRow[], rootIds?: string[]): FlatTreeRow[
   if (rootIds && rootIds.length > 0) {
     roots = rootIds.filter((id) => byId.has(id))
   } else {
-    roots = rows
-      .filter((row) => row.parentId == null || !byId.has(row.parentId))
-      .map((row) => row.id)
+    roots = rows.filter((row) => row.parentId == null || !byId.has(row.parentId)).map((row) => row.id)
     roots.sort((a, b) => {
       if (a === "darkweb") return -1
       if (b === "darkweb") return 1
@@ -1107,10 +1091,7 @@ function flattenTreeRows(rows: TreeTableRow[], rootIds?: string[]): FlatTreeRow[
 }
 
 /** Longest Host tree cell (prefix + label) for the given rows. */
-export function measureTreeTableHostChars(
-  rows: TreeTableRow[],
-  rootIds?: string[]
-): number {
+export function measureTreeTableHostChars(rows: TreeTableRow[], rootIds?: string[]): number {
   const flat = flattenTreeRows(rows, rootIds)
   if (flat.length === 0) {
     return 0
@@ -1303,7 +1284,7 @@ export function estimateReactTreeTableHeightPx(
   contentWidthPx?: number
 ): number {
   const merged = mergeLayout(config.layout ?? layout)
-  const { columns, preRows, reactRows } = treeTableColumnsAndRows(config)
+  const { preRows, reactRows } = treeTableColumnsAndRows(config)
   if (config.singleBodyRow) {
     let height = merged.headerRowHeightPx + preRows.length * textLineBoxPx(merged) + 4
     if (config.title) {
@@ -1938,9 +1919,7 @@ export class TabbedScriptLogBuilder {
       tailTableWidthPx = merged.tableWidthPx
     }
 
-    const panelHeight = snapshot
-      ? snapshot.heightPx
-      : estimateEmptyTabPanelHeightPx(merged, wrapWidthPx)
+    const panelHeight = snapshot ? snapshot.heightPx : estimateEmptyTabPanelHeightPx(merged, wrapWidthPx)
 
     return {
       tailTableWidthPx,
@@ -2024,11 +2003,7 @@ function syncTailSize(ns: NS, layout: TableLayout): void {
   primeTailLogChrome(layout)
   const next = resolveTailSize(layout)
   const prev = lastTailSizeByPid.get(ns.pid)
-  if (
-    prev &&
-    Math.abs(prev.width - next.width) <= 1 &&
-    Math.abs(prev.height - next.height) <= 1
-  ) {
+  if (prev && Math.abs(prev.width - next.width) <= 1 && Math.abs(prev.height - next.height) <= 1) {
     return
   }
   try {
@@ -2242,4 +2217,3 @@ export function initScriptLogTail(ns: NS, title: string, layout?: Partial<TableL
   primeChWidthPx(merged.fontSizePx)
   primeTailLogChrome(merged)
 }
-

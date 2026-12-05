@@ -7,32 +7,85 @@
     <link rel="stylesheet" href="../../webui/toolUi.css" />
     <style>
       /* Page-specific layout only; the shared kit (webui/toolUi.css) carries the rest. */
-      #chart { width: 100%; height: 300px; display: block; background: #101010; border: 1px solid var(--line-soft); }
+      #chart {
+        width: 100%;
+        height: 300px;
+        display: block;
+        background: #101010;
+        border: 1px solid var(--line-soft);
+      }
       /* The legend is a table so every column lines up: swatch + name, median return, p10-p90.
          Each row is a toggle for its series; a hidden row keeps its place but dims out. */
-      .legend { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11px; color: var(--dim); }
-      .legend td { padding: 1px 8px 1px 0; white-space: nowrap; }
-      .legend td.num { text-align: right; font-variant-numeric: tabular-nums; }
-      .legend tr { cursor: pointer; }
-      .legend tr:hover { background: rgba(255, 255, 255, 0.04); }
-      .legend i { display: inline-block; width: 14px; height: 2px; margin-right: 6px; vertical-align: middle; }
-      .legend tr.off { opacity: 0.35; }
-      .legend tr.off i { background: var(--dim) !important; }
-      .tuneTable { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 11px; }
-      .tuneTable caption { text-align: left; color: var(--text); padding: 4px 0 2px; font-size: 11px; }
-      .tuneTable th, .tuneTable td { padding: 1px 6px; text-align: right; white-space: nowrap; }
-      .tuneTable th:first-child, .tuneTable td:first-child { text-align: left; }
-      .hidden { display: none; }
-      section { margin-bottom: 10px; }
+      .legend {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 6px;
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .legend td {
+        padding: 1px 8px 1px 0;
+        white-space: nowrap;
+      }
+      .legend td.num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .legend tr {
+        cursor: pointer;
+      }
+      .legend tr:hover {
+        background: rgba(255, 255, 255, 0.04);
+      }
+      .legend i {
+        display: inline-block;
+        width: 14px;
+        height: 2px;
+        margin-right: 6px;
+        vertical-align: middle;
+      }
+      .legend tr.off {
+        opacity: 0.35;
+      }
+      .legend tr.off i {
+        background: var(--dim) !important;
+      }
+      .tuneTable {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 8px;
+        font-size: 11px;
+      }
+      .tuneTable caption {
+        text-align: left;
+        color: var(--text);
+        padding: 4px 0 2px;
+        font-size: 11px;
+      }
+      .tuneTable th,
+      .tuneTable td {
+        padding: 1px 6px;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .tuneTable th:first-child,
+      .tuneTable td:first-child {
+        text-align: left;
+      }
+      .hidden {
+        display: none;
+      }
+      section {
+        margin-bottom: 10px;
+      }
     </style>
   </head>
   <body>
     <header>
       <h1>Stock trader benchmark</h1>
       <span class="sub">
-        Seeded Bitburner market model (bitburner-src, stable) driving src/libraries/stock/trader.ts.
-        Cash goes to the companies with the best expected move per 6s update, net of the forecast impact
-        of our own trades.
+        Seeded Bitburner market model (bitburner-src, stable) driving src/libraries/stock/trader.ts. Cash goes to the
+        companies with the best expected move per 6s update, net of the forecast impact of our own trades.
       </span>
       <span id="status" class="pill dim">ready</span>
     </header>
@@ -41,13 +94,27 @@
       <section>
         <h2>Market</h2>
         <div class="fields">
-          <label class="field"><span>Capital ($)</span><input id="capital" type="text" inputmode="numeric" data-group="1" /></label>
-          <label class="field"><span>Updates (6s each)</span><input id="ticks" type="text" inputmode="numeric" data-group="1" /></label>
-          <label class="field"><span>Seed</span><input id="seed" type="text" inputmode="numeric" data-group="1" /></label>
-          <label class="field"><span>Seeds</span><input id="seeds" type="text" inputmode="numeric" data-group="1" /></label>
-          <label class="field"><span>BitNode</span><input id="node" type="text" inputmode="numeric" data-group="1" /></label>
-          <label class="field"><span>SF8 level</span><input id="sf8" type="text" inputmode="numeric" data-group="1" /></label>
-          <label class="field"><span>Workers</span><input id="workers" type="text" inputmode="numeric" data-group="1" /></label>
+          <label class="field"
+            ><span>Capital ($)</span><input id="capital" type="text" inputmode="numeric" data-group="1"
+          /></label>
+          <label class="field"
+            ><span>Updates (6s each)</span><input id="ticks" type="text" inputmode="numeric" data-group="1"
+          /></label>
+          <label class="field"
+            ><span>Seed</span><input id="seed" type="text" inputmode="numeric" data-group="1"
+          /></label>
+          <label class="field"
+            ><span>Seeds</span><input id="seeds" type="text" inputmode="numeric" data-group="1"
+          /></label>
+          <label class="field"
+            ><span>BitNode</span><input id="node" type="text" inputmode="numeric" data-group="1"
+          /></label>
+          <label class="field"
+            ><span>SF8 level</span><input id="sf8" type="text" inputmode="numeric" data-group="1"
+          /></label>
+          <label class="field"
+            ><span>Workers</span><input id="workers" type="text" inputmode="numeric" data-group="1"
+          /></label>
           <label
             class="field"
             title="Stock-flagged grow (long) or hack (short) events per update on each held company's server, each moving its hidden forecast target 0.1 our way. 0 = no hacking influence. See src/libraries/stock/influence.ts."
@@ -62,7 +129,10 @@
               <option value="none">none</option>
             </select>
           </label>
-          <label class="field" title="With 4S the game publishes the forecast and volatility, so nothing needs estimating. Untick it to model a run without the 4S Market Data TIX API.">
+          <label
+            class="field"
+            title="With 4S the game publishes the forecast and volatility, so nothing needs estimating. Untick it to model a run without the 4S Market Data TIX API."
+          >
             <span>4S market data</span>
             <span class="fieldToggle"><input id="has4s" type="checkbox" data-checked="1" checked /></span>
           </label>
@@ -78,15 +148,24 @@
             <span>Enable shorts</span>
             <span class="fieldToggle"><input id="enableShorts" type="checkbox" data-checked="1" checked /></span>
           </label>
-          <label class="field" title="Without 4S: find the market cycle from prices and track each company's direction across it. Off = plain moving average (the v4 behaviour).">
+          <label
+            class="field"
+            title="Without 4S: find the market cycle from prices and track each company's direction across it. Off = plain moving average (the v4 behaviour)."
+          >
             <span>Cycle-aware (no 4S)</span>
             <span class="fieldToggle"><input id="no4sCycleAware" type="checkbox" data-checked="1" checked /></span>
           </label>
-          <label class="field" title="Without 4S: take volatility from the cross-section. Every company moves by v * mv / 100 for the same v, so the ratio of two companies' moves is exactly the ratio of their volatilities and one update fixes the whole vector up to a shared scale (part of v6, charted on every run).">
+          <label
+            class="field"
+            title="Without 4S: take volatility from the cross-section. Every company moves by v * mv / 100 for the same v, so the ratio of two companies' moves is exactly the ratio of their volatilities and one update fixes the whole vector up to a shared scale (part of v6, charted on every run)."
+          >
             <span>Pooled volatility</span>
             <span class="fieldToggle"><input id="pooledVolatility" type="checkbox" data-checked="0" /></span>
           </label>
-          <label class="field" title="Without 4S: filter otlkMag from the up/down bits, which happen with probability (50 +/- otlkMag) / 100, instead of averaging returns (part of v6, charted on every run). Needs pooled volatility for its scale.">
+          <label
+            class="field"
+            title="Without 4S: filter otlkMag from the up/down bits, which happen with probability (50 +/- otlkMag) / 100, instead of averaging returns (part of v6, charted on every run). Needs pooled volatility for its scale."
+          >
             <span>Outlook filter</span>
             <span class="fieldToggle"><input id="outlookFilter" type="checkbox" data-checked="0" /></span>
           </label>
@@ -102,16 +181,21 @@
       <section>
         <h2>Genetic tuning</h2>
         <div class="hint">
-          Bred search over the strategy genes. Every genome is measured on the same seeds as the run above
-          (common random numbers), the best survives each generation, and the winner is re-measured against
-          the shipped defaults on held-back seeds the search never saw. The stored result is charted as
-          "tuned". The search starts from the config form, so <b>Base = v6</b> is how to fit the genes
-          around v6 instead of around the shipped rules.
+          Bred search over the strategy genes. Every genome is measured on the same seeds as the run above (common
+          random numbers), the best survives each generation, and the winner is re-measured against the shipped defaults
+          on held-back seeds the search never saw. The stored result is charted as "tuned". The search starts from the
+          config form, so <b>Base = v6</b> is how to fit the genes around v6 instead of around the shipped rules.
         </div>
         <div class="fields">
-          <label class="field"><span>Population</span><input id="tunePopulation" type="text" inputmode="numeric" data-group="1" /></label>
-          <label class="field"><span>Generations</span><input id="tuneGenerations" type="text" inputmode="numeric" data-group="1" /></label>
-          <label class="field"><span>Search seed</span><input id="tuneSeed" type="text" inputmode="numeric" data-group="1" /></label>
+          <label class="field"
+            ><span>Population</span><input id="tunePopulation" type="text" inputmode="numeric" data-group="1"
+          /></label>
+          <label class="field"
+            ><span>Generations</span><input id="tuneGenerations" type="text" inputmode="numeric" data-group="1"
+          /></label>
+          <label class="field"
+            ><span>Search seed</span><input id="tuneSeed" type="text" inputmode="numeric" data-group="1"
+          /></label>
           <label class="field">
             <span>Continue from best</span>
             <span class="fieldToggle"><input id="tuneResume" type="checkbox" data-checked="1" checked /></span>
@@ -119,14 +203,22 @@
         </div>
         <div class="buttons">
           <button id="tuneBtn" class="primary">Tune config</button>
-          <button id="v6Btn" class="ghost" title="Put the v6 estimator in the config form before tuning, so the search fits the other genes around v6 instead of around the shipped v5 rules. Does not change the chart: v5, v6 and v4 are measured on every run anyway. Only meaningful without 4S data - with 4S the three v6 fields do nothing.">Base = v6</button>
+          <button
+            id="v6Btn"
+            class="ghost"
+            title="Put the v6 estimator in the config form before tuning, so the search fits the other genes around v6 instead of around the shipped v5 rules. Does not change the chart: v5, v6 and v4 are measured on every run anyway. Only meaningful without 4S data - with 4S the three v6 fields do nothing."
+          >
+            Base = v6
+          </button>
           <button id="tuneApply" class="ghost" disabled>Apply best to form</button>
           <button id="tuneStop" class="ghost">Stop</button>
           <span id="v6DisabledNote" class="hint"></span>
         </div>
         <div class="hint" id="tuneHint"></div>
         <div class="buttons" style="margin-top: 10px">
-          <button id="tuneExport" class="ghost" style="margin-left: 0" title="Save the tuning result in a dated file">Export</button>
+          <button id="tuneExport" class="ghost" style="margin-left: 0" title="Save the tuning result in a dated file">
+            Export
+          </button>
           <button id="tuneImport" class="ghost" title="Replace the tuning result from a file">Import file...</button>
           <input type="file" id="tuneImportFile" accept=".json,application/json" style="display: none" />
         </div>
@@ -138,11 +230,18 @@
         <h2>Results</h2>
         <div class="cards" id="cards"></div>
         <canvas id="chart" width="1200" height="300"></canvas>
-        <table class="legend" id="legend"><tbody id="legendBody"></tbody></table>
+        <table class="legend" id="legend">
+          <tbody id="legendBody"></tbody>
+        </table>
         <div class="scrollFrame" style="margin-top: 10px">
           <table id="symbolTable">
             <thead>
-              <tr><th>Symbol</th><th>Trades</th><th>P/L</th><th>Position</th></tr>
+              <tr>
+                <th>Symbol</th>
+                <th>Trades</th>
+                <th>P/L</th>
+                <th>Position</th>
+              </tr>
             </thead>
             <tbody></tbody>
           </table>
@@ -152,8 +251,8 @@
       <section>
         <h2>Grid sweep</h2>
         <div class="hint">
-          Comma-separated values per field; blank keeps the current value. Every combination runs against
-          every seed, ranked by mean return. Click a result row to load that config into the form.
+          Comma-separated values per field; blank keeps the current value. Every combination runs against every seed,
+          ranked by mean return. Click a result row to load that config into the form.
         </div>
         <div class="fields" id="gridFields"></div>
         <div class="buttons">
@@ -162,7 +261,10 @@
         </div>
         <div id="gridResults" class="hidden" style="margin-top: 8px">
           <div class="scrollFrame">
-            <table id="gridTable"><thead></thead><tbody></tbody></table>
+            <table id="gridTable">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
           </div>
         </div>
       </section>
@@ -378,7 +480,10 @@
 
       function renderSeedHint() {
         const seeds = readSeeds()
-        const shown = seeds.slice(0, 4).map((seed) => ToolUi.format.count(seed)).join(", ")
+        const shown = seeds
+          .slice(0, 4)
+          .map((seed) => ToolUi.format.count(seed))
+          .join(", ")
         const more = seeds.length > 4 ? `, ... ${ToolUi.format.count(seeds[seeds.length - 1])}` : ""
         $("seedHint").textContent =
           `stream ${readSeedStream()}: ${seeds.length} pseudo-random seed${seeds.length === 1 ? "" : "s"} ` +
@@ -464,9 +569,7 @@
         const results = []
         for (const job of jobs) {
           const result =
-            job.kind === "hold"
-              ? runHoldBaseline(job.options, job.filtered)
-              : runTraderScenario(job.options)
+            job.kind === "hold" ? runHoldBaseline(job.options, job.filtered) : runTraderScenario(job.options)
           // Same contract as the worker path: a lite job keeps no equity curve.
           if (job.lite && result) result.equityCurve = []
           results.push(result)
@@ -684,7 +787,7 @@
         const v6 = identical(layers.v6, layers.saved) ? null : layers.v6
         const v4 = identical(layers.v4, layers.saved) || identical(layers.v4, v6) ? null : layers.v4
         const edited = [layers.tuned, layers.saved, v6, v4, layers.holdFiltered].some((other) =>
-          identical(layers.edited, other),
+          identical(layers.edited, other)
         )
           ? null
           : layers.edited
@@ -710,7 +813,11 @@
           { k: "std dev", v: pct(stats.stdReturnPct) },
           { k: "worst seed", v: signedPct(stats.minReturnPct), tone: cls(stats.minReturnPct) },
           { k: "mean max DD", v: `-${pct(stats.meanMaxDrawdownPct)}`, tone: "neg" },
-          { k: "capital deployed", v: pct(stats.meanExposurePct), tone: stats.meanExposurePct < 0.5 ? "err" : undefined },
+          {
+            k: "capital deployed",
+            v: pct(stats.meanExposurePct),
+            tone: stats.meanExposurePct < 0.5 ? "err" : undefined,
+          },
           { k: "mean trades", v: ToolUi.format.count(stats.meanTrades) },
           { k: "mean commission", v: money(stats.meanCommission) },
           { k: "mean net worth", v: money(stats.meanNetWorth) },
@@ -728,7 +835,11 @@
         if (holdStats) {
           const delta = stats.meanReturnPct - holdStats.meanReturnPct
           cards.push({ k: "vs hold (filtered)", v: signedPct(delta), tone: cls(delta) })
-          cards.push({ k: "hold mean return", v: signedPct(holdStats.meanReturnPct), tone: cls(holdStats.meanReturnPct) })
+          cards.push({
+            k: "hold mean return",
+            v: signedPct(holdStats.meanReturnPct),
+            tone: cls(holdStats.meanReturnPct),
+          })
         }
         if (holdStatsAll) {
           const delta = stats.meanReturnPct - holdStatsAll.meanReturnPct
@@ -821,8 +932,7 @@
           const savedResults = layer("saved")
           const tunedResults = layer("tuned")
           // Both baselines were run on every seed, so they are sliced with the same width.
-          const holdFiltered =
-            baseline === "none" ? null : results.slice(holdStart, holdStart + seeds.length)
+          const holdFiltered = baseline === "none" ? null : results.slice(holdStart, holdStart + seeds.length)
           const holdAll =
             baseline === "all" ? results.slice(holdStart + seeds.length, holdStart + seeds.length * 2) : null
 
@@ -830,7 +940,7 @@
             aggregate(editedResults),
             holdFiltered ? aggregate(holdFiltered) : null,
             holdAll ? aggregate(holdAll) : null,
-            pairResults(editedResults, savedResults),
+            pairResults(editedResults, savedResults)
           )
           renderSymbols(editedResults[0].perSymbol)
           chartAll({
@@ -853,7 +963,7 @@
             notes.push(
               keep >= market.capital
                 ? `no trades: money keep ${money(keep)} is at or above capital ${money(market.capital)}`
-                : "no trades at all - the entry edge never cleared",
+                : "no trades at all - the entry edge never cleared"
             )
           }
           const v5Results = savedResults
@@ -870,12 +980,12 @@
           const tunedPaired = tunedResults ? pairResults(tunedResults, savedResults) : null
           if (tunedPaired) {
             notes.push(
-              `tuned ${ToolUi.format.ratio(tunedPaired.geometricRatio)} vs shipped (${tunedPaired.wins}/${tunedPaired.runs})`,
+              `tuned ${ToolUi.format.ratio(tunedPaired.geometricRatio)} vs shipped (${tunedPaired.wins}/${tunedPaired.runs})`
             )
           }
           setStatus(
             `done in ${seconds}s - ${seeds.length} seed${seeds.length === 1 ? "" : "s"}` +
-              (notes.length ? ` | ${notes.join(" | ")}` : ""),
+              (notes.length ? ` | ${notes.join(" | ")}` : "")
           )
         } catch (error) {
           setStatus(String(error?.stack ?? error), "error")
@@ -913,7 +1023,9 @@
             : Number(value).toFixed(spec.digits)
 
       function genomeSummary(genome, specs) {
-        return specs.map((spec) => `${TUNE_GENE_LABELS[spec.key] ?? spec.key} ${geneText(spec, genome[spec.key])}`).join("  ")
+        return specs
+          .map((spec) => `${TUNE_GENE_LABELS[spec.key] ?? spec.key} ${geneText(spec, genome[spec.key])}`)
+          .join("  ")
       }
 
       const currentSpecs = () => stockGeneSpecs($("has4s").checked)
@@ -1007,7 +1119,8 @@
        * with no usable genome is an error.
        */
       function sanitizeTuningEntry(raw) {
-        if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("not a tuning file: expected an object")
+        if (!raw || typeof raw !== "object" || Array.isArray(raw))
+          throw new Error("not a tuning file: expected an object")
         const counts = { dropped: 0 }
         const genome = cleanGenome(raw.genome, counts)
         if (!genome) throw new Error("not a tuning file: no usable genome")
@@ -1089,7 +1202,13 @@
           (report.best ? `, best ${signedPct(report.best.score.growthPct)}` : "")
         const thead = document.createElement("thead")
         const head = document.createElement("tr")
-        head.innerHTML = ["#", ...specs.map((spec) => TUNE_GENE_LABELS[spec.key] ?? spec.key), "growth", "vs default", "maxDD"]
+        head.innerHTML = [
+          "#",
+          ...specs.map((spec) => TUNE_GENE_LABELS[spec.key] ?? spec.key),
+          "growth",
+          "vs default",
+          "maxDD",
+        ]
           .map((header) => `<th>${header}</th>`)
           .join("")
         thead.appendChild(head)
@@ -1183,7 +1302,7 @@
               }
             }
             const results = await runJobs(jobs, (done, total) =>
-              setStatus(`generation ${tuner.generation + 1}: ${done}/${total} runs...`),
+              setStatus(`generation ${tuner.generation + 1}: ${done}/${total} runs...`)
             )
             const perKey = new Map()
             results.forEach((result, index) => {
@@ -1199,13 +1318,13 @@
               // The incumbent's curve: re-run it with curves, since the scored runs were lite.
               chartRuns = await runJobs(
                 seeds.map((seed) => ({ kind: "strategy", options: optionsFor(report.best.genome, seed) })),
-                () => {},
+                () => {}
               )
               chart()
             }
             setStatus(
               `generation ${report.index}/${tuner.generations}: best ${signedPct(report.best.score.growthPct)} ` +
-                `(${((performance.now() - started) / 1000).toFixed(0)}s)`,
+                `(${((performance.now() - started) / 1000).toFixed(0)}s)`
             )
           }
 
@@ -1239,9 +1358,11 @@
           chart()
           setStatus(
             `tuned ${signedPct(tunedScore.growthPct)} vs default ${signedPct(defaultScore.growthPct)}` +
-              (gain ? ` - paired ${signedPct(Math.expm1(gain.diff))} +-${pct(gain.se)}, better on ${gain.wins}/${gain.runs}` : "") +
+              (gain
+                ? ` - paired ${signedPct(Math.expm1(gain.diff))} +-${pct(gain.se)}, better on ${gain.wins}/${gain.runs}`
+                : "") +
               ` (${tuner.validationSeeds.length} held-back seeds)`,
-            gain && gain.diff < 0 ? "error" : undefined,
+            gain && gain.diff < 0 ? "error" : undefined
           )
         } catch (error) {
           setStatus(String(error?.stack ?? error), "error")
@@ -1375,7 +1496,7 @@
         updateGridCount()
         setStatus(
           "config form now holds v6 - Tune config (and the grid sweep) will use it as the base " +
-            "(the benchmark charts v6 either way)",
+            "(the benchmark charts v6 either way)"
         )
       })
       $("selftestBtn").addEventListener("click", () => {
@@ -1432,7 +1553,7 @@
             redrawChart()
             watchPixelRatio()
           },
-          { once: true },
+          { once: true }
         )
       }
       watchPixelRatio()

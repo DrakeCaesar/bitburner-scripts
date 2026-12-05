@@ -4,7 +4,7 @@
       "name": "x64-Debug",
       "generator": "Ninja",
       "configurationType": "Debug",
-      "inheritEnvironments": [ "clang_cl_x64_x64" ],
+      "inheritEnvironments": ["clang_cl_x64_x64"],
       "buildRoot": "${projectDir}\\out\\build\\${name}",
       "installRoot": "${projectDir}\\out\\install\\${name}",
       "cmakeCommandArgs": "",
@@ -20,7 +20,7 @@
       "cmakeCommandArgs": "",
       "buildCommandArgs": "",
       "ctestCommandArgs": "",
-      "inheritEnvironments": [ "clang_cl_x64_x64" ]
+      "inheritEnvironments": ["clang_cl_x64_x64"]
     },
     {
       "name": "x64-Profile",
@@ -31,7 +31,7 @@
       "cmakeCommandArgs": "",
       "buildCommandArgs": "",
       "ctestCommandArgs": "",
-      "inheritEnvironments": [ "clang_cl_x64_x64" ]
+      "inheritEnvironments": ["clang_cl_x64_x64"]
     },
     {
       "name": "x64-Release-Msvc",
@@ -49,7 +49,7 @@
           "type": "BOOL"
         }
       ],
-      "inheritEnvironments": [ "msvc_x64_x64" ]
+      "inheritEnvironments": ["msvc_x64_x64"]
     },
     {
       "name": "Linux-Debug",

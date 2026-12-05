@@ -15,7 +15,7 @@ export function isLabyrinthHost(dnet: DnetApi, hostname: string): boolean {
 export function collectLabyrinthHosts(
   dnet: DnetApi,
   workerPool: WorkerPool,
-  targets: Map<string, AuthTarget>,
+  targets: Map<string, AuthTarget>
 ): Set<string> {
   const labs = new Set<string>()
   for (const target of targets.values()) {
@@ -31,10 +31,7 @@ export function collectLabyrinthHosts(
 }
 
 /** Worker hosts directly adjacent to a labyrinth (not the maze itself). */
-export function labyrinthNeighborWorkerHosts(
-  labyrinthHosts: Set<string>,
-  workerPool: WorkerPool,
-): string[] {
+export function labyrinthNeighborWorkerHosts(labyrinthHosts: Set<string>, workerPool: WorkerPool): string[] {
   if (labyrinthHosts.size === 0) return []
   const neighbors = new Set<string>()
   for (const [host, wi] of workerPool.workers) {
@@ -50,7 +47,7 @@ export function workerHostAuthed(
   dnet: DnetApi,
   host: string,
   targets: Map<string, AuthTarget>,
-  passwords: Map<string, string>,
+  passwords: Map<string, string>
 ): boolean {
   const target = targets.get(host)
   if (target) return isTargetAuthed(target, dnet, passwords)
@@ -66,7 +63,7 @@ export function dispatchLabyrinthStasis(
   targets: Map<string, AuthTarget>,
   passwords: Map<string, string>,
   workerAlive: (wi: ManagedWorker) => boolean,
-  sendStasis: (wi: ManagedWorker) => boolean,
+  sendStasis: (wi: ManagedWorker) => boolean
 ): number {
   if (!dnet.setStasisLink) return 0
 
@@ -77,9 +74,7 @@ export function dispatchLabyrinthStasis(
   const labyrinthHosts = collectLabyrinthHosts(dnet, workerPool, targets)
   if (labyrinthHosts.size === 0) return 0
 
-  const candidates = labyrinthNeighborWorkerHosts(labyrinthHosts, workerPool).filter(
-    (host) => !linked.has(host),
-  )
+  const candidates = labyrinthNeighborWorkerHosts(labyrinthHosts, workerPool).filter((host) => !linked.has(host))
 
   let seats = stasis.available
   let dispatched = 0

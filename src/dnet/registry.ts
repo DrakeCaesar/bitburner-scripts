@@ -146,15 +146,11 @@ export function recordServerPassword(
   registry: DarknetRegistry,
   host: string,
   password: string,
-  timestamp: number,
+  timestamp: number
 ): boolean {
   const server = registry.servers[host]
   if (server) {
-    if (
-      server.password === password &&
-      server.timestamp != null &&
-      server.timestamp >= timestamp
-    ) {
+    if (server.password === password && server.timestamp != null && server.timestamp >= timestamp) {
       return false
     }
     server.password = password
@@ -208,9 +204,7 @@ export function applyPasswordIntel(registry: DarknetRegistry, raw: unknown): boo
         }
       } else {
         const dedupKey = `${password}|${sourceHost}`
-        const exists = registry.rememberedPasswords.some(
-          (rp) => `${rp.password}|${rp.sourceHost}` === dedupKey,
-        )
+        const exists = registry.rememberedPasswords.some((rp) => `${rp.password}|${rp.sourceHost}` === dedupKey)
         if (!exists) {
           registry.rememberedPasswords.push({
             password,
@@ -226,9 +220,7 @@ export function applyPasswordIntel(registry: DarknetRegistry, raw: unknown): boo
       const chars = typeof e.chars === "string" ? e.chars : null
       if (!host || !chars) continue
       const server = registry.servers[host]
-      const duplicate = server?.passwordHints.some(
-        (h) => h.chars === chars && h.timestamp >= msgTimestamp,
-      )
+      const duplicate = server?.passwordHints.some((h) => h.chars === chars && h.timestamp >= msgTimestamp)
       if (!duplicate) {
         const record: PasswordHintRecord = { chars, timestamp: msgTimestamp }
         if (server) {
@@ -254,7 +246,7 @@ export function syncRegistryPasswords(
   registry: DarknetRegistry,
   passwords: Map<string, string>,
   targets: Map<string, AuthTarget>,
-  tryConnect: (dnet: DnetApi, host: string, password: string) => boolean,
+  tryConnect: (dnet: DnetApi, host: string, password: string) => boolean
 ): void {
   for (const entry of Object.values(registry.servers)) {
     if (entry.password == null) continue

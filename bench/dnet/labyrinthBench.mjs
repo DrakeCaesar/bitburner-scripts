@@ -16,7 +16,10 @@ for (let i = 2; i < argv.length; i++) {
   else if (argv[i] === "--seed") options.seed = Number(argv[++i])
   else if (argv[i] === "--workers") options.workers = argv[++i].split(",").map(Number)
   else if (argv[i] === "--unknown-host") options.run.knownHost = false
-  else if (["--disconnect", "--loss", "--stagger", "--restart", "--awayTicks", "--rebuildAt"].includes(argv[i]) && next !== undefined) {
+  else if (
+    ["--disconnect", "--loss", "--stagger", "--restart", "--awayTicks", "--rebuildAt"].includes(argv[i]) &&
+    next !== undefined
+  ) {
     options.run[argv[i].slice(2)] = Number(argv[++i])
   }
 }

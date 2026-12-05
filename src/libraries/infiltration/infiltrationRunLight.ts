@@ -8,11 +8,7 @@ import {
   visitInfiltrationTargetDom,
 } from "./infiltrationNavigation.js"
 import type { InfiltrationTarget } from "./infiltrationTargets.js"
-import {
-  clearInfiltrationRunOutcome,
-  peekInfiltrationRunOutcome,
-  setInfiltrationRunOutcome,
-} from "./infiltrationRunState.js"
+import { clearInfiltrationRunOutcome, peekInfiltrationRunOutcome } from "./infiltrationRunState.js"
 import {
   getInfiltrationSolverPollMs,
   tickInfiltrationSolver,
@@ -24,12 +20,7 @@ const MODAL_DISMISS_SETTLE_MS = 250
 const DEFAULT_STEP_TIMEOUT_MS = 15000
 const DEFAULT_RUN_TIMEOUT_MS = 600000
 
-export type InfiltrationRunLightOutcome =
-  | "victory"
-  | "cancelled"
-  | "timeout"
-  | "visit_failed"
-  | "travel_failed"
+export type InfiltrationRunLightOutcome = "victory" | "cancelled" | "timeout" | "visit_failed" | "travel_failed"
 
 export interface InfiltrationRunLightOptions {
   stepTimeoutMs?: number

@@ -4,12 +4,7 @@
 declare global {
   var batchVisualiser:
     | {
-        logActualOp(
-          type: "H" | "W" | "G",
-          actualStart: number,
-          actualEnd: number,
-          operationId: number
-        ): void
+        logActualOp(type: "H" | "W" | "G", actualStart: number, actualEnd: number, operationId: number): void
       }
     | undefined
 }
@@ -22,12 +17,7 @@ export function logActualBatchOp(
 ): void {
   // Try to access the global visualizer instance
   if (typeof globalThis.batchVisualiser !== "undefined") {
-    globalThis.batchVisualiser.logActualOp(
-      type,
-      actualStart,
-      actualEnd,
-      operationId
-    )
+    globalThis.batchVisualiser.logActualOp(type, actualStart, actualEnd, operationId)
   }
   // Silently fail if visualizer doesn't exist - no console pollution
 }

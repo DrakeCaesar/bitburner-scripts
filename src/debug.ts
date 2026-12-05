@@ -22,9 +22,9 @@ export async function main(ns: NS): Promise<void> {
     const cost = Math.round(ns.cloud.getServerCost(targetRam))
     const costString = cost.toString().padEnd(maxCost.toString().length)
 
-    let ratio = cost / targetRam / minCost
+    const ratio = cost / targetRam / minCost
     const base = 1.3
-    let factor = Math.round(logBase(base, ratio))
+    const factor = Math.round(logBase(base, ratio))
     // ratio = ratio / Math.pow(base, factor)
     // ratio = factor
 

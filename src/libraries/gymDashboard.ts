@@ -1,18 +1,6 @@
-import { NS, GymType } from "@ns"
-import {
-  col,
-  createTailLog,
-  type ReactTableConfig,
-  W,
-} from "./scriptLogUiLayout.js"
-import {
-  COMBAT_GYM_SKILLS,
-  type CombatGymSkill,
-  GYM_NAME,
-  estimateCombatGymMsToNextLevel,
-  combatGymExpPerSecond,
-  getCombatSkillLevelMult,
-} from "./gymWorkout.js"
+import { NS } from "@ns"
+import { col, createTailLog, type ReactTableConfig, W } from "./scriptLogUiLayout.js"
+import { COMBAT_GYM_SKILLS, type CombatGymSkill, GYM_NAME, getCombatSkillLevelMult } from "./gymWorkout.js"
 
 const SKILL_LABELS: Record<CombatGymSkill, string> = {
   str: "Strength",
@@ -146,7 +134,7 @@ export function buildGymDashboard(ns: NS, d: GymDashboardData): ReactTableConfig
   }
 }
 
-export function buildGymStatusRow(d: GymDashboardData, ns: NS): string[] {
+export function buildGymStatusRow(d: GymDashboardData, _ns: NS): string[] {
   const lines: string[] = []
 
   const reason = selectionReason(d)

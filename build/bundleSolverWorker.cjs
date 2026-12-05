@@ -19,9 +19,7 @@ function bundleSolverWorker() {
     logLevel: "silent",
   })
   const code =
-    "/* Auto-generated — edit src/dnet/solvers/solverWorker.entry.ts */\n" +
-    result.outputFiles[0].text +
-    "\n"
+    "/* Auto-generated — edit src/dnet/solvers/solverWorker.entry.ts */\n" + result.outputFiles[0].text + "\n"
   fs.writeFileSync(OUT, code)
   return code
 }

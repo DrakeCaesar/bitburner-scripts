@@ -24,11 +24,7 @@ export interface SolverComputeContext {
   feedback?: string
 }
 
-export function formatSolverWorkerError(
-  ctx: SolverComputeContext,
-  cause: SolverFatalCause,
-  message?: string,
-): string {
+export function formatSolverWorkerError(ctx: SolverComputeContext, cause: SolverFatalCause, message?: string): string {
   const lines = ["Solver web worker failed", ""]
   if (cause === "timeout") {
     lines.push(`Cause: timeout (${SOLVER_WORKER_TIMEOUT_MS}ms)`)
@@ -105,7 +101,7 @@ export class SolverBridge {
   async init(
     solverKey: string,
     details: ServerDetails,
-    partial: Omit<SolverComputeContext, "op" | "solverKey">,
+    partial: Omit<SolverComputeContext, "op" | "solverKey">
   ): Promise<SolverState> {
     const ctx: SolverComputeContext = { op: "init", solverKey, ...partial }
     const res = await this.dispatch(ctx, { op: "init", solverKey, details })
@@ -119,7 +115,7 @@ export class SolverBridge {
     solverKey: string,
     state: SolverState,
     solverCtx: SolverContext,
-    partial: Omit<SolverComputeContext, "op" | "solverKey">,
+    partial: Omit<SolverComputeContext, "op" | "solverKey">
   ): Promise<{ state: SolverState; guess: GuessRequest | null }> {
     const ctx: SolverComputeContext = {
       op: "nextGuess",
@@ -141,7 +137,7 @@ export class SolverBridge {
     guess: string,
     result: GuessResult,
     solverCtx: SolverContext | undefined,
-    partial: Omit<SolverComputeContext, "op" | "solverKey">,
+    partial: Omit<SolverComputeContext, "op" | "solverKey">
   ): Promise<SolverState> {
     const ctx: SolverComputeContext = {
       op: "applyResult",
@@ -170,7 +166,7 @@ export class SolverBridge {
     solverKey: string,
     state: SolverState,
     logs: string[],
-    partial: Omit<SolverComputeContext, "op" | "solverKey">,
+    partial: Omit<SolverComputeContext, "op" | "solverKey">
   ): Promise<SolverState> {
     const ctx: SolverComputeContext = { op: "applyHeartbleed", solverKey, ...partial }
     const res = await this.dispatch(ctx, { op: "applyHeartbleed", solverKey, state, logs })
@@ -192,23 +188,14 @@ export class SolverBridge {
     state: SolverState,
     guess: string,
     result: GuessResult,
-    solverCtx?: SolverContext,
+    solverCtx?: SolverContext
   ): SolverState {
-    const solver =
-      modelId === LABYRINTH_MODEL
-        ? labyrinthSolver
-        : solverKey
-          ? inlineSolver(solverKey)
-          : null
+    const solver = modelId === LABYRINTH_MODEL ? labyrinthSolver : solverKey ? inlineSolver(solverKey) : null
     if (!solver) throw new Error(`applyResultInline: no solver for ${modelId}`)
     return solver.applyResult(state, guess, result, solverCtx)
   }
 
-  applyHeartbleedInline(
-    solverKey: string,
-    state: SolverState,
-    logs: string[],
-  ): SolverState {
+  applyHeartbleedInline(solverKey: string, state: SolverState, logs: string[]): SolverState {
     const solver = inlineSolver(solverKey)
     if (!solver?.applyHeartbleed) return state
     return solver.applyHeartbleed(state, logs)
@@ -219,9 +206,7 @@ export class SolverBridge {
     for (const [id, pending] of [...this.pending]) {
       if (id === skipId) continue
       clearTimeout(pending.timer)
-      pending.reject(
-        new SolverWorkerFatalError("crash", pending.ctx, "solver worker reset"),
-      )
+      pending.reject(new SolverWorkerFatalError("crash", pending.ctx, "solver worker reset"))
       this.pending.delete(id)
     }
     if (this.worker) {
@@ -238,9 +223,7 @@ export class SolverBridge {
     this.terminated = true
     for (const [id, pending] of this.pending) {
       clearTimeout(pending.timer)
-      pending.reject(
-        new SolverWorkerFatalError("crash", pending.ctx, "solver worker terminated"),
-      )
+      pending.reject(new SolverWorkerFatalError("crash", pending.ctx, "solver worker terminated"))
       this.pending.delete(id)
     }
     if (this.worker) {
@@ -304,10 +287,7 @@ export class SolverBridge {
     }
   }
 
-  private dispatch(
-    ctx: SolverComputeContext,
-    payload: Record<string, unknown>,
-  ): Promise<WorkerResponsePayload> {
+  private dispatch(ctx: SolverComputeContext, payload: Record<string, unknown>): Promise<WorkerResponsePayload> {
     return this.enqueue(() => this.dispatchNow(ctx, payload))
   }
 
@@ -315,15 +295,12 @@ export class SolverBridge {
     const run = this.queue.then(fn)
     this.queue = run.then(
       () => undefined,
-      () => undefined,
+      () => undefined
     )
     return run
   }
 
-  private dispatchNow(
-    ctx: SolverComputeContext,
-    payload: Record<string, unknown>,
-  ): Promise<WorkerResponsePayload> {
+  private dispatchNow(ctx: SolverComputeContext, payload: Record<string, unknown>): Promise<WorkerResponsePayload> {
     const worker = this.ensureWorker()
     const id = this.nextId++
 

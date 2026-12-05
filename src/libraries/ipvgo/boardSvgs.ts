@@ -192,10 +192,7 @@ function stoneLayers(kind: BoardStoneKind): ReactNode[] {
   const React = getReact()
   switch (kind) {
     case "black":
-      return [
-        React.createElement("circle", { cx: CENTER, cy: CENTER, r: STONE_R, fill: "#1c1c1c" }),
-        stoneSheenDot(),
-      ]
+      return [React.createElement("circle", { cx: CENTER, cy: CENTER, r: STONE_R, fill: "#1c1c1c" }), stoneSheenDot()]
     case "white":
       return [
         React.createElement("circle", {
@@ -270,8 +267,7 @@ export function buildBoardCell(
     layers.push(...emptyDotLayer(board, x, y))
   }
 
-  const kind: BoardStoneKind =
-    raw === "X" ? "black" : raw === "O" ? "white" : raw === "#" ? "blocked" : "empty"
+  const kind: BoardStoneKind = raw === "X" ? "black" : raw === "O" ? "white" : raw === "#" ? "blocked" : "empty"
   if (kind !== "empty") {
     layers.push(...stoneLayers(kind))
     if (highlight) {

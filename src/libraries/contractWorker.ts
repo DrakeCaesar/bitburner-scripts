@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 onmessage = (event) => {
   const { type, data } = event.data
 
@@ -210,12 +209,7 @@ function sanitizeParenthesesInExpression(str: string): string[] {
     }
   }
 
-  const removeParentheses = (
-    str: string,
-    index: number,
-    leftRemoved: number,
-    rightRemoved: number
-  ): void => {
+  const removeParentheses = (str: string, index: number, leftRemoved: number, rightRemoved: number): void => {
     if (leftRemoved === leftToRemove && rightRemoved === rightToRemove) {
       if (isValid(str)) {
         result.push(str)
@@ -225,20 +219,10 @@ function sanitizeParenthesesInExpression(str: string): string[] {
     for (let i = index; i < str.length; i++) {
       if (i > index && str[i] === str[i - 1]) continue
       if (str[i] === "(" && leftRemoved < leftToRemove) {
-        removeParentheses(
-          str.slice(0, i) + str.slice(i + 1),
-          i,
-          leftRemoved + 1,
-          rightRemoved
-        )
+        removeParentheses(str.slice(0, i) + str.slice(i + 1), i, leftRemoved + 1, rightRemoved)
       }
       if (str[i] === ")" && rightRemoved < rightToRemove) {
-        removeParentheses(
-          str.slice(0, i) + str.slice(i + 1),
-          i,
-          leftRemoved,
-          rightRemoved + 1
-        )
+        removeParentheses(str.slice(0, i) + str.slice(i + 1), i, leftRemoved, rightRemoved + 1)
       }
     }
   }
@@ -320,9 +304,7 @@ function stockTrader(k: number, prices: number[]) {
     return maxProfit
   }
 
-  const dp = Array.from({ length: k + 1 }, () =>
-    Array.from({ length: prices.length }, () => 0)
-  )
+  const dp = Array.from({ length: k + 1 }, () => Array.from({ length: prices.length }, () => 0))
 
   for (let i = 1; i <= k; i++) {
     let maxDiff = -prices[0]
@@ -448,19 +430,14 @@ function shortestPath(grid: number[][]) {
   visited.add("0,0")
   const parent: { [key: string]: number[] | null } = { "0,0": null }
 
-  const isInsideGrid = (i: number, j: number) =>
-    i >= 0 && i < m && j >= 0 && j < n
+  const isInsideGrid = (i: number, j: number) => i >= 0 && i < m && j >= 0 && j < n
 
   const getNeighbors = (i: number, j: number) => {
     const neighbors = []
-    if (isInsideGrid(i - 1, j) && grid[i - 1][j] === 0)
-      neighbors.push([i - 1, j])
-    if (isInsideGrid(i + 1, j) && grid[i + 1][j] === 0)
-      neighbors.push([i + 1, j])
-    if (isInsideGrid(i, j - 1) && grid[i][j - 1] === 0)
-      neighbors.push([i, j - 1])
-    if (isInsideGrid(i, j + 1) && grid[i][j + 1] === 0)
-      neighbors.push([i, j + 1])
+    if (isInsideGrid(i - 1, j) && grid[i - 1][j] === 0) neighbors.push([i - 1, j])
+    if (isInsideGrid(i + 1, j) && grid[i + 1][j] === 0) neighbors.push([i + 1, j])
+    if (isInsideGrid(i, j - 1) && grid[i][j - 1] === 0) neighbors.push([i, j - 1])
+    if (isInsideGrid(i, j + 1) && grid[i][j + 1] === 0) neighbors.push([i, j + 1])
     return neighbors
   }
 
@@ -536,82 +513,11 @@ function jumpingGameII(numbers: number[]): number {
   return dp[n - 1] === Number.MAX_SAFE_INTEGER ? 0 : dp[n - 1]
 }
 
-function findAllValidMathExpressionsNew(data: [string, number]): string[] {
-  const [digits, target] = data
-  const result: string[] = []
-
-  function dfs(
-    current: (string | number)[],
-    idx: number,
-    evalResult: number,
-    prevOperand: number,
-    currentNum: number,
-    isMult: boolean
-  ): void {
-    if (idx === digits.length) {
-      if (evalResult === target) {
-        result.push(current.join(""))
-      }
-      return
-    }
-
-    const digit = parseInt(digits[idx])
-    currentNum = currentNum * 10 + digit
-
-    if (currentNum.toString().length > 1 && digits[idx - 1] === "0") {
-      // skip numbers with leading zeros
-      return
-    }
-
-    const nextIdx = idx + 1
-
-    if (current.length === 0) {
-      dfs([currentNum], nextIdx, currentNum, currentNum, 0, false)
-    } else {
-      dfs(
-        [...current, "+", currentNum],
-        nextIdx,
-        evalResult + currentNum,
-        currentNum,
-        0,
-        false
-      )
-      dfs(
-        [...current, "-", currentNum],
-        nextIdx,
-        evalResult - currentNum,
-        -currentNum,
-        0,
-        false
-      )
-      if (!isMult) {
-        const multResult = prevOperand * currentNum
-        dfs(
-          [...current, "*", currentNum],
-          nextIdx,
-          evalResult - prevOperand + multResult,
-          multResult,
-          0,
-          true
-        )
-      }
-    }
-  }
-
-  dfs([], 0, 0, 0, 0, false)
-  return result
-}
-
 function findAllValidMathExpressions(data: [string, number]): string[] {
   const [digits, target] = data
   const result: string[] = []
 
-  function dfs(
-    current: string,
-    idx: number,
-    evalResult: number,
-    prevOperand: number
-  ): void {
+  function dfs(current: string, idx: number, evalResult: number, prevOperand: number): void {
     if (idx === digits.length) {
       if (evalResult === target) {
         result.push(current)
@@ -634,12 +540,7 @@ function findAllValidMathExpressions(data: [string, number]): string[] {
       } else {
         dfs(`${current}+${num}`, nextIdx, evalResult + num, num)
         dfs(`${current}-${num}`, nextIdx, evalResult - num, -num)
-        dfs(
-          `${current}*${num}`,
-          nextIdx,
-          evalResult - prevOperand + prevOperand * num,
-          prevOperand * num
-        )
+        dfs(`${current}*${num}`, nextIdx, evalResult - prevOperand + prevOperand * num, prevOperand * num)
       }
     }
   }
@@ -686,12 +587,7 @@ function isBipartite(adjacencyList: number[][], colors: number[]): boolean {
   return true
 }
 
-function dfsColoring(
-  vertex: number,
-  color: number,
-  adjacencyList: number[][],
-  colors: number[]
-): boolean {
+function dfsColoring(vertex: number, color: number, adjacencyList: number[][], colors: number[]): boolean {
   colors[vertex] = color
 
   for (const neighbor of adjacencyList[vertex]) {
@@ -898,20 +794,17 @@ function RLECompression(input: string): string {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function set(state: any[][], i: number, j: number, str: string | any[]) {
-  if (state[i][j] === undefined || str.length < state[i][j].length)
-    state[i][j] = str
+  if (state[i][j] === undefined || str.length < state[i][j].length) state[i][j] = str
 }
 
 function LZCompression(str: string): string {
   // state [i][j] contains a backreference of offset i and length j
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   let cur_state = Array.from(Array(10), (_) => Array(10)),
     new_state,
     tmp_state,
     result
   cur_state[0][1] = "" // initial state is a literal of length 1
   for (let i = 1; i < str.length; i++) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     new_state = Array.from(Array(10), (_) => Array(10))
     const c = str[i]
     // handle literals
@@ -923,8 +816,7 @@ function LZCompression(str: string): string {
       else set(new_state, 0, 1, input + "9" + str.substring(i - 9, i) + "0") // start new literal
       for (let offset = 1; offset <= Math.min(9, i); offset++) {
         // start new backreference
-        if (str[i - offset] === c)
-          set(new_state, offset, 1, input + len + str.substring(i - len, i))
+        if (str[i - offset] === c) set(new_state, offset, 1, input + len + str.substring(i - len, i))
       }
     }
     // handle backreferences
@@ -940,8 +832,7 @@ function LZCompression(str: string): string {
         set(new_state, 0, 1, input + len + offset) // start new literal
         // end current backreference and start new backreference
         for (let new_offset = 1; new_offset <= Math.min(9, i); new_offset++) {
-          if (str[i - new_offset] === c)
-            set(new_state, new_offset, 1, input + len + offset + "0")
+          if (str[i - new_offset] === c) set(new_state, new_offset, 1, input + len + offset + "0")
         }
       }
     }
@@ -1078,10 +969,11 @@ function squareRoot(data: string): string {
 
 function largestRectangleInMatrix(matrix: number[][]): number[][] {
   const rows = matrix.length
-  if (rows === 0) return [
-    [0, 0],
-    [0, 0],
-  ]
+  if (rows === 0)
+    return [
+      [0, 0],
+      [0, 0],
+    ]
   const cols = matrix[0].length
   const heights = new Array<number>(cols).fill(0)
   let maxArea = 0

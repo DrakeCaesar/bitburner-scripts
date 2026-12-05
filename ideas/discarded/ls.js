@@ -55,4 +55,3 @@ export async function main(ns, copy = false) {
         */
   }
 }
-

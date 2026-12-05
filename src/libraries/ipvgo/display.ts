@@ -10,13 +10,7 @@ import {
   headerCellStyle,
   type ReactTableConfig,
 } from "@/libraries/scriptLogUi.js"
-import {
-  boardGridSizePx,
-  buildBoardCell,
-  buildCoordCell,
-  buildEmptyCell,
-  type CellHighlight,
-} from "./boardSvgs.js"
+import { boardGridSizePx, buildBoardCell, buildCoordCell, buildEmptyCell, type CellHighlight } from "./boardSvgs.js"
 import { columnLabel, formatIpvgoPoint, parseIpvgoPoint, rowLabel } from "./coords.js"
 import type { IpvgoBoard, IpvgoBoardSize, IpvgoMove, IpvgoValidMoves } from "./types.js"
 import { IPVGO_BOARD_SIZES, IPVGO_BONUS_LABEL, IPVGO_HIDDEN_OPPONENT, IPVGO_OPPONENTS } from "./types.js"
@@ -297,7 +291,9 @@ function buildSetupTableConfig(snapshot: IpvgoDashboardSnapshot): ReactTableConf
     rows: IPVGO_OPPONENTS.map((faction) => [
       snapshot.factionEnabled[faction] === false ? "off" : "on",
       factionRecordLabel(faction, snapshot, {
-        auto: faction === snapshot.autoOpponent && (snapshot.lockedOpponent != null || snapshot.factionEnabled[faction] !== false),
+        auto:
+          faction === snapshot.autoOpponent &&
+          (snapshot.lockedOpponent != null || snapshot.factionEnabled[faction] !== false),
       }),
       factionRewardLabel(faction, snapshot),
       String(snapshot.factionSims[faction] ?? "-"),
@@ -332,11 +328,7 @@ function IpvgoSetupPicker(props: { snapshot: IpvgoDashboardSnapshot }): ReactNod
   const displayKey = deferredKey ?? playingKey
 
   const headerCells = columns.map((column, idx) =>
-    React.createElement(
-      "th",
-      { key: `h-${idx}`, style: headerCellStyle(layout) },
-      column.header
-    )
+    React.createElement("th", { key: `h-${idx}`, style: headerCellStyle(layout) }, column.header)
   )
 
   const bodyRows = IPVGO_OPPONENTS.map((faction, rowIdx) => {
@@ -394,11 +386,7 @@ function IpvgoSetupPicker(props: { snapshot: IpvgoDashboardSnapshot }): ReactNod
         {
           key: "np",
           style: {
-            ...cellStyle(
-              layout,
-              { highlight: autoTarget, selectedRow: autoTarget },
-              "right"
-            ),
+            ...cellStyle(layout, { highlight: autoTarget, selectedRow: autoTarget }, "right"),
             opacity: enabled ? "1" : "0.45",
           },
         },
@@ -439,14 +427,7 @@ function IpvgoSetupPicker(props: { snapshot: IpvgoDashboardSnapshot }): ReactNod
               cursor: "pointer",
             },
             onClick: () =>
-              queueSetupBoardClick(
-                faction,
-                size,
-                factionSimsFor(snapshot, faction),
-                playingKey,
-                deferredKey,
-                cellKey
-              ),
+              queueSetupBoardClick(faction, size, factionSimsFor(snapshot, faction), playingKey, deferredKey, cellKey),
           },
           marker
         )
@@ -470,8 +451,6 @@ function IpvgoSetupPicker(props: { snapshot: IpvgoDashboardSnapshot }): ReactNod
     React.createElement("thead", null, React.createElement("tr", null, ...headerCells)),
     React.createElement("tbody", null, ...bodyRows)
   )
-
-
 
   return React.createElement(
     "div",
@@ -509,15 +488,18 @@ function setupPickerSize(snapshot: IpvgoDashboardSnapshot): { widthPx: number; h
 function buildStatusTable(snapshot: IpvgoDashboardSnapshot): ReactTableConfig {
   return {
     title: "IPvGO",
-    columns: [
-      col("", "left", 10),
-      col("", "left", 18),
-    ],
+    columns: [col("", "left", 10), col("", "left", 18)],
     rows: [
       ["Match", `${snapshot.opponent} ${snapshot.boardSize}x${snapshot.boardSize} / ${snapshot.iterations} sims`],
-      [snapshot.lockedOpponent ? "Locked" : "Auto", `${snapshot.autoOpponent} (x${factionPayLabel(snapshot, snapshot.autoOpponent)})`],
+      [
+        snapshot.lockedOpponent ? "Locked" : "Auto",
+        `${snapshot.autoOpponent} (x${factionPayLabel(snapshot, snapshot.autoOpponent)})`,
+      ],
       ["Turn", snapshot.currentPlayer],
-      ["Score", `B ${snapshot.blackScore.toFixed(1)} / W ${snapshot.whiteScore.toFixed(1)} (${scoreLeadText(snapshot.blackScore, snapshot.whiteScore)})`],
+      [
+        "Score",
+        `B ${snapshot.blackScore.toFixed(1)} / W ${snapshot.whiteScore.toFixed(1)} (${scoreLeadText(snapshot.blackScore, snapshot.whiteScore)})`,
+      ],
       ["Move", String(snapshot.moveNumber)],
       ["Legal", String(snapshot.legalCount)],
     ],
@@ -533,12 +515,7 @@ function buildRecordTable(snapshot: IpvgoDashboardSnapshot): ReactTableConfig {
 
   return {
     title: "Record",
-    columns: [
-      col("Wins", "right", 6),
-      col("Losses", "right", 6),
-      col("Streak", "right", 8),
-      col("Played", "right", 6),
-    ],
+    columns: [col("Wins", "right", 6), col("Losses", "right", 6), col("Streak", "right", 8), col("Played", "right", 6)],
     rows: [[String(snapshot.wins), String(snapshot.losses), streak, String(snapshot.wins + snapshot.losses)]],
     highlightCells,
   }
@@ -555,13 +532,8 @@ const SEARCH_DROP = "#e8b339"
  * in for it: a value drop with an unchanged depth came from the position, one with a shallower
  * depth is the search.
  */
-function buildCurrentGameTable(
-  snapshot: IpvgoDashboardSnapshot,
-  maxRows = MAX_MOVE_ROWS
-): ReactTableConfig {
-  const moves = [...snapshot.gameMoves]
-    .sort((a, b) => a.number - b.number)
-    .slice(-maxRows)
+function buildCurrentGameTable(snapshot: IpvgoDashboardSnapshot, maxRows = MAX_MOVE_ROWS): ReactTableConfig {
+  const moves = [...snapshot.gameMoves].sort((a, b) => a.number - b.number).slice(-maxRows)
   const cellColors: Record<string, string> = {}
   const rows = moves.map((row, idx) => {
     const next = moves[idx + 1]
@@ -582,9 +554,7 @@ function buildCurrentGameTable(
   })
 
   const lastMoveRow = moves.filter((row) => !row.result).at(-1)
-  const selectedRowIndex = lastMoveRow
-    ? moves.findIndex((row) => row.number === lastMoveRow.number)
-    : undefined
+  const selectedRowIndex = lastMoveRow ? moves.findIndex((row) => row.number === lastMoveRow.number) : undefined
 
   return {
     title: "Current game",
@@ -623,11 +593,7 @@ function cellHighlight(
   return undefined
 }
 
-function buildBoardReact(
-  board: IpvgoBoard,
-  lastOurMove?: IpvgoMove,
-  lastOpponentMove?: string
-): ReactNode {
+function buildBoardReact(board: IpvgoBoard, lastOurMove?: IpvgoMove, lastOpponentMove?: string): ReactNode {
   const React = getReact()
 
   if (board.length === 0) {
@@ -753,12 +719,7 @@ export function enrichSnapshotWithFactionConfig(
 ): IpvgoDashboardSnapshot {
   const nodePowerByFaction = estimateNodePowerByFaction(ns, snapshot.opponentStats)
   const boardSize = Math.min(...IPVGO_BOARD_SIZES)
-  const autoOpponent = pickHighestGainFaction(
-    nodePowerByFaction,
-    snapshot.opponentStats,
-    config,
-    boardSize
-  )
+  const autoOpponent = pickHighestGainFaction(nodePowerByFaction, snapshot.opponentStats, config, boardSize)
   const factionGains = estimateFactionGains(nodePowerByFaction, snapshot.opponentStats, boardSize)
   const factionSims: Partial<Record<GoOpponent, number>> = {}
   const factionEnabled: Partial<Record<GoOpponent, boolean>> = {}
@@ -832,8 +793,7 @@ export function applyIpvgoSetupChange(
     return { snapshot, changed: false }
   }
 
-  const boardChanged =
-    pending.opponent !== snapshot.opponent || pending.boardSize !== snapshot.boardSize
+  const boardChanged = pending.opponent !== snapshot.opponent || pending.boardSize !== snapshot.boardSize
   const needsReset = boardChanged || options?.forceReset === true
 
   if (needsReset) {

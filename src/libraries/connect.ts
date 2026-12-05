@@ -7,7 +7,6 @@ function bfsConnect(ns: NS, target: string): boolean {
   const queue: { node: string; path: string[] }[] = [{ node: ns.getHostname(), path: [] }]
 
   while (queue.length > 0) {
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     const { node, path } = queue.shift()!
 
     if (node.startsWith(target)) {

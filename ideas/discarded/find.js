@@ -31,5 +31,3 @@ export function main(ns) {
     }
   }
 }
-
-

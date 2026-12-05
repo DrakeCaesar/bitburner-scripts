@@ -1,5 +1,4 @@
-import { CityName, NS } from "@ns"
-import { OFFICE_FUND_BUFFER } from "@/libraries/corporation/farmland.js"
+import { NS } from "@ns"
 import { maintainOfficeStaff } from "@/libraries/corporation/office.js"
 import { TOBACCO_DIVISION } from "@/libraries/corporation/tobacco.js"
 

@@ -1,5 +1,11 @@
 import { CorpMaterialName } from "@ns"
-import type { DivisionSnapshot, MaterialSnapshot, OfficeSnapshot, SimContext, WarehouseSnapshot } from "@/libraries/corporation/simulation/types.js"
+import type {
+  DivisionSnapshot,
+  MaterialSnapshot,
+  OfficeSnapshot,
+  SimContext,
+  WarehouseSnapshot,
+} from "@/libraries/corporation/simulation/types.js"
 import { getOfficeProductivity } from "@/libraries/corporation/simulation/math.js"
 import { recomputeWarehouseSizeUsed } from "@/libraries/corporation/simulation/snapshot.js"
 
@@ -23,8 +29,7 @@ export function simulateProductionStage(
     ctx.corpProductionMult *
     ctx.divisionResearchProductionMult
 
-  let prod =
-    produced.productionLimit == null ? productivity : Math.min(productivity, produced.productionLimit)
+  let prod = produced.productionLimit == null ? productivity : Math.min(productivity, produced.productionLimit)
   prod *= spc * mc
 
   let totalMatSize = 0

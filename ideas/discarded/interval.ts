@@ -22,10 +22,7 @@ function getGrowInterval(m: number, hackTime: number): Interval {
 // Computes the intersection of two intervals.
 // If the intervals [a, b] and [c, d] overlap, returns [max(a, c), min(b, d)].
 // Otherwise, returns null.
-function intersectIntervals(
-  interval1: Interval,
-  interval2: Interval
-): Interval | null {
+function intersectIntervals(interval1: Interval, interval2: Interval): Interval | null {
   const [a, b] = interval1
   const [c, d] = interval2
   const lower = Math.max(a, c)
@@ -135,12 +132,8 @@ for (let n = 1; n <= 100; n++) {
   // Check if the final union has 2 or 3 intervals.
   if (finalIntersections.length === 2 || finalIntersections.length === 3) {
     // Compute the size (width) of each interval.
-    const sizes = finalIntersections.map(
-      (interval) => interval[1] - interval[0]
-    )
+    const sizes = finalIntersections.map((interval) => interval[1] - interval[0])
     // Print the sizes in order.
-    console.log(
-      `n = ${n}: Interval sizes = ${sizes.map((s) => s.toFixed(2)).join(", ")} ms`
-    )
+    console.log(`n = ${n}: Interval sizes = ${sizes.map((s) => s.toFixed(2)).join(", ")} ms`)
   }
 }

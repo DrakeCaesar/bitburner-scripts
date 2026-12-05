@@ -2,7 +2,12 @@ import type { CityName, CorpMaterialName } from "@ns"
 import { cloneSnapshot } from "@/libraries/corporation/simulation/math.js"
 import { getDivisionWarehouse } from "@/libraries/corporation/simulation/snapshot.js"
 import { simulateStage } from "@/libraries/corporation/simulation/simulate.js"
-import type { CorporationSnapshot, CorpStage, SimContext, WarehouseSnapshot } from "@/libraries/corporation/simulation/types.js"
+import type {
+  CorporationSnapshot,
+  CorpStage,
+  SimContext,
+  WarehouseSnapshot,
+} from "@/libraries/corporation/simulation/types.js"
 
 /** Mirrors officeJobs.OfficeJobCounts — kept here to avoid importing officeJobs (circular deps). */
 export interface JobCountSplit {
@@ -24,10 +29,7 @@ export interface PerEmployeeRateSplit {
 
 const MARKET_CYCLE_STAGES: CorpStage[] = ["START", "PURCHASE", "PRODUCTION", "EXPORT", "SALE"]
 
-function buildEmployeeProductionByJob(
-  counts: JobCountSplit,
-  rates: PerEmployeeRateSplit
-): Record<string, number> {
+function buildEmployeeProductionByJob(counts: JobCountSplit, rates: PerEmployeeRateSplit): Record<string, number> {
   return {
     Operations: counts.Operations * rates.Operations,
     Engineer: counts.Engineer * rates.Engineer,

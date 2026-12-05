@@ -32,4 +32,3 @@ export async function main(ns) {
   ns.tprint(bigConnectString)
   await navigator.clipboard.writeText(bigConnectString)
 }
-

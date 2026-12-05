@@ -10,7 +10,13 @@ import type {
 
 const TRACKED_FIELDS: (keyof MaterialSnapshot)[] = ["stored", "productionAmount", "actualSellAmount", "buyAmount"]
 
-function compareField(path: string, predicted: number, actual: number, relTol: number, absTol: number): FieldComparison {
+function compareField(
+  path: string,
+  predicted: number,
+  actual: number,
+  relTol: number,
+  absTol: number
+): FieldComparison {
   const delta = predicted - actual
   const relError = actual !== 0 ? Math.abs(delta / actual) : predicted === 0 ? 0 : null
   const ok = numbersClose(predicted, actual, relTol, absTol)
@@ -76,7 +82,14 @@ export function compareStageSnapshots(
   const comparisons: FieldComparison[] = []
 
   if (!divActual) {
-    return { stage, division: divisionName, city, comparisons, allOk: false, notes: ["Division missing in actual snapshot"] }
+    return {
+      stage,
+      division: divisionName,
+      city,
+      comparisons,
+      allOk: false,
+      notes: ["Division missing in actual snapshot"],
+    }
   }
 
   const whBefore = divBefore?.warehouses.find((w) => w.city === city)
@@ -84,7 +97,14 @@ export function compareStageSnapshots(
   const whActual = divActual.warehouses.find((w) => w.city === city)
 
   if (!whActual) {
-    return { stage, division: divisionName, city, comparisons, allOk: false, notes: ["Warehouse missing in actual snapshot"] }
+    return {
+      stage,
+      division: divisionName,
+      city,
+      comparisons,
+      allOk: false,
+      notes: ["Warehouse missing in actual snapshot"],
+    }
   }
 
   const materialNames = new Set<CorpMaterialName>()
@@ -106,15 +126,7 @@ export function compareStageSnapshots(
   }
 
   if (stage === "START") {
-    comparisons.push(
-      compareField(
-        "popularity",
-        divPredicted?.popularity ?? NaN,
-        divActual.popularity,
-        relTol,
-        0.0001
-      )
-    )
+    comparisons.push(compareField("popularity", divPredicted?.popularity ?? NaN, divActual.popularity, relTol, 0.0001))
   }
 
   if (stage === "SALE") {

@@ -70,7 +70,7 @@ export class DeadlineArchive {
     dispatchedAt: number,
     initialDeadlineAt: number,
     masterActionFromIndex: number,
-    targetHost?: string,
+    targetHost?: string
   ): void {
     const id = `${workerHost}#${this.nextSeq++}`
     this.active.set(workerHost, {

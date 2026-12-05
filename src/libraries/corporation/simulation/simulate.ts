@@ -15,11 +15,7 @@ function getWarehouse(division: CorporationSnapshot["divisions"][0], city: CityN
 }
 
 /** Apply one corp state transition to a cloned snapshot. */
-export function simulateStage(
-  snapshot: CorporationSnapshot,
-  stage: CorpStage,
-  ctx: SimContext
-): CorporationSnapshot {
+export function simulateStage(snapshot: CorporationSnapshot, stage: CorpStage, ctx: SimContext): CorporationSnapshot {
   const next = cloneSnapshot(snapshot)
 
   for (const division of next.divisions) {

@@ -16,7 +16,7 @@ import { createStandardContainer, FloatingWindow } from "../floatingWindow"
 import { formatTableRow, getTableBorders } from "../tableBuilder"
 
 interface AugmentsWindow {
-  window: any
+  window: FloatingWindow
   container: HTMLElement
 }
 
@@ -74,7 +74,7 @@ function bestFactionRep(
   return best
 }
 
-export function updateAugmentsView(ns: NS, containerDiv: HTMLElement, primaryColor: string): void {
+export function updateAugmentsView(ns: NS, containerDiv: HTMLElement, _primaryColor: string): void {
   const player = ns.getPlayer()
 
   // if (player.factions.length === 0) {
@@ -118,8 +118,8 @@ export function updateAugmentsView(ns: NS, containerDiv: HTMLElement, primaryCol
   let adjustedLen = Math.max(adjustedCol.length, 8)
   let cumulativeLen = Math.max(cumulativeCol.length, 8)
   let repLen = Math.max(repCol.length, 8)
-  let ownedLen = ownedCol.length
-  let statusLen = statusCol.length
+  const ownedLen = ownedCol.length
+  const statusLen = statusCol.length
 
   type AugmentRowKind = "buy" | "goal" | "noRep"
   interface AugmentDisplayRow {
@@ -136,9 +136,7 @@ export function updateAugmentsView(ns: NS, containerDiv: HTMLElement, primaryCol
     ...affordableSorted
       .map((aug, buyIndex) => ({ aug, kind: "buy" as const, buyIndex }))
       .filter((row) => !isNeuroFluxAugment(row.aug.name)),
-    ...unaffordable
-      .filter((aug) => !isNeuroFluxAugment(aug.name))
-      .map((aug) => ({ aug, kind: "noRep" as const })),
+    ...unaffordable.filter((aug) => !isNeuroFluxAugment(aug.name)).map((aug) => ({ aug, kind: "noRep" as const })),
   ].sort((a, b) => b.aug.price - a.aug.price)
 
   const allAugs = displayByPrice.map((row) => row.aug)

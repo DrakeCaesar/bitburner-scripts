@@ -4,11 +4,13 @@ import { NS } from "@ns"
 export async function main(ns: NS): Promise<void> {
   const replyPort = Number(ns.args[0])
   const hostname = ns.getHostname()
-  const dnet = (ns as NS & {
-    dnet?: {
-      setStasisLink?(shouldLink?: boolean): Promise<{ success: boolean; message?: string }>
+  const dnet = (
+    ns as NS & {
+      dnet?: {
+        setStasisLink?(shouldLink?: boolean): Promise<{ success: boolean; message?: string }>
+      }
     }
-  }).dnet
+  ).dnet
 
   let success = false
   let message = "setStasisLink API missing"

@@ -13,10 +13,16 @@ export default tseslint.config(
       "out/**",
       "tests/**",
       "NetscriptDefinitions.d.ts",
-      // Bundled from *.entry.ts at every dev start / bench run (gitignored); linting the output
-      // only reports the bundler's own code as problems.
+      // Bundled by build/bundle*.cjs at every dev start / bench run (gitignored); linting the
+      // output only reports the bundler's own code, and edits to it are lost on the next build.
       "src/dnet/solvers/solverWorker.js",
       "src/libraries/stock/simWorker.js",
+      "bench/batch/batchSimCore.mjs",
+      "bench/dnet/dnetSolverBenchCore.mjs",
+      "bench/dnet/labyrinthBenchCore.mjs",
+      "bench/koth/kingOfTheHillBench.mjs",
+      "bench/koth/kingOfTheHillCore.mjs",
+      "bench/stock/stockTraderBench.mjs",
     ],
   },
   js.configs.recommended,
@@ -24,6 +30,17 @@ export default tseslint.config(
   {
     rules: {
       "no-constant-condition": "off",
+      // `_name` marks a binding that exists to satisfy a signature or to drop a key from an object,
+      // not to be read. `ignoreRestSiblings` is what makes `{ drop, ...rest }` legal without a rename.
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrors: "none",
+          ignoreRestSiblings: true,
+        },
+      ],
     },
   },
   // Bitburner scripts run in the game's runtime, which is browser-like.

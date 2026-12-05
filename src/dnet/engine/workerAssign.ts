@@ -4,7 +4,7 @@ import type { ManagedWorker, WorkerPool } from "../pool/workers.js"
 export function availableAuthWorkers(
   workerPool: WorkerPool,
   neighborHosts: readonly string[],
-  reserved: ReadonlySet<string>,
+  reserved: ReadonlySet<string>
 ): ManagedWorker[] {
   const out: ManagedWorker[] = []
   for (const host of neighborHosts) {
@@ -19,13 +19,11 @@ export function availableSpawnParents(
   workerPool: WorkerPool,
   targetHost: string,
   reserved: ReadonlySet<string>,
-  options?: { stasisLinked?: ReadonlySet<string>; allowRemoteRoot?: boolean },
+  options?: { stasisLinked?: ReadonlySet<string>; allowRemoteRoot?: boolean }
 ): ManagedWorker[] {
   const stasisLinked = options?.stasisLinked
   const allowRemoteRoot = options?.allowRemoteRoot !== false
-  const idle = workerPool
-    .idleWorkers()
-    .filter((w) => !reserved.has(w.host) && w.commandPort > 0)
+  const idle = workerPool.idleWorkers().filter((w) => !reserved.has(w.host) && w.commandPort > 0)
   const adjacent = idle.filter((w) => w.neighbors.includes(targetHost))
 
   if (allowRemoteRoot && stasisLinked?.has(targetHost)) {
@@ -41,7 +39,7 @@ export function availableSpawnParents(
 export function isRemoteStasisSpawn(
   parentHost: string,
   targetHost: string,
-  stasisLinked: ReadonlySet<string>,
+  stasisLinked: ReadonlySet<string>
 ): boolean {
   return parentHost === DARKWEB && stasisLinked.has(targetHost)
 }
@@ -50,7 +48,7 @@ export function isRemoteStasisSpawn(
 export function sortByWorkerScarcity<T>(
   items: readonly T[],
   optionCount: (item: T) => number,
-  tieKey: (item: T) => string,
+  tieKey: (item: T) => string
 ): T[] {
   return [...items].sort((a, b) => {
     const countA = optionCount(a)
@@ -69,7 +67,7 @@ export function pickLeastBlockingWorker(
   currentKey: string,
   options: readonly ManagedWorker[],
   otherTargetKeys: readonly string[],
-  optionsForTarget: (targetKey: string) => readonly ManagedWorker[],
+  optionsForTarget: (targetKey: string) => readonly ManagedWorker[]
 ): ManagedWorker | null {
   if (options.length === 0) return null
   if (options.length === 1) return options[0]!
@@ -85,7 +83,6 @@ export function pickLeastBlockingWorker(
   }
 
   return [...options].sort(
-    (a, b) =>
-      soleProviderCount(a.host) - soleProviderCount(b.host) || a.host.localeCompare(b.host),
+    (a, b) => soleProviderCount(a.host) - soleProviderCount(b.host) || a.host.localeCompare(b.host)
   )[0]!
 }

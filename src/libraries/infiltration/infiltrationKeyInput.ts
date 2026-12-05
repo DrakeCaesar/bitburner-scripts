@@ -5,10 +5,7 @@ interface DocumentWithKeyWrap extends Document {
   _keydownWrapperMap?: WeakMap<EventListenerOrEventListenerObject, EventListenerOrEventListenerObject>
 }
 
-function getKeydownWrapperMap(): WeakMap<
-  EventListenerOrEventListenerObject,
-  EventListenerOrEventListenerObject
-> {
+function getKeydownWrapperMap(): WeakMap<EventListenerOrEventListenerObject, EventListenerOrEventListenerObject> {
   const doc = document as DocumentWithKeyWrap
   if (!doc._keydownWrapperMap) {
     doc._keydownWrapperMap = new WeakMap()
@@ -153,8 +150,7 @@ function traverseFiber(
   if (fromPending) return fromPending
 
   return (
-    traverseFiber(fiber.child, depth + 1, maxDepth, seen) ??
-    traverseFiber(fiber.sibling, depth + 1, maxDepth, seen)
+    traverseFiber(fiber.child, depth + 1, maxDepth, seen) ?? traverseFiber(fiber.sibling, depth + 1, maxDepth, seen)
   )
 }
 
@@ -403,8 +399,7 @@ function dispatchDomKeyboardEvent(key: string, target?: HTMLElement | null): boo
 
   const dispatchTarget =
     target ??
-    (document.activeElement instanceof HTMLElement &&
-    document.activeElement !== document.body
+    (document.activeElement instanceof HTMLElement && document.activeElement !== document.body
       ? document.activeElement
       : null)
 
@@ -563,8 +558,7 @@ export function restoreDocumentKeyboard(): void {
 
 /** Enable patching during minigames only (victory uses trusted clicks, not keys). */
 export function syncTrustedKeyInjection(): void {
-  const shouldEnable =
-    isInfiltrationMinigameActive() && !isInfiltrationVictoryScreenActive()
+  const shouldEnable = isInfiltrationMinigameActive() && !isInfiltrationVictoryScreenActive()
 
   if (shouldEnable) {
     enableTrustedKeyInjection()

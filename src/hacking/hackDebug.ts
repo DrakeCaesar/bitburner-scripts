@@ -4,7 +4,6 @@ import { NS } from "@ns"
 export async function main(ns: NS) {
   const target = ns.args[0]
   const delay = ns.args[1] ? Number(ns.args[1]) : 0
-  const operationId = ns.args[2] ? Number(ns.args[2]) : 0
   const expectedHackLevel = ns.args[3] !== undefined ? Number(ns.args[3]) : undefined
   const expectedHackXp = ns.args[4] !== undefined ? Number(ns.args[4]) : undefined
 
@@ -31,12 +30,9 @@ export async function main(ns: NS) {
 
     // Only report XP mismatch if there's also a level mismatch (otherwise it's just floating point error)
     if (expectedHackXp !== undefined && levelMismatch) {
-      const xpDiff = Math.abs(actualHackXp - expectedHackXp)
       ns.tprint(
         `HACK ${target}: XP mismatch! Expected: ${expectedHackXp.toFixed(2)}, Actual: ${actualHackXp.toFixed(2)}, Diff: ${(actualHackXp - expectedHackXp).toFixed(2)}`
       )
     }
   }
-
-  // logActualBatchOp("H", start, end, operationId)
 }

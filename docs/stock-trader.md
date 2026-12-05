@@ -16,22 +16,22 @@ Code references:
 The game has **33 companies**, each with a short code (ECP, FSIG, NTLK…). Everything below is about
 those 33.
 
-| Term | What it means here |
-|---|---|
-| **Share** | One unit of a company. You buy and sell them for money. |
-| **Position** | The shares you currently own. "No position" = you own none. |
-| **Long** | You bought shares and want the price to **go up**. Profit = (price now − price you paid) × shares. |
-| **Short** | The reverse: you "borrow and sell" shares, then buy them back later. You want the price to **go down**. Profit = (price you sold at − price now) × shares. Only available in BitNode 8, or with Source-File 8 at level 2 or higher — that is what `canUseStockShorts` checks. |
-| **Price** | The "middle" price of a share, e.g. $100. |
-| **Spread** | A fee baked into the price. To buy you pay the **ask** = price × (1 + spread). To sell you receive the **bid** = price × (1 − spread). Spread is 0.1%–2% depending on the company. |
-| **Commission** | A flat **$100,000** the game charges on *every* transaction (buy, sell, short, cover). |
-| **Forecast** | A number between 0.00 and 1.00 published by the "4S Market Data" upgrade. It is *literally the probability that the next price change is upward*. 0.70 = 70% chance up. |
-| **Outlook** | How far the forecast leans, in points: `|forecast − 0.50| × 100`. A forecast of 0.70 has outlook 20. The game calls it `otlkMag`. |
-| **Volatility** | A number like 0.004 (calm) to 0.04 (wild). It controls **how far** the price jumps, regardless of direction. |
-| **Max shares** | The game refuses to let you hold more than 20% of a company's shares (long and short counted together). `ns.stock.getMaxShares()`. |
-| **Tick / update** | The game recalculates all prices every **6 seconds**. One tick = one price update. "3000 updates" = 5 hours of game time. |
-| **Net worth** | Your cash on hand + the current value of all positions. |
-| **Drawdown** | How far your net worth fell from its previous peak. "Max drawdown 3%" = at the worst moment you were 3% below your best. |
+| Term              | What it means here                                                                                                                                                                                                                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ----------------------------------------------------------------------- |
+| **Share**         | One unit of a company. You buy and sell them for money.                                                                                                                                                                                                                       |
+| **Position**      | The shares you currently own. "No position" = you own none.                                                                                                                                                                                                                   |
+| **Long**          | You bought shares and want the price to **go up**. Profit = (price now − price you paid) × shares.                                                                                                                                                                            |
+| **Short**         | The reverse: you "borrow and sell" shares, then buy them back later. You want the price to **go down**. Profit = (price you sold at − price now) × shares. Only available in BitNode 8, or with Source-File 8 at level 2 or higher — that is what `canUseStockShorts` checks. |
+| **Price**         | The "middle" price of a share, e.g. $100.                                                                                                                                                                                                                                     |
+| **Spread**        | A fee baked into the price. To buy you pay the **ask** = price × (1 + spread). To sell you receive the **bid** = price × (1 − spread). Spread is 0.1%–2% depending on the company.                                                                                            |
+| **Commission**    | A flat **$100,000** the game charges on _every_ transaction (buy, sell, short, cover).                                                                                                                                                                                        |
+| **Forecast**      | A number between 0.00 and 1.00 published by the "4S Market Data" upgrade. It is _literally the probability that the next price change is upward_. 0.70 = 70% chance up.                                                                                                       |
+| **Outlook**       | How far the forecast leans, in points: `                                                                                                                                                                                                                                      | forecast − 0.50 | × 100`. A forecast of 0.70 has outlook 20. The game calls it `otlkMag`. |
+| **Volatility**    | A number like 0.004 (calm) to 0.04 (wild). It controls **how far** the price jumps, regardless of direction.                                                                                                                                                                  |
+| **Max shares**    | The game refuses to let you hold more than 20% of a company's shares (long and short counted together). `ns.stock.getMaxShares()`.                                                                                                                                            |
+| **Tick / update** | The game recalculates all prices every **6 seconds**. One tick = one price update. "3000 updates" = 5 hours of game time.                                                                                                                                                     |
+| **Net worth**     | Your cash on hand + the current value of all positions.                                                                                                                                                                                                                       |
+| **Drawdown**      | How far your net worth fell from its previous peak. "Max drawdown 3%" = at the worst moment you were 3% below your best.                                                                                                                                                      |
 
 ## 2. What the game does every 6 seconds
 
@@ -58,7 +58,7 @@ Three more facts decide how to trade:
 - **Every 75 ticks there is a cycle.** Each company independently flips direction with probability
   0.45: the forecast is mirrored around 0.50 (0.70 becomes 0.30), and so is its hidden target. Between
   cycles a strong forecast cannot cross 0.50, so with 4S data the cycle is visible exactly.
-- **Trading moves the forecast against you.** Every `shareTxForMovement` shares bought *or sold*
+- **Trading moves the forecast against you.** Every `shareTxForMovement` shares bought _or sold_
   (30 000 to 216 000 depending on the company) take 0.006 off the outlook, down to a floor of 5, and
   nudge the hidden target toward 0.50 too. A big order erodes the very edge it was bought for.
 
@@ -86,12 +86,12 @@ edge = (2 × forecast − 1) × volatility  =  outlook / 50 × volatility
 Why multiply, and not just use the forecast? Because the same forecast is worth much more on a jumpy
 stock:
 
-| company | forecast | 2f−1 | volatility | edge | expected profit per tick |
-|---|---|---|---|---|---|
-| calm | 0.65 | 0.30 | 0.004 | 0.0012 | 0.06% |
-| wild | 0.62 | 0.24 | 0.020 | 0.0048 | 0.24% |
+| company | forecast | 2f−1 | volatility | edge   | expected profit per tick |
+| ------- | -------- | ---- | ---------- | ------ | ------------------------ |
+| calm    | 0.65     | 0.30 | 0.004      | 0.0012 | 0.06%                    |
+| wild    | 0.62     | 0.24 | 0.020      | 0.0048 | 0.24%                    |
 
-The wild company has the *worse* forecast but **4× the edge**. Ranking by forecast alone picks the
+The wild company has the _worse_ forecast but **4× the edge**. Ranking by forecast alone picks the
 calm one; that mistake was most of what the first version of this script got wrong (section 12).
 
 **Edge must beat the round trip.** Buying and selling the same shares costs
@@ -173,26 +173,27 @@ from what it held, while a cost-free trader limited only by share caps would exp
 2. **Our own trades.** Switching the forecast impact off in the model shows its size directly (40
    seeds, each side paired against v3 in the same market):
 
-   | | with impact (the real game) | impact switched off |
-   |---|---|---|
-   | one position, cheap rotation (cost × 2) | 1.44× | 2.45× |
-   | one position, strict rotation (cost × 8) | 1.71× | 2.26× |
+   |                                          | with impact (the real game) | impact switched off |
+   | ---------------------------------------- | --------------------------- | ------------------- |
+   | one position, cheap rotation (cost × 2)  | 1.44×                       | 2.45×               |
+   | one position, strict rotation (cost × 8) | 1.71×                       | 2.26×               |
 
    The cost grows with order size, which is why concentrating and fast rotation used to lose: both
    trade bigger blocks, and each block erodes the edge it was bought for.
+
 3. **The cycle is visible.** Detecting it from forecasts that cross 0.50 caught 1199 of 1199 cycles
    with no false positives, which gives the rotation test a real horizon.
 
 How the design got there, paired against v3 on seeds 1-40:
 
-| step | vs v3 | trades | capital deployed |
-|---|---|---|---|
-| v3 | 1.00× | 552 | 91.5% |
-| weights follow actual holdings and share caps | 1.12× | 446 | 95.2% |
-| + spill money a capped slot cannot hold into the next candidates | 1.25× | 340 | 99.9% |
-| + concentrate (3 slots, 50% cap, rotation on value) | 1.49× | 238 | 99.9% |
-| + one slot at 100% with spill | 1.71× | 135 | 99.9% |
-| impact-aware allocation (shipped) | 1.71× | 170 | 98.9% |
+| step                                                             | vs v3 | trades | capital deployed |
+| ---------------------------------------------------------------- | ----- | ------ | ---------------- |
+| v3                                                               | 1.00× | 552    | 91.5%            |
+| weights follow actual holdings and share caps                    | 1.12× | 446    | 95.2%            |
+| + spill money a capped slot cannot hold into the next candidates | 1.25× | 340    | 99.9%            |
+| + concentrate (3 slots, 50% cap, rotation on value)              | 1.49× | 238    | 99.9%            |
+| + one slot at 100% with spill                                    | 1.71× | 135    | 99.9%            |
+| impact-aware allocation (shipped)                                | 1.71× | 170    | 98.9%            |
 
 The last two score the same at $10b; the allocation is shipped because it lowers mean drawdown (4.2%
 against 5.2%) and does not depend on a slot count chosen for one account size.
@@ -210,23 +211,23 @@ A second round targeted the bend in the growth curve around 5 hours, where share
 and the remaining weak spots. Each idea was measured on seeds 1-40, then kept only if it held on
 held-out seeds 201+. Paired against the v4 rules:
 
-| idea | result | kept |
-|---|---|---|
-| idle-cash pass: when every eligible company is capped, allow edges ≥ 0.6 × entry with outlook ≥ 10 | with the next row: $100b 1.12×, $1t 1.09×, 10 000 updates 1.12×, $10b 1.01× | yes |
-| variance drag in the allocation (`varianceScale 1`) | worst drawdown down at every scale; the idle pass alone produced 85–95% tail drawdowns without it | yes |
-| cycle-aware estimate without 4S (section 11) | **3.58×** without 4S (192/200), mean drawdown 9.4% instead of 22.7% | yes |
-| hacking influence (section 12) | 2× at one push per 20 updates, 17× at one per update, in the model | yes (game side) |
-| learn each company's true impact rate | oracle with the exact value: 0.99–1.03×, nothing to learn | no |
-| rank by where the forecast is heading | oracle with the hidden target: 0.93–1.01× | no |
-| trim concentrated positions before a known cycle | 0.76–0.98×, no drawdown gain | no |
-| price stop-loss per position (`stopLossPct`, the same trade a StopSell order makes) | 0.998× at 20% with 4S (worst seed 28.7% → 24.9%, deep-10% unchanged); 0.994× at 10% without 4S; 0.5% stop is a disaster (+1,347% vs +5,022%, drawdown *worse*) | option, off by default |
+| idea                                                                                                                                                               | result                                                                                                                                                                     | kept                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| idle-cash pass: when every eligible company is capped, allow edges ≥ 0.6 × entry with outlook ≥ 10                                                                 | with the next row: $100b 1.12×, $1t 1.09×, 10 000 updates 1.12×, $10b 1.01×                                                                                                | yes                                       |
+| variance drag in the allocation (`varianceScale 1`)                                                                                                                | worst drawdown down at every scale; the idle pass alone produced 85–95% tail drawdowns without it                                                                          | yes                                       |
+| cycle-aware estimate without 4S (section 11)                                                                                                                       | **3.58×** without 4S (192/200), mean drawdown 9.4% instead of 22.7%                                                                                                        | yes                                       |
+| hacking influence (section 12)                                                                                                                                     | 2× at one push per 20 updates, 17× at one per update, in the model                                                                                                         | yes (game side)                           |
+| learn each company's true impact rate                                                                                                                              | oracle with the exact value: 0.99–1.03×, nothing to learn                                                                                                                  | no                                        |
+| rank by where the forecast is heading                                                                                                                              | oracle with the hidden target: 0.93–1.01×                                                                                                                                  | no                                        |
+| trim concentrated positions before a known cycle                                                                                                                   | 0.76–0.98×, no drawdown gain                                                                                                                                               | no                                        |
+| price stop-loss per position (`stopLossPct`, the same trade a StopSell order makes)                                                                                | 0.998× at 20% with 4S (worst seed 28.7% → 24.9%, deep-10% unchanged); 0.994× at 10% without 4S; 0.5% stop is a disaster (+1,347% vs +5,022%, drawdown _worse_)             | option, off by default                    |
 | **v6** without 4S (section 11): derive volatility from the cross-section, filter the outlook from the up/down bits, and shrink the edge by its own posterior error | **1.20×** at $250m over 3000 updates (95% 1.07–1.35, 52/80 seeds), mean drawdown 9.3% against 11.7%; **1.14×** at $10b (1.06–1.23, 60/100), worst seed 24.8% against 33.1% | option, `--v6` (charted on every GUI run) |
 
 The stop-loss earns its own paragraph because it looks like it should work and does not. The edge
-exit already *is* a stop: by the time a price has moved 10–20% against us, the forecast behind the
+exit already _is_ a stop: by the time a price has moved 10–20% against us, the forecast behind the
 entry has usually turned and the position is gone. What a price stop adds is the case where the
 forecast stayed wrong longest — and then it sells at the local bottom and pays commission to
-re-enter, which is why tighter stops lose (0.5% turns +5,022% into +1,347% with a *deeper* drawdown:
+re-enter, which is why tighter stops lose (0.5% turns +5,022% into +1,347% with a _deeper_ drawdown:
 it whipsaws). At 20% with 4S it is a genuine risk-preference trade — return neutral within noise
 (0.991–1.005) while the single worst seed of 100 improves — but it never fires at all in the no-4S
 $250m regime, because that tail is not one position falling: it is **every** position falling
@@ -243,19 +244,19 @@ the idle pass is what keeps them out.
 
 `pnpm run test:stock -- --seed-range 1-100` ($10b, 3000 updates = 5 hours):
 
-| | mean return | median | trades | mean max drawdown | worst drawdown |
-|---|---|---|---|---|---|
-| with 4S | +11,471% | +10,086% | 203 | 4.51% | 28.66% |
-| without 4S (seeds 201-300) | +2,960% | +2,192% | 168 | 9.46% | 33.12% |
+|                            | mean return | median   | trades | mean max drawdown | worst drawdown |
+| -------------------------- | ----------- | -------- | ------ | ----------------- | -------------- |
+| with 4S                    | +11,471%    | +10,086% | 203    | 4.51%             | 28.66%         |
+| without 4S (seeds 201-300) | +2,960%     | +2,192%  | 168    | 9.46%             | 33.12%         |
 
 Against the earlier versions on the same seeds (section 13 describes them), paired net worth. The v1,
 v2 and v3 columns were measured with the v4 rules; the refinements add the last column:
 
-| | v1 | v2 | v3 | v4 rules |
-|---|---|---|---|---|
-| seeds 1-100 | 10.76× (100/100) | 1.86× (95/100) | 1.73× (93/100) | — |
-| seeds 201-400, never used to choose anything | — | — | 1.81× (194/200) | 1.014× (122/200) |
-| without 4S | — | — | 1.33× (67/100, seeds 201-300) | 3.58× (192/200, seeds 201-400) |
+|                                              | v1               | v2             | v3                            | v4 rules                       |
+| -------------------------------------------- | ---------------- | -------------- | ----------------------------- | ------------------------------ |
+| seeds 1-100                                  | 10.76× (100/100) | 1.86× (95/100) | 1.73× (93/100)                | —                              |
+| seeds 201-400, never used to choose anything | —                | —              | 1.81× (194/200)               | 1.014× (122/200)               |
+| without 4S                                   | —                | —              | 1.33× (67/100, seeds 201-300) | 3.58× (192/200, seeds 201-400) |
 
 Robustness, seeds 201-260, paired against the v4 rules: $100m (1000 updates) 1.01×, $100b 1.12×,
 $1t 1.09×, 10 000 updates 1.12×; without 4S at $100m 1.53×. At $1t the market is still the limit
@@ -265,10 +266,10 @@ rather than the rules: about half the money can be placed above the entry bars.
 measured the cycle-aware estimator on its own). Paired against the same strategy with the three
 refinements switched off, on held-out seeds:
 
-| horizon | v5 / v4 rules (95%) | better on | mean drawdown | worst drawdown |
-|---|---|---|---|---|
-| $250m, 3000 updates, stream 5, 80 seeds | **4.83×** (3.95-5.92) | 77/80 | 11.7% vs 30.5% | 29.6% vs 64.5% |
-| $10b, 3000 updates, seeds 201-300 | **3.76×** (3.27-4.31) | 97/100 | 9.5% vs 23.5% | 33.1% vs 58.6% |
+| horizon                                 | v5 / v4 rules (95%)   | better on | mean drawdown  | worst drawdown |
+| --------------------------------------- | --------------------- | --------- | -------------- | -------------- |
+| $250m, 3000 updates, stream 5, 80 seeds | **4.83×** (3.95-5.92) | 77/80     | 11.7% vs 30.5% | 29.6% vs 64.5% |
+| $10b, 3000 updates, seeds 201-300       | **3.76×** (3.27-4.31) | 97/100    | 9.5% vs 23.5%  | 33.1% vs 58.6% |
 
 Almost all of it is the cycle-aware estimator: switching only that off costs the same (0.216× at
 $250m). The other two are return-neutral there but improve the deep-10% drawdown — variance drag
@@ -287,13 +288,13 @@ company hits most of the portfolio: the worst of 100 seeds draws down 28.7% (v3:
 The commission is a **fixed $100 000 per transaction**, so its cost relative to the position falls
 only as the account grows. Measured over 1000 updates (20 seeds, `--seed-stream 5`):
 
-| starting capital | with 4S | without 4S |
-|---|---|---|
-| $1b | +435% | +172% |
-| $100m | +447% | +174% |
-| $30m | +432% | +151% |
-| $10m | +390% | +103% |
-| $3m | +252% | **−58%** (median −75%) |
+| starting capital | with 4S | without 4S             |
+| ---------------- | ------- | ---------------------- |
+| $1b              | +435%   | +172%                  |
+| $100m            | +447%   | +174%                  |
+| $30m             | +432%   | +151%                  |
+| $10m             | +390%   | +103%                  |
+| $3m              | +252%   | **−58%** (median −75%) |
 
 With 4S the strategy trades rarely enough (20–30 trades in 1000 updates) that even $3m comes out
 well ahead; the old four-slot strategy lost 41% there. Without 4S — which is what a fresh BitNode
@@ -303,7 +304,7 @@ capital.
 
 ### How long you run it changes the answer
 
-The market has a *fixed size* and your money does not. `getMaxShares` is 20% of a company and never
+The market has a _fixed size_ and your money does not. `getMaxShares` is 20% of a company and never
 grows, so as the account compounds, more and more of it cannot be placed above the entry edge. The
 aggregate report's `capital ... % of net worth in positions` shows it: below ~60%, extra time can no
 longer compound and the score measures which companies happened to be capped during a price run.
@@ -312,14 +313,14 @@ verdict, and only many seeds are trustworthy.
 
 ### What counts as a valid number of updates
 
-| rule | why |
-|---|---|
-| whole number, **1 or more** | The CLI rejects anything else (`--ticks 0` is an error); the GUI clamps to 1. |
-| **4 or more** for the no-4S estimate | The estimator needs at least 3 log returns before its first decision. Under that the run never trades. |
-| **41 or more** for the no-4S estimate to be at full strength | `historyTicks` defaults to 40, so the window only fills at update 41. |
-| **150 or more** for the no-4S cycle-aware estimate | The cycle phase is only trusted after 150 updates of prices; before that the moving average is used. |
-| **2 or more** to draw a chart | A single point has no line. |
-| **~20,000 or less** for a meaningful comparison | Past that the share caps bind and the score turns into a draw from a wide distribution. |
+| rule                                                         | why                                                                                                    |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| whole number, **1 or more**                                  | The CLI rejects anything else (`--ticks 0` is an error); the GUI clamps to 1.                          |
+| **4 or more** for the no-4S estimate                         | The estimator needs at least 3 log returns before its first decision. Under that the run never trades. |
+| **41 or more** for the no-4S estimate to be at full strength | `historyTicks` defaults to 40, so the window only fills at update 41.                                  |
+| **150 or more** for the no-4S cycle-aware estimate           | The cycle phase is only trusted after 150 updates of prices; before that the moving average is used.   |
+| **2 or more** to draw a chart                                | A single point has no line.                                                                            |
+| **~20,000 or less** for a meaningful comparison              | Past that the share caps bind and the score turns into a draw from a wide distribution.                |
 
 ## 8. Measuring a change honestly
 
@@ -327,7 +328,7 @@ verdict, and only many seeds are trustworthy.
 
 One seed cannot separate two configs, because the spread between seeds is comparable to the mean.
 `--compare` (CLI) and the GUI's cards therefore report a **paired** comparison: both configs run on
-the *same* seeds, so each seed contributes one ratio instead of two independent noisy numbers.
+the _same_ seeds, so each seed contributes one ratio instead of two independent noisy numbers.
 
 ```
 paired  net worth ratio this config / shipped defaults, same seed: 93/100 seeds better | geometric mean 1.73x (95% 1.61x - 1.86x)
@@ -338,8 +339,8 @@ At 3000 updates, 20–25 seeds is enough to see a real difference; use 100 for s
 
 ### Where the seeds come from
 
-Seeds are drawn from a **deterministic pseudo-random stream**: the *Seed* field picks the sequence,
-*Seeds* is how many of it to use. The same stream and count always produce the same seeds, and asking
+Seeds are drawn from a **deterministic pseudo-random stream**: the _Seed_ field picks the sequence,
+_Seeds_ is how many of it to use. The same stream and count always produce the same seeds, and asking
 for 50 gives the first 50 of what 100 would give, so raising the count only adds markets. Contiguous
 seeds share market structure; a pseudo-random draw does not. `--seed-stream <seed> --seeds <n>`
 reproduces exactly what the page ran, and `--seed-range a-b` still runs an explicit range.
@@ -361,7 +362,7 @@ policy rather than part of a config; a line that never traded is labelled `(no t
   config** (only when it differs from all of those), and the buy-and-hold references, each as the
   median seed with a p10–p90 band. The status line reports v6 against v5 and v5 against v4 on the same
   seeds, and the cards compare the edited config with the shipped one. A reference line that comes out
-  identical to the one before it is dropped, which is what happens to v6 when *4S market data* is on:
+  identical to the one before it is dropped, which is what happens to v6 when _4S market data_ is on:
   the three v6 fields are inert there, so both lines are the same strategy.
 - **The legend is the switchboard.** It is a table — series, seeds, median return, p10, p90 — and
   clicking a row hides that line; clicking again brings it back. The axis rescales to what is drawn.
@@ -407,19 +408,19 @@ cannot change the outcome would only be noise. `moneyKeep`, `minShares`, `minNew
 stay out: they are questions of scale or precision, not strategy.
 
 **Fitness** is the mean of `log(final money / starting money)` over the training seeds — the
-*geometric* mean growth. Ties break toward the lower drawdown. Not the plain mean return: one
+_geometric_ mean growth. Ties break toward the lower drawdown. Not the plain mean return: one
 explosive seed would decide a genome's fate.
 
 ### Three ideas that make it work
 
-1. **Common random numbers.** Every genome in a generation is measured on *identical* seeds, so a
+1. **Common random numbers.** Every genome in a generation is measured on _identical_ seeds, so a
    difference between two genomes is a difference in their behaviour, not in which markets they drew.
 2. **Fitness is a pure function of the genome.** A genome seen in an earlier generation is taken from
    a cache instead of being re-run.
 3. **Held-back validation.** A search will happily find a genome that exploits the seeds it was given.
    The winner is re-measured against the shipped defaults on 3× as many seeds (at least 60) that the
-   search never saw, with the per-seed paired difference. *That is the number that decides whether to
-   keep it.*
+   search never saw, with the per-seed paired difference. _That is the number that decides whether to
+   keep it._
 
 ### The loop
 
@@ -451,8 +452,8 @@ you let it: a training gain that turns negative on the held-back seeds is the to
 
 ### Running it
 
-- GUI: **Genetic tuning** section. The result is stored and charted as **tuned**; *Apply best to
-  form* loads it into the config. **Export** saves it as `stock-tune-yyyy-mm-dd-hh-mm.json` (the
+- GUI: **Genetic tuning** section. The result is stored and charted as **tuned**; _Apply best to
+  form_ loads it into the config. **Export** saves it as `stock-tune-yyyy-mm-dd-hh-mm.json` (the
   genome, the growth it scored, how far the search ran, and the config it was measured against);
   **Import file...** replaces the stored result. Imported genes are clamped to the search's own
   ranges and unknown genes dropped, so a hand-edited file cannot quietly change what is drawn. Files
@@ -493,12 +494,12 @@ volatility.
 The edge estimate is real but soft. Measured over 3 seeds × 4000 updates × 33 companies:
 
 | window | corr(estimate, real edge) | corr(estimate, next move) | top 5% realised edge | bottom 5% |
-|---|---|---|---|---|
-| 10 | 0.41 | 0.059 | +0.196% | −0.163% |
-| **40** | **0.55** | **0.078** | **+0.246%** | −0.240% |
-| 80 | 0.47 | 0.068 | +0.238% | −0.233% |
-| 160 | 0.35 | 0.053 | +0.177% | −0.176% |
-| 320 | 0.24 | 0.037 | +0.140% | −0.101% |
+| ------ | ------------------------- | ------------------------- | -------------------- | --------- |
+| 10     | 0.41                      | 0.059                     | +0.196%              | −0.163%   |
+| **40** | **0.55**                  | **0.078**                 | **+0.246%**          | −0.240%   |
+| 80     | 0.47                      | 0.068                     | +0.238%              | −0.233%   |
+| 160    | 0.35                      | 0.053                     | +0.177%              | −0.176%   |
+| 320    | 0.24                      | 0.037                     | +0.140%              | −0.101%   |
 
 It ranks companies in roughly the right order, but far less reliably than the real forecast, and it
 degrades if the window is too long because the forecast moves on while the average still remembers
@@ -508,7 +509,7 @@ average needs a full window to notice.
 ### Finding the cycle from prices
 
 The cycle is invisible without forecasts, but not undetectable. It has a fixed period of exactly 75
-updates, and at a cycle ~45% of drifts reverse at the *same* update while inside a cycle they persist
+updates, and at a cycle ~45% of drifts reverse at the _same_ update while inside a cycle they persist
 (`blindCycle.ts`):
 
 ```
@@ -519,7 +520,7 @@ for every update b with a full window W (20) of returns on each side:
 phase = the b mod 75 with the lowest score      (trusted after 150 updates)
 ```
 
-The true boundary is the *lowest* score, not a negative one: 55% of drifts persist through a cycle, so
+The true boundary is the _lowest_ score, not a negative one: 55% of drifts persist through a cycle, so
 even there the products are positive on balance, just smaller than anywhere else. (The first version
 required a negative score and so almost never switched on.) Measured: the phase is within 2 updates
 of the truth on 33/40 seeds after 300 updates and 40/40 after 1500.
@@ -536,11 +537,11 @@ after n returns summing to S (variance v per update):
 
 Measured paired against the moving average alone (all other rules the same):
 
-| | cycle-aware |
-|---|---|
+|                                   | cycle-aware                                              |
+| --------------------------------- | -------------------------------------------------------- |
 | $10b, 3000 updates, seeds 201-400 | **3.58×** (192/200), mean drawdown 9.4% instead of 22.7% |
-| $100m, 1000 updates | 1.53× |
-| $10b, 10 000 updates | 1.25× |
+| $100m, 1000 updates               | 1.53×                                                    |
+| $10b, 10 000 updates              | 1.25×                                                    |
 
 For scale, an oracle that knew exactly which companies flipped at each cycle scored 3.67×: the
 estimator recovers almost all of what that information is worth. Re-tuning the no-4S entry bar and
@@ -559,7 +560,7 @@ Both estimators above are moment estimators over a window. The market itself is 
 window assumes, and two of its internals can be recovered (`derived.ts`):
 
 **Volatility is shared.** Each update draws one `v` for the whole market and moves every company by
-`av = v × mv / 100`. So `expm1(|log(price_t / price_t−1)|)` *is* `av`, and the ratio of two
+`av = v × mv / 100`. So `expm1(|log(price_t / price_t−1)|)` _is_ `av`, and the ratio of two
 companies' moves is exactly `mv_i / mv_j` whatever `v` was. One update therefore fixes the entire
 volatility vector up to a single shared scale, which `E[v] = 0.5` pins down over many updates. The
 per-company moving average spends 40 samples to get a number that is wrong by an independent ~9–13%
@@ -580,24 +581,24 @@ is applied per update, so a company is not assumed to hold a constant edge acros
 Measured against the truth `(2 × forecast − 1) × volatility` over 5 seeds × 600 updates × 33
 companies:
 
-| estimator | rms error ÷ volatility | correlation | sign right on decisive updates |
-|---|---|---|---|
-| moving average, 40 updates | 0.213 | 0.514 | 83.9% |
-| cycle-aware (section above) | 0.135 | 0.685 | 89.5% |
-| **v6 filter** | **0.128** | **0.716** | **90.4%** |
+| estimator                   | rms error ÷ volatility | correlation | sign right on decisive updates |
+| --------------------------- | ---------------------- | ----------- | ------------------------------ |
+| moving average, 40 updates  | 0.213                  | 0.514       | 83.9%                          |
+| cycle-aware (section above) | 0.135                  | 0.685       | 89.5%                          |
+| **v6 filter**               | **0.128**              | **0.716**   | **90.4%**                      |
 
 The remaining error is information, not algorithm: one bit per company per update is all the market
-publishes without 4S, and the filter is close to that bound. What it *does* add is the posterior's
+publishes without 4S, and the filter is close to that bound. What it _does_ add is the posterior's
 own width, which the point estimators never had — so v6 also shrinks the edge it trades on by half a
 standard deviation of its own error (`edgeConfidence 0.5`). That is where most of the drawdown gain
-comes from: companies that merely *look* good stop being bought.
+comes from: companies that merely _look_ good stop being bought.
 
 Paired against the shipped rules, all other settings the same, without 4S:
 
-| | v6 |
-|---|---|
+|                                         | v6                                                                                                                                        |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | $250m, 3000 updates, stream 5, 80 seeds | **1.20×** (1.07–1.35), 52/80 seeds, mean return +5,571% against +4,934%, mean drawdown 9.3% against 11.7%, worst seed 21.8% against 29.6% |
-| $10b, 3000 updates, 100 seeds | **1.14×** (1.06–1.23), 60/100 seeds, mean drawdown 8.3% against 8.9%, worst seed 24.8% against 33.1% |
+| $10b, 3000 updates, 100 seeds           | **1.14×** (1.06–1.23), 60/100 seeds, mean drawdown 8.3% against 8.9%, worst seed 24.8% against 33.1%                                      |
 
 The confidence shrink is a trade, and it points the other way at the two capitals. At $250m it adds
 (1.190× → 1.201×) and cuts the worst seed from 34.4% to 21.8%; at $10b it costs (1.195× → 1.143×) and
@@ -612,8 +613,8 @@ two checkboxes in the GUI; `run stockTrader.js <moneyKeep> <shorts> 0` and `--v5
 The GUI charts v6 next to the shipped line on every run, so the comparison needs no ticks; the **Base
 = v6** button lives in the tuning section because the **grid sweep and the tuning search start from
 the form**, not from a preset — it is how you fit the other genes around v6 instead of around v5. With
-4S the two checkboxes, the `edge confidence` field and that button are greyed out with the note *"v6
-only applies without 4S data"*, since the estimator is never built in that path. With 4S
+4S the two checkboxes, the `edge confidence` field and that button are greyed out with the note _"v6
+only applies without 4S data"_, since the estimator is never built in that path. With 4S
 the three fields do nothing: the 4S path is untouched, verified by identical net worth on the same
 seed. The tuned `no4sEntryEdge` and rotation hurdle were fitted to the older, noisier estimate; v6
 does not re-tune them, and it is the obvious next thing to measure. `historyTicks` also only sizes the
@@ -623,7 +624,7 @@ gene on something that no longer moves the result.
 ## 12. Pushing forecasts by hacking
 
 `grow(host, { stock: true })` raises the hidden forecast target of the company that owns `host` by 0.1
-with probability *money grown ÷ max money*, and `hack(host, { stock: true })` lowers it the same way
+with probability _money grown ÷ max money_, and `hack(host, { stock: true })` lowers it the same way
 (bitburner-src `PlayerInfluencing.ts`). The forecast drifts toward that target, so growing the server
 of a company we are long on — or hacking one we are short on — pushes its forecast our way: the
 opposite of what our own trading does to it.
@@ -631,12 +632,12 @@ opposite of what our own trading does to it.
 In the model (`--influence <n>`: `n` such events per update on each held company's server, as the
 expected 0.1 × n shift), $10b, 3000 updates, seeds 201-260:
 
-| events per update per held company | median return | mean max drawdown |
-|---|---|---|
-| 0 | +11,712% | 3.96% |
-| 0.05 (one every 20 updates, i.e. every 2 minutes) | +23,699% | 2.40% |
-| 0.2 | +82,334% | 2.15% |
-| 1 | +202,156% | 2.84% |
+| events per update per held company                | median return | mean max drawdown |
+| ------------------------------------------------- | ------------- | ----------------- |
+| 0                                                 | +11,712%      | 3.96%             |
+| 0.05 (one every 20 updates, i.e. every 2 minutes) | +23,699%      | 2.40%             |
+| 0.2                                               | +82,334%      | 2.15%             |
+| 1                                                 | +202,156%     | 2.84%             |
 
 How it is wired, at no RAM cost to the workers:
 
@@ -673,13 +674,13 @@ orders, and the trader does not use them. That is deliberate, not an oversight:
 
 Four strategies were measured on the same model; only the last remains in the code.
 
-| version | idea | $10b, 3000 updates, 100 seeds |
-|---|---|---|
-| v1 | buy forecast ≥ 0.60, up to ~8 names at equal weight, trim when over-weight | +881%, 26,307 trades |
-| v2 | rank by edge, 4 equal slots, swap at 1.5× the weakest edge, never trim | +5,738%, 584 trades |
-| v3 | v2 with weight ∝ edge and a reserve of 0.1% of net worth instead of $1b | +6,257%, 550 trades |
-| v4 | impact-aware allocation, cycle-aware value rotation | +11,300%, 180 trades |
-| current | v4 + variance drag + idle-cash pass + cycle-aware no-4S estimate + hacking influence | +11,471%, 203 trades |
+| version | idea                                                                                 | $10b, 3000 updates, 100 seeds |
+| ------- | ------------------------------------------------------------------------------------ | ----------------------------- |
+| v1      | buy forecast ≥ 0.60, up to ~8 names at equal weight, trim when over-weight           | +881%, 26,307 trades          |
+| v2      | rank by edge, 4 equal slots, swap at 1.5× the weakest edge, never trim               | +5,738%, 584 trades           |
+| v3      | v2 with weight ∝ edge and a reserve of 0.1% of net worth instead of $1b              | +6,257%, 550 trades           |
+| v4      | impact-aware allocation, cycle-aware value rotation                                  | +11,300%, 180 trades          |
+| current | v4 + variance drag + idle-cash pass + cycle-aware no-4S estimate + hacking influence | +11,471%, 203 trades          |
 
 Lessons that carried forward:
 
@@ -690,7 +691,7 @@ Lessons that carried forward:
   at 0.76–0.98×.
 - **Reserves should be proportional** (v2 → v3): an absolute $1b reserve is 10% of a $10b account and
   made v2 completely inert at $1b.
-- **Kelly sizing loses, variance drag does not** (0.83× on v2): sizing *by* edge ÷ variance throws
+- **Kelly sizing loses, variance drag does not** (0.83× on v2): sizing _by_ edge ÷ variance throws
   away the edge's persistence. Subtracting the variance drag inside the impact-aware allocation only
   stops a jumpy, weak-lean company from taking most of the account, and that cut tail drawdowns.
 - **What looked like "concentration loses" was impact.** With four fixed slots, 2 positions at 50%

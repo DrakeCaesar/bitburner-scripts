@@ -105,10 +105,7 @@ function internSlotsForDevelopment(numEmployees: number): number {
  * Fast dev job split: 1 Business + required interns, 1 Ops baseline, then greedy hires
  * by marginal development progress (same formula as estimateDevelopmentProgressPerCycle).
  */
-export function jobCountsForProductDevelopment(
-  numEmployees: number,
-  rates: PerEmployeeRates
-): OfficeJobCounts {
+export function jobCountsForProductDevelopment(numEmployees: number, rates: PerEmployeeRates): OfficeJobCounts {
   const empty: OfficeJobCounts = {
     Operations: 0,
     Engineer: 0,
@@ -152,8 +149,7 @@ export function jobCountsForProductDevelopment(
     let bestGain = 0
     for (const job of ["Engineer", "Management", "Operations"] as const) {
       const trial = { ...base, [job]: base[job] + 1 }
-      const gain =
-        estimateDevelopmentProgressPerCycle(buildEmployeeProductionByJob(trial, rates), 1) - baseProg
+      const gain = estimateDevelopmentProgressPerCycle(buildEmployeeProductionByJob(trial, rates), 1) - baseProg
       if (gain > bestGain + 1e-12) {
         bestGain = gain
         bestJob = job

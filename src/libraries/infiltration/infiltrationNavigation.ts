@@ -1,8 +1,4 @@
-import {
-  invokeInfiltrateCompanyButton,
-  invokeStartInfiltration,
-  invokeTrustedClick,
-} from "./infiltrationGameBridge.js"
+import { invokeInfiltrateCompanyButton, invokeStartInfiltration, invokeTrustedClick } from "./infiltrationGameBridge.js"
 import type { CityName, LocationName, NS } from "@ns"
 
 const SIDEBAR_CITY_PAGE = "City"
@@ -192,10 +188,7 @@ export function tryPrepareCityNavigation(): boolean {
 }
 
 /** Wait for victory/infiltration UI to close and the City sidebar to be usable again. */
-export async function waitForCityNavigationReady(
-  ns: NS,
-  timeoutMs = DEFAULT_NAV_READY_TIMEOUT_MS
-): Promise<boolean> {
+export async function waitForCityNavigationReady(ns: NS, timeoutMs = DEFAULT_NAV_READY_TIMEOUT_MS): Promise<boolean> {
   const deadline = Date.now() + timeoutMs
 
   while (Date.now() < deadline) {
@@ -263,19 +256,11 @@ function visitInfiltrationIntro(
 }
 
 /** Navigate to the company, open intro, and start the run when already on intro. */
-export function visitInfiltrationTargetDom(
-  ns: NS,
-  locationName: string,
-  city: CityName
-): VisitInfiltrationDomResult {
+export function visitInfiltrationTargetDom(ns: NS, locationName: string, city: CityName): VisitInfiltrationDomResult {
   return visitInfiltrationIntro(ns, locationName, city, true)
 }
 
 /** Navigate to the infiltration intro screen without starting the run. */
-export function visitInfiltrationIntroDom(
-  ns: NS,
-  locationName: string,
-  city: CityName
-): VisitInfiltrationDomResult {
+export function visitInfiltrationIntroDom(ns: NS, locationName: string, city: CityName): VisitInfiltrationDomResult {
   return visitInfiltrationIntro(ns, locationName, city, false)
 }

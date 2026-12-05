@@ -75,7 +75,11 @@ export function openTailLog(ns: NS, title: string, overrides?: Partial<TableLayo
 }
 
 /** Render one table in the tail (sugar over createTailLog). */
-export async function renderTailTable(ns: NS, config: ReactTableConfig, overrides?: Partial<TableLayout>): Promise<void> {
+export async function renderTailTable(
+  ns: NS,
+  config: ReactTableConfig,
+  overrides?: Partial<TableLayout>
+): Promise<void> {
   await createTailLog(overrides).table(config).render(ns)
 }
 

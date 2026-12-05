@@ -97,16 +97,14 @@ export function buildStockChartNode(snapshot: StockChartSnapshot): ReactNode {
       React.createElement(
         "text",
         { key: `grid-label-${exponent}`, x: PAD_LEFT - 8, y: y + 4, fill: TEXT, fontSize: FONT_PX, textAnchor: "end" },
-        money(Math.pow(10, exponent)),
-      ),
+        money(Math.pow(10, exponent))
+      )
     )
   }
 
   if (band) {
     const upper = band.at.map((tick, i) => `${scaleX(tick, ticks)},${scaleY(band.p90[i], logMin, logMax)}`)
-    const lower = band.at
-      .map((tick, i) => `${scaleX(tick, ticks)},${scaleY(band.p10[i], logMin, logMax)}`)
-      .reverse()
+    const lower = band.at.map((tick, i) => `${scaleX(tick, ticks)},${scaleY(band.p10[i], logMin, logMax)}`).reverse()
     children.push(
       React.createElement("polygon", {
         key: "band",
@@ -121,14 +119,12 @@ export function buildStockChartNode(snapshot: StockChartSnapshot): ReactNode {
         fill: "none",
         stroke: MEDIAN_STROKE,
         strokeWidth: 2,
-      }),
+      })
     )
   }
 
   if (session.length > 1) {
-    const points = session
-      .map((value, tick) => `${scaleX(tick, ticks)},${scaleY(value, logMin, logMax)}`)
-      .join(" ")
+    const points = session.map((value, tick) => `${scaleX(tick, ticks)},${scaleY(value, logMin, logMax)}`).join(" ")
     children.push(
       React.createElement("polyline", {
         key: "session",
@@ -136,7 +132,7 @@ export function buildStockChartNode(snapshot: StockChartSnapshot): ReactNode {
         fill: "none",
         stroke: SESSION_STROKE,
         strokeWidth: 2.5,
-      }),
+      })
     )
   }
 
@@ -154,8 +150,8 @@ export function buildStockChartNode(snapshot: StockChartSnapshot): ReactNode {
           fontSize: FONT_PX,
           textAnchor: step === 0 ? "start" : step === 4 ? "end" : "middle",
         },
-        `${((tick * 6) / 3600).toFixed(1)}h`,
-      ),
+        `${((tick * 6) / 3600).toFixed(1)}h`
+      )
     )
   }
 
@@ -163,15 +159,15 @@ export function buildStockChartNode(snapshot: StockChartSnapshot): ReactNode {
     React.createElement(
       "text",
       { key: "legend-session", x: PAD_LEFT, y: PAD_TOP - 9, fill: SESSION_STROKE, fontSize: FONT_PX },
-      `session ${snapshot.netWorth.length === 0 ? "-" : money(snapshot.netWorth[snapshot.netWorth.length - 1])}`,
+      `session ${snapshot.netWorth.length === 0 ? "-" : money(snapshot.netWorth[snapshot.netWorth.length - 1])}`
     ),
     React.createElement(
       "text",
       { key: "legend-band", x: PAD_LEFT + 150, y: PAD_TOP - 9, fill: MEDIAN_STROKE, fontSize: FONT_PX },
       band
         ? `sim p10-p90, median ${money(band.p50[band.p50.length - 1])}, ${(band.winRate * 100).toFixed(0)}% up`
-        : "sim running...",
-    ),
+        : "sim running..."
+    )
   )
 
   return React.createElement(
@@ -183,6 +179,6 @@ export function buildStockChartNode(snapshot: StockChartSnapshot): ReactNode {
       viewBox: `0 0 ${CHART_WIDTH_PX} ${CHART_HEIGHT_PX}`,
       style: { display: "block" },
     },
-    ...children,
+    ...children
   )
 }

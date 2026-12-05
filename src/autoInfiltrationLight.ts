@@ -25,10 +25,7 @@ import {
   collectInfiltrationVictoryRewardMoney,
   isInfiltrationVictoryScreen,
 } from "./libraries/infiltration/infiltrationVictoryMoney.js"
-import {
-  getSoonestLevelCombatGymSkill,
-  type CombatGymSkill,
-} from "./libraries/gymWorkout.js"
+import { getSoonestLevelCombatGymSkill, type CombatGymSkill } from "./libraries/gymWorkout.js"
 
 const REWARD_GOAL: InfiltrationRewardGoal = "money"
 const SHOW_INFILTRATION_DOM_WINDOW = true
@@ -97,11 +94,7 @@ export async function main(ns: NS): Promise<void> {
       const target = getBestInfiltrationTargetForPlayer(ns, REWARD_GOAL)
 
       if (!target) {
-        if (
-          globalBest != null &&
-          globalBest.city !== playerCity &&
-          !canAffordInfiltrationTravel(ns)
-        ) {
+        if (globalBest != null && globalBest.city !== playerCity && !canAffordInfiltrationTravel(ns)) {
           ns.print(
             `Cannot afford travel (${ns.format.number(INFILTRATION_TRAVEL_COST)}) and no targets in ${playerCity}. Waiting...`
           )

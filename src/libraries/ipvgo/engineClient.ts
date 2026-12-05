@@ -52,10 +52,7 @@ export async function checkIpvgoWhiteReply(
   return body.whiteReply ?? null
 }
 
-export async function cancelIpvgoEngineRequest(
-  requestId: string,
-  baseUrl = getIpvgoEngineUrl()
-): Promise<void> {
+export async function cancelIpvgoEngineRequest(requestId: string, baseUrl = getIpvgoEngineUrl()): Promise<void> {
   try {
     await fetch(`${baseUrl}/api/ipvgo/cancel`, {
       method: "POST",

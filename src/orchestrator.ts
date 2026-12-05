@@ -54,10 +54,7 @@ export async function main(ns: NS): Promise<void> {
     log.text("Goal tree:")
     for (const line of flattenGoalLines(evaluated)) {
       const indent = "  ".repeat(line.depth + 1)
-      log.text(
-        `${indent}${line.label}: ${statusLabel(line.status)}` +
-          (line.detail ? ` — ${line.detail}` : "")
-      )
+      log.text(`${indent}${line.label}: ${statusLabel(line.status)}` + (line.detail ? ` — ${line.detail}` : ""))
     }
 
     await log.render(ns)

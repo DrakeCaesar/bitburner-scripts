@@ -55,13 +55,7 @@ async function runLiquidateMode(ns: NS): Promise<void> {
       const actions = liquidateAllPositions(ns)
       tickCount++
 
-      const snapshot = collectTraderSnapshot(
-        ns,
-        mergeStockTraderConfig({}),
-        sessionStartNetWorth,
-        tickCount,
-        actions
-      )
+      const snapshot = collectTraderSnapshot(ns, mergeStockTraderConfig({}), sessionStartNetWorth, tickCount, actions)
       snapshot.configSummary = "LIQUIDATE — sell all longs, cover all shorts, then exit"
       await renderStockTraderDashboard(ns, tabbedLog, snapshot)
 
@@ -141,7 +135,12 @@ async function runTradeMode(ns: NS): Promise<void> {
       // First backdrop once there is a starting capital, then one that outgrows the session when the
       // line reaches the end of the current band.
       const horizon = sim.band?.ticks ?? 0
-      if (sessionStartNetWorth > 0 && !sim.busy && (horizon === 0 || tickCount >= horizon) && nextHorizon <= BACKDROP_MAX_TICKS) {
+      if (
+        sessionStartNetWorth > 0 &&
+        !sim.busy &&
+        (horizon === 0 || tickCount >= horizon) &&
+        nextHorizon <= BACKDROP_MAX_TICKS
+      ) {
         if (sim.start(simJob(nextHorizon, sessionStartNetWorth))) nextHorizon *= 2
       }
       snapshot.chart = { netWorth: netWorthHistory, band: sim.band, status: sim.status }
@@ -171,7 +170,7 @@ export async function main(ns: NS): Promise<void> {
           ? `so the outlook is filtered from the price directions and volatility from the ` +
             `cross-section (v6). Expect fewer, noisier trades than with 4S.`
           : `so the edge is estimated from the last ${config.historyTicks} price updates instead. ` +
-            `Expect fewer, noisier trades than with 4S.`),
+            `Expect fewer, noisier trades than with 4S.`)
     )
   }
 

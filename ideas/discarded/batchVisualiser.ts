@@ -241,7 +241,7 @@ class BatchVisualiser {
 
         // Calculate bar widths based on absolute duration
         const predictedDuration = op.end! - op.start
-        const predictedBarWidth = Math.min((predictedDuration / msPerPixel), maxBarWidth)
+        const predictedBarWidth = Math.min(predictedDuration / msPerPixel, maxBarWidth)
 
         // Draw predicted bar (width = duration)
         ctx.fillStyle = this.predictedColors[op.type]
@@ -250,7 +250,7 @@ class BatchVisualiser {
         // Draw actual bar on top if available
         if (op.actualStart && op.actualEnd) {
           const actualDuration = op.actualEnd - op.actualStart
-          const actualBarWidth = Math.min((actualDuration / msPerPixel), maxBarWidth)
+          const actualBarWidth = Math.min(actualDuration / msPerPixel, maxBarWidth)
 
           ctx.fillStyle = this.actualColors[op.type]
           ctx.globalAlpha = 0.7

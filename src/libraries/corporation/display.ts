@@ -162,10 +162,7 @@ function appendDivisionOverview(ns: NS, builder: ScriptLogBuilder, divisionName:
   }
 }
 
-function collectDivisionProductRows(
-  ns: NS,
-  divisionName: string
-): { developing: string[][]; ready: string[][] } {
+function collectDivisionProductRows(ns: NS, divisionName: string): { developing: string[][]; ready: string[][] } {
   const corp = ns.corporation
   const division = corp.getDivision(divisionName)
   const spc = corp.getConstants().secondsPerMarketCycle
@@ -518,12 +515,7 @@ function populatePerformanceTab(
         col("Avg", "right", W.timing),
         col("Max", "right", W.timing),
       ],
-      rows: historyRows.map((r) => [
-        r.label,
-        formatPerfMs(r.lastMs),
-        formatPerfMs(r.avgMs),
-        formatPerfMs(r.maxMs),
-      ]),
+      rows: historyRows.map((r) => [r.label, formatPerfMs(r.lastMs), formatPerfMs(r.avgMs), formatPerfMs(r.maxMs)]),
     })
   }
 
@@ -532,9 +524,7 @@ function populatePerformanceTab(
       "Wall-clock ms via performance.now (or Date.now).",
       "sim nextUpdate is mostly waiting for the corp market tick, not CPU.",
       "headcount * is enumerateHeadcountEconomics for profit offices; dev cities are cheap.",
-      phase === "pre-render"
-        ? "ui render React is recorded in history after this panel is built."
-        : "",
+      phase === "pre-render" ? "ui render React is recorded in history after this panel is built." : "",
     ]
       .filter((line) => line.length > 0)
       .join("\n")

@@ -60,14 +60,7 @@ function factoriOsProbeResult(password, guess) {
   }
 }
 
-/** Coerce heartbleed auth log data (matches worker.ts). */
-function normalizeAuthFeedback(data) {
-  if (typeof data === "string") return data
-  if (typeof data === "boolean") return data ? "true" : "false"
-  if (typeof data === "number" && Number.isFinite(data)) return String(data)
-  return undefined
-}
-
+/** Parse heartbleed-style boolean feedback. */
 function parseBoolFeedback(data) {
   if (data === true || data === "true") return true
   if (data === false || data === "false") return false
@@ -327,15 +320,9 @@ console.log(ref)
 const primeSet = new Set([...FACTORIOS_PRIMES, ...FACTORIOS_LARGE_PRIMES])
 const missingFactors = ref.factors.filter((f) => !primeSet.has(f.prime))
 if (missingFactors.length > 0) {
-  console.log(
-    "\n--- warning: password has prime factor(s) outside solver list ---",
-  )
-  console.log(
-    missingFactors.map((f) => `${f.prime}^${f.power}`).join(", "),
-  )
-  console.log(
-    "Game may include prime factor(s) outside solver lists (small + large).",
-  )
+  console.log("\n--- warning: password has prime factor(s) outside solver list ---")
+  console.log(missingFactors.map((f) => `${f.prime}^${f.power}`).join(", "))
+  console.log("Game may include prime factor(s) outside solver lists (small + large).")
 }
 
 console.log("\n--- Solver simulation (matches solverState.ts) ---")
@@ -348,7 +335,7 @@ for (const entry of run.log) {
       `#${entry.step} phase=${entry.phase} idx=${entry.primeIdx} ` +
         `guess=${entry.guess} detail=${entry.detail}` +
         (entry.feedback != null ? ` fb=${entry.feedback}` : "") +
-        (entry.success ? " SUCCESS" : ""),
+        (entry.success ? " SUCCESS" : "")
     )
   }
 }

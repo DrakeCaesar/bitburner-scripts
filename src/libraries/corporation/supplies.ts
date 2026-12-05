@@ -53,9 +53,7 @@ function estimateProducedUnitsPerSec(ns: NS, divisionName: string, city: CityNam
 
     const division = corp.getDivision(divisionName)
     let prodPerSec =
-      getOfficeProductivity(office.employeeProductionByJob) *
-      division.productionMult *
-      getCorpProductionMultiplier(ns)
+      getOfficeProductivity(office.employeeProductionByJob) * division.productionMult * getCorpProductionMultiplier(ns)
 
     for (const producedName of asCorpMaterialList(industry.producedMaterials)) {
       try {

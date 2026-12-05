@@ -77,7 +77,12 @@ export function benchDifficulty(seed: number, count: number, difficulty: number)
   }
 }
 
-export function formatBenchRow(difficulty: number, guesses: readonly number[], unsolved: number, seconds: number): string {
+export function formatBenchRow(
+  difficulty: number,
+  guesses: readonly number[],
+  unsolved: number,
+  seconds: number
+): string {
   const stats = summarizeGuesses(guesses)
   const dash = "\u2014"
   if (stats.solved > 0) {

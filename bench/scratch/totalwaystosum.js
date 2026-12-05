@@ -18,8 +18,7 @@ for (const testCase of testCases) {
 function waysToSum(data) {
   let arr = new Array(data + 1).fill(0)
   arr[0] = 1
-  for (let i = 1; i < data + 1; i++)
-    for (let j = 1; j < data + 1; j++) if (j >= i) arr[j] = arr[j] + arr[j - i]
+  for (let i = 1; i < data + 1; i++) for (let j = 1; j < data + 1; j++) if (j >= i) arr[j] = arr[j] + arr[j - i]
 
   return arr[data] - 1
 }

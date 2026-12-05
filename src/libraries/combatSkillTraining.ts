@@ -17,10 +17,7 @@ import {
   VOLHAVEN_CITY,
 } from "./megacorpWork.js"
 import { travelToInfiltrationCity } from "./infiltration/infiltrationTargets.js"
-import {
-  areAllInfiltrationsDoable,
-  canAffordInfiltrationTravel,
-} from "./infiltration/infiltrationTargets.js"
+import { areAllInfiltrationsDoable, canAffordInfiltrationTravel } from "./infiltration/infiltrationTargets.js"
 import { createTailLog } from "./scriptLogUiLayout.js"
 
 export type CombatSkillTrainingMode = "gym" | "megacorp"
@@ -96,16 +93,7 @@ export async function renderCombatSkillTrainingTable(ns: NS, skill: CombatGymSki
     return
   }
 
-  log.table(
-    buildCombatSkillPositionTableConfig(
-      ns,
-      rows,
-      skill,
-      company,
-      plan.gymExpPerSecond,
-      plan.mode
-    )
-  )
+  log.table(buildCombatSkillPositionTableConfig(ns, rows, skill, company, plan.gymExpPerSecond, plan.mode))
   await log.render(ns)
 }
 
@@ -164,8 +152,6 @@ export async function prepareCombatSkillTraining(ns: NS, skill: CombatGymSkill):
     plan.megacorpExpPerSecond != null && plan.megacorpGymBaseline != null
       ? `, megacorp ${plan.skillsBreakdown ?? ""} ${ns.format.number(plan.megacorpExpPerSecond)}/s vs gym ${ns.format.number(plan.megacorpGymBaseline)}/s`
       : ""
-  ns.print(
-    `Gym: ${GYM_NAME} (${skill}, level ${level}, ${ns.format.number(plan.gymExpPerSecond)}/s${megacorpNote})`
-  )
+  ns.print(`Gym: ${GYM_NAME} (${skill}, level ${level}, ${ns.format.number(plan.gymExpPerSecond)}/s${megacorpNote})`)
   startGymWorkout(ns, skill, focus)
 }

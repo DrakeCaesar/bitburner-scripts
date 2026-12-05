@@ -104,11 +104,7 @@ function cellAt(board: IpvgoBoard, x: number, y: number): string | undefined {
  * rejects an offline target for the two placement cheats, and takes any point for the two
  * board-editing ones, so the same rules are mirrored here.
  */
-function cheatTargets(
-  proposal: IpvgoCheatProposal,
-  board: IpvgoBoard,
-  kind: number
-): Array<[number, number]> | null {
+function cheatTargets(proposal: IpvgoCheatProposal, board: IpvgoBoard, kind: number): Array<[number, number]> | null {
   const first: [number, number] = [proposal.x1, proposal.y1]
   const firstCell = cellAt(board, first[0], first[1])
   if (firstCell === undefined) return null

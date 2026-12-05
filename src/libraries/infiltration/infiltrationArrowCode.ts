@@ -98,11 +98,9 @@ function parseFromSpans(container: Element): EnterTheCodeDomState {
 function parseFromText(container: Element): EnterTheCodeDomState {
   const revealed: string[] = []
   let pressArrow: string | null = null
-  let hasQuestionMark = false
 
   for (const char of container.textContent ?? "") {
     if (char === "?") {
-      hasQuestionMark = true
       break
     }
     if (isArrowSymbol(char)) {

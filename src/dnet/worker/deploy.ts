@@ -2,11 +2,7 @@ import { NS } from "@ns"
 import { WORKER_SCRIPT, WORKER_SCP_FILES } from "./constants.js"
 
 /** Copy the full worker bundle to target; verifies every file landed. Null = ok. */
-export async function copyWorkerFiles(
-  ns: NS,
-  target: string,
-  source: string,
-): Promise<string | null> {
+export async function copyWorkerFiles(ns: NS, target: string, source: string): Promise<string | null> {
   try {
     ns.scriptKill(WORKER_SCRIPT, target)
   } catch {

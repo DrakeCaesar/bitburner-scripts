@@ -23,9 +23,7 @@ export async function main(ns: NS): Promise<void> {
     return
   }
 
-  ns.print(
-    `Target: ${target.name} (${target.city}, ${target.tier}, rating ${target.rating.toFixed(0)})`
-  )
+  ns.print(`Target: ${target.name} (${target.city}, ${target.tier}, rating ${target.rating.toFixed(0)})`)
 
   if (isInfiltrationActive()) {
     ns.print("Infiltration already in progress")

@@ -14,7 +14,7 @@ export function parsePasswordFileContent(
   content: string,
   sourceHost: string,
   neighbors: string[],
-  timestamp: number,
+  timestamp: number
 ): { cleanContent: string; intel: PasswordFileIntel[]; intelJson: string } {
   const intel: PasswordFileIntel[] = []
   const lines = content.split("\n")

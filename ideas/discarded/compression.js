@@ -44,18 +44,13 @@ function minLZCompression(data) {
 
       if (ratio >= best[1]) best = [compressed, ratio]
 
-      if (
-        distance + position === dataLength &&
-        answer.length + compressed.length < completed.length
-      ) {
+      if (distance + position === dataLength && answer.length + compressed.length < completed.length) {
         completed = answer + compressed
       }
     }
 
     answer += best[0]
-    let move =
-      parseInt(best[0][0], 10) +
-      parseInt(best[0][parseInt(best[0][0], 10) + 1], 10)
+    let move = parseInt(best[0][0], 10) + parseInt(best[0][parseInt(best[0][0], 10) + 1], 10)
     position += move
 
     if (position === dataLength && answer[answer.length - 1] === "0") {
@@ -145,11 +140,7 @@ for (const testCase of testCases) {
   console.log(`Input:           ${input}`)
   console.log(`Expected Output: ${expectedOutput}`)
   console.log(`Actual Output:   ${encode}`)
-  console.log(
-    `Result:          ${
-      encode.length === expectedOutput.length ? "PASS\n" : "FAIL\n"
-    }`
-  )
+  console.log(`Result:          ${encode.length === expectedOutput.length ? "PASS\n" : "FAIL\n"}`)
   console.log(`Input:           ${expectedOutput}`)
   console.log(`Expected Output: ${input}`)
   console.log(`Actual Output:   ${decode}\n`)

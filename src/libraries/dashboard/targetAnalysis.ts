@@ -6,7 +6,7 @@ import { formatTableRow, getTableBorders } from "../tableBuilder"
 import { getEffectiveMaxRam } from "../ramUtils.js"
 
 interface TargetsWindow {
-  window: any
+  window: FloatingWindow
   container: HTMLElement
 }
 
@@ -30,7 +30,7 @@ export function createTargetsWindow(ns: NS, primaryColor: string): TargetsWindow
   return { window, container: containerDiv }
 }
 
-export async function updateTargetsView(ns: NS, containerDiv: HTMLElement, primaryColor: string): Promise<void> {
+export async function updateTargetsView(ns: NS, containerDiv: HTMLElement, _primaryColor: string): Promise<void> {
   // Get nodes for batching
   const nodes = getNodesForBatching(ns)
 

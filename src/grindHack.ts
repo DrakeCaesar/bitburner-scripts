@@ -78,7 +78,11 @@ function recordActualSample(tracking: GrindRunTracking, playerXp: number, player
   tracking.lastSampleElapsedMs = stepElapsed
 }
 
-function buildStrategySummaryTable(ns: NS, comparison: ActiveGrindPlan["comparison"], activeMode: string): ReactTableConfig {
+function buildStrategySummaryTable(
+  ns: NS,
+  comparison: ActiveGrindPlan["comparison"],
+  activeMode: string
+): ReactTableConfig {
   const modes = ["weaken", "hack", "grow"] as const
   let bestIdx = 0
   let bestXp = -1
@@ -201,8 +205,7 @@ export async function main(ns: NS): Promise<void> {
       continue
     }
 
-    const planChanged =
-      deployedPlan == null || plan.mode !== deployedPlan.mode || plan.target !== deployedPlan.target
+    const planChanged = deployedPlan == null || plan.mode !== deployedPlan.mode || plan.target !== deployedPlan.target
     const needsDeploy = planChanged || grindNeedsRedeploy(ns, nodes, plan, cores)
 
     if (needsDeploy) {
@@ -292,7 +295,10 @@ export async function main(ns: NS): Promise<void> {
         title: `${runTracking.mode} on ${runTracking.target} — predicted vs actual`,
         rows: [
           { label: "Elapsed", value: fmtTime(ns, elapsedMs) },
-          { label: "XP / sec", value: `${ns.format.number(snapshot.predictedXpPerSecond)}/s / ${ns.format.number(snapshot.actualXpPerSecond)}/s` },
+          {
+            label: "XP / sec",
+            value: `${ns.format.number(snapshot.predictedXpPerSecond)}/s / ${ns.format.number(snapshot.actualXpPerSecond)}/s`,
+          },
           {
             label: "XP / sec delta",
             value: `${snapshot.actualXpPerSecond - snapshot.predictedXpPerSecond >= 0 ? "+" : ""}${ns.format.number(snapshot.actualXpPerSecond - snapshot.predictedXpPerSecond)}/s (${snapshot.xpRatePercentDiff}%)`,
@@ -317,7 +323,12 @@ export async function main(ns: NS): Promise<void> {
         separatorAfter: [5],
       })
 
-      const validationRows = buildValidationTimelineRows(predicted, runTracking.actualSamples, runTracking.startXp, runTracking.startLevel)
+      const validationRows = buildValidationTimelineRows(
+        predicted,
+        runTracking.actualSamples,
+        runTracking.startXp,
+        runTracking.startLevel
+      )
       tabbedLog.tab("validation").table({
         title: "XP gain over time (predicted vs actual)",
         columns: [
@@ -364,9 +375,9 @@ export async function main(ns: NS): Promise<void> {
       ),
     })
 
-    tabbedLog.tab("leaderboard").text(
-      "Args: weaken | hack | grow | auto, optional target, home | nuked | purchased, no-hacknet"
-    )
+    tabbedLog
+      .tab("leaderboard")
+      .text("Args: weaken | hack | grow | auto, optional target, home | nuked | purchased, no-hacknet")
 
     await renderLog()
     await sleepUntilTabLayoutRefresh(ns, tabbedLog, REDEPLOY_CHECK_MS)

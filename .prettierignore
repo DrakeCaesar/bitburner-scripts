@@ -1,0 +1,19 @@
+# Build output and dependencies: never formatted, and `out/` alone is ~4900 generated files.
+node_modules/
+out/
+dist/
+
+# Generated or vendored, not hand-written.
+NetscriptDefinitions.d.ts
+pnpm-lock.yaml
+ipvgo-engine/temp/
+
+# esbuild output (see build/bundle*.cjs), rewritten on every dev start and bench run.
+src/dnet/solvers/solverWorker.js
+src/libraries/stock/simWorker.js
+bench/batch/batchSimCore.mjs
+bench/dnet/dnetSolverBenchCore.mjs
+bench/dnet/labyrinthBenchCore.mjs
+bench/koth/kingOfTheHillBench.mjs
+bench/koth/kingOfTheHillCore.mjs
+bench/stock/stockTraderBench.mjs

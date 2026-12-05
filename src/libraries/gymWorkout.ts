@@ -28,7 +28,11 @@ export const EXP_GAIN_BY_GYM: Record<CombatGymSkill, CombatExpField> = {
 
 export const COMBAT_GYM_SKILLS: readonly CombatGymSkill[] = ["str", "def", "dex", "agi"]
 
-type BitNodeLevelMultiplierKey = "StrengthLevelMultiplier" | "DefenseLevelMultiplier" | "DexterityLevelMultiplier" | "AgilityLevelMultiplier"
+type BitNodeLevelMultiplierKey =
+  | "StrengthLevelMultiplier"
+  | "DefenseLevelMultiplier"
+  | "DexterityLevelMultiplier"
+  | "AgilityLevelMultiplier"
 
 const BN_LEVEL_MULT_KEY: Record<CombatGymSkill, BitNodeLevelMultiplierKey> = {
   str: "StrengthLevelMultiplier",
@@ -82,8 +86,7 @@ export function estimateCombatGymMsToNextLevel(
     if (expNeeded <= 0) return 0
 
     const gains = ns.formulas.work.gymGains(player, gymType, GYM_NAME)
-    const expPerCycle =
-      gains[EXP_GAIN_BY_GYM[gymType]] * focusMultiplier(focus)
+    const expPerCycle = gains[EXP_GAIN_BY_GYM[gymType]] * focusMultiplier(focus)
     if (expPerCycle <= 0) return null
 
     return (expNeeded / expPerCycle) * MILLI_PER_CYCLE
@@ -116,10 +119,7 @@ export function getLowestCombatGymSkill(ns: NS): CombatGymSkill {
 }
 
 /** Combat stat that will level up soonest at the gym; str < def < dex < agi on ties. */
-export function getSoonestLevelCombatGymSkill(
-  ns: NS,
-  focus = ns.singularity.isFocused()
-): CombatGymSkill {
+export function getSoonestLevelCombatGymSkill(ns: NS, focus = ns.singularity.isFocused()): CombatGymSkill {
   let best: CombatGymSkill = COMBAT_GYM_SKILLS[0]
   let bestMs = Infinity
 
@@ -175,11 +175,7 @@ export function startGymWorkout(ns: NS, gymType: GymType, focus = ns.singularity
   ns.singularity.gymWorkout(GYM_NAME, gymType, focus)
 }
 
-export async function workoutUntilLevelUp(
-  ns: NS,
-  gymType: GymType,
-  focus = ns.singularity.isFocused()
-): Promise<void> {
+export async function workoutUntilLevelUp(ns: NS, gymType: GymType, focus = ns.singularity.isFocused()): Promise<void> {
   const startLevel = getCombatSkillLevel(ns, gymType)
   ns.singularity.gymWorkout(GYM_NAME, gymType, focus)
 

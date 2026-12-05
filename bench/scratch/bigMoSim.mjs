@@ -216,16 +216,6 @@ function snapshot(state) {
   }
 }
 
-function verifyCandidate(password, probes) {
-  return probes.map((p) => ({
-    d: p.d,
-    n: p.n,
-    expected: tripleModulo(password, p.n),
-    actualMod: actualModulus(p.n),
-    dMatchesPrime: actualModulus(p.n) === p.d,
-  }))
-}
-
 function referenceSolveBigInt(password, passwordLength) {
   const { probes, pwMin, pwMax } = buildProbes(passwordLength)
   const resolved = probes.map((p) => ({ d: p.d, r: tripleModulo(password, p.n) }))
@@ -246,8 +236,7 @@ const { probes } = buildProbes(length)
 for (const p of probes.slice(0, 5)) {
   const fb = tripleModulo(password, p.n)
   console.log(
-    `n=${p.n} prime d=${p.d} actualD=${actualModulus(p.n)} feedback=${fb} ` +
-      `(message uses n%32=${p.n % 32})`,
+    `n=${p.n} prime d=${p.d} actualD=${actualModulus(p.n)} feedback=${fb} ` + `(message uses n%32=${p.n % 32})`
   )
 }
 
@@ -266,7 +255,7 @@ for (const entry of run.log) {
         `guess=${entry.guess} detail=${entry.detail}` +
         (entry.feedback != null ? ` fb=${entry.feedback}` : "") +
         (entry.candidate != null ? ` CRT=${entry.candidate} mod~${entry.crtModulus}` : "") +
-        (entry.success ? " SUCCESS" : ""),
+        (entry.success ? " SUCCESS" : "")
     )
   }
 }
@@ -285,7 +274,10 @@ let r = allResolved[0].r
 let m = allResolved[0].d
 for (let i = 1; i < allResolved.length; i++) {
   const c = crtCombineNumber(r, m, allResolved[i].r, allResolved[i].d)
-  if (!c) { console.log("Number CRT inconsistent"); break }
+  if (!c) {
+    console.log("Number CRT inconsistent")
+    break
+  }
   r = c.r
   m = c.m
 }

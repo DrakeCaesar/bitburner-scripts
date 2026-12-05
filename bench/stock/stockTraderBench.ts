@@ -14,7 +14,13 @@
 
 import { pathToFileURL } from "node:url"
 
-import { DEFAULT_STOCK_TRADER_CONFIG, mergeStockTraderConfig, STOCK_TRADER_V5, STOCK_TRADER_V6, type StockTraderConfig } from "@/libraries/stock/config.js"
+import {
+  DEFAULT_STOCK_TRADER_CONFIG,
+  mergeStockTraderConfig,
+  STOCK_TRADER_V5,
+  STOCK_TRADER_V6,
+  type StockTraderConfig,
+} from "@/libraries/stock/config.js"
 import { buildConfigSummary } from "@/libraries/stock/trader.js"
 
 import { MS_PER_STOCK_UPDATE, STOCK_MARKET_COMMISSION, StockMarketSim, createNsStub } from "./stockMarketModel.js"
@@ -41,7 +47,6 @@ import {
   type Aggregate,
   type BenchResult,
   type GenomeScore,
-  type PairedGain,
   type PairedStats,
   type StockGeneSpec,
   type StockGenome,
@@ -293,7 +298,7 @@ function parseArgs(argv: readonly string[]): CliOptions {
         const configFlag = CONFIG_FLAGS[flag]
         if (!configFlag) throw new Error(`Unknown flag --${flag} (try --help)`)
         if (configFlag.kind === "boolean") {
-          const text = eq !== -1 ? raw.slice(eq + 1) : argv[i + 1]?.startsWith("--") ? "1" : argv[++i] ?? "1"
+          const text = eq !== -1 ? raw.slice(eq + 1) : argv[i + 1]?.startsWith("--") ? "1" : (argv[++i] ?? "1")
           ;(options.config as Record<string, unknown>)[configFlag.key] = parseNumberArg(text) !== 0
         } else {
           ;(options.config as Record<string, unknown>)[configFlag.key] = requireNumber(flag, nextValue())
@@ -412,7 +417,7 @@ function runSeeds(options: CliOptions, config: Partial<StockTraderConfig>): Benc
       ownedSf8: options.ownedSf8,
       marketData: options.marketData,
       influence: options.influence,
-    }),
+    })
   )
 }
 
@@ -433,8 +438,11 @@ const signedPct = (value: number): string => `${value >= 0 ? "+" : "-"}${groupDi
 const signedMoney = (value: number): string => `${value >= 0 ? "+" : "-"}${money(Math.abs(value))}`
 const pad = (text: string, width: number, align: "left" | "right" = "right"): string =>
   align === "right" ? text.padStart(width) : text.padEnd(width)
-const tableRow = (cells: readonly (string | number)[], widths: readonly number[], aligns: readonly ("left" | "right")[]): string =>
-  cells.map((cell, i) => pad(String(cell), widths[i], aligns[i])).join("  ")
+const tableRow = (
+  cells: readonly (string | number)[],
+  widths: readonly number[],
+  aligns: readonly ("left" | "right")[]
+): string => cells.map((cell, i) => pad(String(cell), widths[i], aligns[i])).join("  ")
 
 function gameHours(ticks: number): number {
   return (ticks * MS_PER_STOCK_UPDATE) / 3_600_000
@@ -458,11 +466,11 @@ function printHeader(options: CliOptions, config: Partial<StockTraderConfig>): v
   console.log("=== stock trader benchmark (bitburner-src market model) ===")
   console.log(
     `market   ${sim.stocks.length} symbols | ${MS_PER_STOCK_UPDATE / 1000}s per update | 75-update cycles | ` +
-      `commission ${money(STOCK_MARKET_COMMISSION)}`,
+      `commission ${money(STOCK_MARKET_COMMISSION)}`
   )
   console.log(
     `run      ${seedLabel(options)} | capital ${money(options.capital)} | ` +
-      `${count(options.ticks)} updates (${gameHours(options.ticks).toFixed(1)}h) | BitNode ${options.bitNode}`,
+      `${count(options.ticks)} updates (${gameHours(options.ticks).toFixed(1)}h) | BitNode ${options.bitNode}`
   )
   console.log(`strategy ${buildConfigSummary(ns as never, merged)}`)
   if (options.influence > 0) {
@@ -475,7 +483,7 @@ function printWarnings(options: CliOptions, merged: StockTraderConfig): void {
   if (options.capital <= merged.moneyKeep) {
     console.log(
       `warning  capital (${money(options.capital)}) is at or below money-keep (${money(merged.moneyKeep)}); ` +
-        `the strategy cannot open positions. Raise --capital or lower --money-keep.`,
+        `the strategy cannot open positions. Raise --capital or lower --money-keep.`
     )
   }
   if (!options.marketData && options.ticks <= merged.historyTicks) {
@@ -484,7 +492,7 @@ function printWarnings(options: CliOptions, merged: StockTraderConfig): void {
         (options.ticks < 4
           ? `with ${options.ticks} update(s) it never collects enough samples, so the run stays entirely in cash.`
           : `with ${options.ticks} updates it only trades on a partial window ` +
-            `(full window reached at update ${merged.historyTicks + 1}).`),
+            `(full window reached at update ${merged.historyTicks + 1}).`)
     )
   }
   if (options.ticks < 2) {
@@ -497,23 +505,21 @@ function printRun(result: BenchResult, options: CliOptions): void {
   console.log(`net worth        ${money(result.finalNetWorth)}  (start ${money(result.capital)})`)
   console.log(`profit           ${signedMoney(result.profit)}  (${signedPct(result.returnPct)})`)
   console.log(
-    `max drawdown     -${pct(result.maxDrawdownPct)}  (${signedMoney(-result.maxDrawdown)})  peak ${money(result.peakNetWorth)}`,
+    `max drawdown     -${pct(result.maxDrawdownPct)}  (${signedMoney(-result.maxDrawdown)})  peak ${money(result.peakNetWorth)}`
   )
   console.log(`cash / positions ${money(result.finalCash)} / ${money(result.finalPositionsValue)}`)
   console.log(
     `trades           ${count(result.trades)} (${count(result.buys)} buy, ${count(result.sells)} sell, ` +
-      `${count(result.shorts)} short, ${count(result.covers)} cover)`,
+      `${count(result.shorts)} short, ${count(result.covers)} cover)`
   )
   console.log(`commission       ${money(result.commissionPaid)}`)
+  console.log(`realized / unreal ${signedMoney(result.realizedProfit)} / ${signedMoney(result.unrealizedProfit)}`)
   console.log(
-    `realized / unreal ${signedMoney(result.realizedProfit)} / ${signedMoney(result.unrealizedProfit)}`,
-  )
-  console.log(
-    `win rate         ${result.winRate === null ? "n/a" : pct(result.winRate)} of ${result.sells + result.covers} closed legs`,
+    `win rate         ${result.winRate === null ? "n/a" : pct(result.winRate)} of ${result.sells + result.covers} closed legs`
   )
   console.log(`avg hold         ${result.avgHoldTicks === null ? "n/a" : `${result.avgHoldTicks.toFixed(1)} updates`}`)
   console.log(
-    `exposure         ${pct(result.exposureAvgPct)} avg | ${pct(result.flatTickPct)} flat | ${result.avgOpenPositions.toFixed(1)} symbols avg`,
+    `exposure         ${pct(result.exposureAvgPct)} avg | ${pct(result.flatTickPct)} flat | ${result.avgOpenPositions.toFixed(1)} symbols avg`
   )
 
   const traded = result.perSymbol.filter((s) => s.trades > 0)
@@ -528,7 +534,9 @@ function printRun(result: BenchResult, options: CliOptions): void {
           : row.openShortShares > 0
             ? `S ${count(row.openShortShares)}`
             : "-"
-      console.log(`${pad(row.symbol, 6, "left")} ${pad(count(row.trades), 7)} ${pad(signedMoney(row.profit), 16)}  ${position}`)
+      console.log(
+        `${pad(row.symbol, 6, "left")} ${pad(count(row.trades), 7)} ${pad(signedMoney(row.profit), 16)}  ${position}`
+      )
     }
   }
 }
@@ -538,19 +546,15 @@ function printAggregate(results: readonly BenchResult[], label: string): void {
   console.log(`\n--- ${label} (${stats.runs} run${stats.runs === 1 ? "" : "s"}) ---`)
   console.log(
     `return  mean ${signedPct(stats.meanReturnPct)} | median ${signedPct(stats.medianReturnPct)} | ` +
-      `std ${pct(stats.stdReturnPct)} | min ${signedPct(stats.minReturnPct)} | max ${signedPct(stats.maxReturnPct)}`,
+      `std ${pct(stats.stdReturnPct)} | min ${signedPct(stats.minReturnPct)} | max ${signedPct(stats.maxReturnPct)}`
   )
-  console.log(
-    `risk    mean max drawdown -${pct(stats.meanMaxDrawdownPct)} | worst -${pct(stats.worstMaxDrawdownPct)}`,
-  )
+  console.log(`risk    mean max drawdown -${pct(stats.meanMaxDrawdownPct)} | worst -${pct(stats.worstMaxDrawdownPct)}`)
   console.log(
     `capital ${pct(stats.meanExposurePct)} of net worth in positions | ${pct(stats.meanFlatTickPct)} of ticks flat` +
-      (stats.meanTrades > 0 && stats.meanExposurePct < 0.5
-        ? "  <- share caps bind: extra time cannot compound"
-        : ""),
+      (stats.meanTrades > 0 && stats.meanExposurePct < 0.5 ? "  <- share caps bind: extra time cannot compound" : "")
   )
   console.log(
-    `churn   ${count(stats.meanTrades)} trades avg | ${money(stats.meanCommission)} commission avg | net worth ${money(stats.meanNetWorth)} avg`,
+    `churn   ${count(stats.meanTrades)} trades avg | ${money(stats.meanCommission)} commission avg | net worth ${money(stats.meanNetWorth)} avg`
   )
 }
 
@@ -569,7 +573,7 @@ function warnFeeShare(results: readonly BenchResult[]): void {
     console.log(
       `warning  commission averaged ${pct(share)} of the starting capital (${money(stats.meanCommission)}): ` +
         `at this size the run measures fee drag as much as the strategy. Use more capital, ` +
-        `fewer --max-positions, or a higher entry edge.`,
+        `fewer --max-positions, or a higher entry edge.`
     )
   }
 }
@@ -586,7 +590,7 @@ function printPaired(stats: PairedStats, better: string, baseline: string): void
   console.log(
     `\npaired  net worth ratio ${better} / ${baseline}, same seed: ${stats.wins}/${stats.runs} seeds better | ` +
       `geometric mean ${ratio(stats.geometricRatio)} (95% ${ratio(stats.lowRatio)} - ${ratio(stats.highRatio)}) | ` +
-      `median ${ratio(stats.medianRatio)}`,
+      `median ${ratio(stats.medianRatio)}`
   )
   console.log(`verdict ${verdict}`)
 }
@@ -605,8 +609,8 @@ function printSeedTable(results: readonly BenchResult[]): void {
           money(result.finalNetWorth),
         ],
         [10, 16, 9, 9, 18, 21],
-        ["right", "right", "right", "right", "right", "right"],
-      ),
+        ["right", "right", "right", "right", "right", "right"]
+      )
     )
   }
 }
@@ -631,7 +635,7 @@ function printGrid(rows: readonly GridRow[], options: CliOptions): void {
     money(row.stats.meanCommission),
   ])
   const widths = headers.map((header, i) =>
-    Math.max(header.length, 10, ...body.map((cells) => (cells[i] ?? "").length)),
+    Math.max(header.length, 10, ...body.map((cells) => (cells[i] ?? "").length))
   )
   console.log(tableRow(headers, widths, aligns))
   console.log("-".repeat(widths.reduce((a, b) => a + b, 0) + 2 * (widths.length - 1)))
@@ -686,7 +690,7 @@ function printTuneRows(report: TuneGeneration, specs: readonly StockGeneSpec[], 
     `\ngen ${report.index}/${report.generations}  best ${signedPct(leader.score.growthPct)}` +
       (leader.gain ? ` (${signedPct(Math.expm1(leader.gain.diff))} vs default)` : "") +
       `  [${report.cached} reused, ${report.evaluated} measured]` +
-      (report.improved ? "  <- new best" : ""),
+      (report.improved ? "  <- new best" : "")
   )
   console.log(tableRow(headers, widths, aligns))
   console.log("-".repeat(widths.reduce((a, b) => a + b, 0) + 2 * (widths.length - 1)))
@@ -713,21 +717,22 @@ function runTune(options: CliOptions): number {
   console.log("=== stock trader tuner (bitburner-src market model) ===")
   console.log(
     `market   ${new StockMarketSim({ seed: trainSeeds[0], cash: options.capital }).stocks.length} symbols | ` +
-      `${MS_PER_STOCK_UPDATE / 1000}s per update | 75-update cycles | commission ${money(STOCK_MARKET_COMMISSION)}`,
+      `${MS_PER_STOCK_UPDATE / 1000}s per update | 75-update cycles | commission ${money(STOCK_MARKET_COMMISSION)}`
   )
   console.log(
     `run      ${seedLabel(options)} | capital ${money(options.capital)} | ` +
-      `${count(options.ticks)} updates (${gameHours(options.ticks).toFixed(1)}h) | BitNode ${options.bitNode}`,
+      `${count(options.ticks)} updates (${gameHours(options.ticks).toFixed(1)}h) | BitNode ${options.bitNode}`
   )
   console.log(
     `search   ${options.population} genomes x ${options.generations} generations, ` +
       `${trainSeeds.length} training seed${trainSeeds.length === 1 ? "" : "s"}, ` +
-      `${tuner.validationSeeds.length} held back | search seed ${options.tuneSeed}`,
+      `${tuner.validationSeeds.length} held back | search seed ${options.tuneSeed}`
   )
   console.log(`genes    ${specs.map((spec) => `${spec.label} ${spec.min}-${spec.max}`).join(", ")}`)
   console.log(`fitness  mean log growth over the training seeds (geometric mean return), tie-break lower drawdown`)
   console.log(`mode     ${options.marketData ? "4S forecast" : "no 4S, edge from price history"}`)
-  if (merged.moneyKeep > 0) console.log(`fixed    money keep ${money(merged.moneyKeep)}, min shares ${count(merged.minShares)}`)
+  if (merged.moneyKeep > 0)
+    console.log(`fixed    money keep ${money(merged.moneyKeep)}, min shares ${count(merged.minShares)}`)
 
   const runGenome = (genome: StockGenome, seeds: readonly number[]): GenomeScore => {
     const config = tuner.config(genome, options.config)
@@ -741,7 +746,7 @@ function runTune(options: CliOptions): number {
         ownedSf8: options.ownedSf8,
         marketData: options.marketData,
         influence: options.influence,
-      }),
+      })
     )
     return scoreGenome(genomeKey(genome, specs), results)
   }
@@ -762,16 +767,16 @@ function runTune(options: CliOptions): number {
   console.log(`\nvalidated on ${count(tuner.validationSeeds.length)} held-back seeds:`)
   console.log(
     `  tuned    ${signedPct(tuned.growthPct)} +-${groupDigits(tuned.se * 100, 2)}%  ` +
-      `median ${signedPct(tuned.medianGrowthPct)}  maxDD -${pct(tuned.meanDrawdownPct)}`,
+      `median ${signedPct(tuned.medianGrowthPct)}  maxDD -${pct(tuned.meanDrawdownPct)}`
   )
   console.log(
     `  default  ${signedPct(baseline.growthPct)} +-${groupDigits(baseline.se * 100, 2)}%  ` +
-      `median ${signedPct(baseline.medianGrowthPct)}  maxDD -${pct(baseline.meanDrawdownPct)}`,
+      `median ${signedPct(baseline.medianGrowthPct)}  maxDD -${pct(baseline.meanDrawdownPct)}`
   )
   if (gain) {
     console.log(
       `  paired   ${signedPct(Math.expm1(gain.diff))} +-${groupDigits(gain.se * 100, 2)}% per seed, ` +
-        `better on ${count(gain.wins)}/${count(gain.runs)} seeds  (growth ratio ${groupDigits(ratio, 2)}x)`,
+        `better on ${count(gain.wins)}/${count(gain.runs)} seeds  (growth ratio ${groupDigits(ratio, 2)}x)`
     )
   }
   console.log(`\nbest genome: ${printGenome(best.genome, specs)}`)
@@ -821,10 +826,7 @@ function main(): number {
         const key = entry.key as string
         grid[key] = [...(grid[key] ?? []), ...entry.values]
       }
-      const configs = cartesianConfigs(
-        options.config,
-        grid as Parameters<typeof cartesianConfigs>[1],
-      )
+      const configs = cartesianConfigs(options.config, grid as Parameters<typeof cartesianConfigs>[1])
       const rows: GridRow[] = configs.map((config) => ({
         config,
         stats: aggregate(runSeeds(options, config)),
@@ -832,7 +834,13 @@ function main(): number {
       rows.sort((a, b) => b.stats.meanReturnPct - a.stats.meanReturnPct)
 
       if (options.json) {
-        console.log(JSON.stringify(rows.map((row) => ({ config: row.config, stats: row.stats })), null, 2))
+        console.log(
+          JSON.stringify(
+            rows.map((row) => ({ config: row.config, stats: row.stats })),
+            null,
+            2
+          )
+        )
       } else {
         if (!options.quiet) printHeader(options, options.config)
         printGrid(rows, options)
@@ -862,8 +870,8 @@ function main(): number {
             marketData: options.marketData,
             influence: options.influence,
           },
-          filtered,
-        ),
+          filtered
+        )
       )
     const baselineFiltered = options.baseline === "none" ? null : runHold(true)
     const baselineAll = options.baseline === "all" ? runHold(false) : null
@@ -890,8 +898,8 @@ function main(): number {
             },
           },
           null,
-          2,
-        ),
+          2
+        )
       )
       return 0
     }
@@ -903,7 +911,7 @@ function main(): number {
       for (const result of results) {
         console.log(
           `seed ${String(result.seed).padStart(10)}  ${signedPct(result.returnPct).padStart(16)}  ` +
-            `dd -${pct(result.maxDrawdownPct)}  trades ${count(result.trades).padStart(9)}  ${money(result.finalNetWorth)}`,
+            `dd -${pct(result.maxDrawdownPct)}  trades ${count(result.trades).padStart(9)}  ${money(result.finalNetWorth)}`
         )
       }
     } else if (results.length === 1) {
@@ -922,7 +930,7 @@ function main(): number {
       console.log(
         `\n${comparison.label} -> this config: mean ${signedPct(theirs.meanReturnPct)} -> ${signedPct(mine.meanReturnPct)} ` +
           `(${theirs.meanReturnPct !== 0 ? `${(mine.meanReturnPct / theirs.meanReturnPct).toFixed(2)}x` : "n/a"}), ` +
-          `trades ${count(theirs.meanTrades)} -> ${count(mine.meanTrades)}`,
+          `trades ${count(theirs.meanTrades)} -> ${count(mine.meanTrades)}`
       )
       if (results.length > 1) {
         const paired = pairResults(results, comparison.results)
@@ -935,7 +943,7 @@ function main(): number {
       console.log(
         `\nbaseline hold (filtered)  mean ${signedPct(hold.meanReturnPct)}  median ${signedPct(hold.medianReturnPct)}  ` +
           `max dd -${pct(hold.meanMaxDrawdownPct)}  trades ${count(hold.meanTrades)}  ` +
-          `(${baselineFiltered.length} seed${baselineFiltered.length === 1 ? "" : "s"})`,
+          `(${baselineFiltered.length} seed${baselineFiltered.length === 1 ? "" : "s"})`
       )
     }
     if (baselineAll) {
@@ -943,7 +951,7 @@ function main(): number {
       console.log(
         `baseline hold (all)       mean ${signedPct(hold.meanReturnPct)}  median ${signedPct(hold.medianReturnPct)}  ` +
           `max dd -${pct(hold.meanMaxDrawdownPct)}  trades ${count(hold.meanTrades)}  ` +
-          `(${baselineAll.length} seed${baselineAll.length === 1 ? "" : "s"})`,
+          `(${baselineAll.length} seed${baselineAll.length === 1 ? "" : "s"})`
       )
     }
 
@@ -958,24 +966,24 @@ function main(): number {
           bitNode: options.bitNode,
           ownedSf8: options.ownedSf8,
         },
-        slots,
+        slots
       )
       const achieved = logGrowth(results)
       console.log(
         `\nheadroom  ideal ${slots}-slot trader with no costs: ${signedPct(Math.expm1(report.top4Log))}` +
-          `   ideal 1-slot: ${signedPct(Math.expm1(report.top1Log))}`,
+          `   ideal 1-slot: ${signedPct(Math.expm1(report.top1Log))}`
       )
       console.log(
         `          this run got ${signedPct(Math.expm1(achieved))}, ` +
-          `${((achieved / report.top4Log) * 100).toFixed(1)}% of the ideal in log terms`,
+          `${((achieved / report.top4Log) * 100).toFixed(1)}% of the ideal in log terms`
       )
       console.log(
         `          mean strongest edge ${pct(report.meanMaxEdge)}/update, mean top-${slots} sum ` +
-          `${pct(report.meanTop4Edge)}/update, mean spread ${pct(report.meanSpread)}/side`,
+          `${pct(report.meanTop4Edge)}/update, mean spread ${pct(report.meanSpread)}/side`
       )
       console.log(
         `          tracking the ideal needs ${count(report.top4Changes)} swaps at that spread, ` +
-          `costing ${pct(-Math.expm1(report.trackingCostLog))} of the portfolio`,
+          `costing ${pct(-Math.expm1(report.trackingCostLog))} of the portfolio`
       )
       if (options.json) console.log(JSON.stringify({ headroom: report, achievedLogGrowth: achieved }, null, 2))
     }

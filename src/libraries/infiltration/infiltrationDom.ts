@@ -22,10 +22,7 @@ import {
   parseMinesweeperState,
   type MinesweeperPhase,
 } from "./infiltrationMinesweeper.js"
-import {
-  formatInfiltrationRunViewLines,
-  type InfiltrationRunView,
-} from "./infiltrationRunStats.js"
+import { type InfiltrationRunView } from "./infiltrationRunStats.js"
 
 export interface InfiltrationDomState {
   active: boolean
@@ -119,7 +116,10 @@ function readProgressPercent(progressRoot: Element | null | undefined): number |
 }
 
 function normalizeSymbolText(text: string): string {
-  return text.replace(/\u00a0/g, " ").trim().toUpperCase()
+  return text
+    .replace(/\u00a0/g, " ")
+    .trim()
+    .toUpperCase()
 }
 
 function readCheatCodeTask(
@@ -209,7 +209,14 @@ function readMinesweeperTask(
   taskRoot: Element
 ): Pick<
   InfiltrationDomState,
-  "taskTitle" | "assignmentLines" | "assignmentMirrored" | "minesPhase" | "mineGridCols" | "mineIndices" | "mineRemaining" | "mineCursorIndex"
+  | "taskTitle"
+  | "assignmentLines"
+  | "assignmentMirrored"
+  | "minesPhase"
+  | "mineGridCols"
+  | "mineIndices"
+  | "mineRemaining"
+  | "mineCursorIndex"
 > {
   const taskTitle = taskRoot.querySelector("h4")?.textContent?.trim() ?? ""
   const parsed = parseMinesweeperState(taskRoot, taskTitle)
@@ -296,7 +303,7 @@ function readMatchSymbolsTask(
     const cells = gridRoot.querySelectorAll(":scope > p")
     const classNames: string[] = []
 
-    cells.forEach((cell, index) => {
+    cells.forEach((cell) => {
       symbolGrid.push(normalizeSymbolText(cell.textContent ?? ""))
       classNames.push(cell.className)
     })
@@ -331,7 +338,9 @@ function readMatchSymbolsTask(
   }
 }
 
-function readTaskArea(taskRoot: Element | null | undefined): Pick<
+function readTaskArea(
+  taskRoot: Element | null | undefined
+): Pick<
   InfiltrationDomState,
   "taskTitle" | "assignmentLines" | "assignmentMirrored" | "symbolTargets" | "symbolGrid" | "symbolCursorIndex"
 > {
@@ -429,10 +438,7 @@ export function readInfiltrationDomState(): InfiltrationDomState {
   }
 }
 
-function formatMinigameSection(
-  state: InfiltrationDomState,
-  extras?: InfiltrationDomViewExtras
-): string[] {
+function formatMinigameSection(state: InfiltrationDomState, extras?: InfiltrationDomViewExtras): string[] {
   const lines: string[] = ["--- Minigame ---", "Status: Active", ""]
 
   if (state.levelText) {
@@ -560,9 +566,7 @@ function formatStateText(state: InfiltrationDomState, extras?: InfiltrationDomVi
   }
 
   if (lines.length === 0) {
-    return showMinigame && !state.active
-      ? "Waiting for infiltration...\n"
-      : "Waiting for infiltration run...\n"
+    return showMinigame && !state.active ? "Waiting for infiltration...\n" : "Waiting for infiltration run...\n"
   }
 
   return lines.join("\n")
@@ -682,11 +686,7 @@ export function canSolveInfiltrationTask(state: InfiltrationDomState): boolean {
   }
 
   if (isMinesweeperTask(title)) {
-    return (
-      state.minesPhase === "mark" &&
-      (state.mineRemaining?.length ?? 0) > 0 &&
-      (state.mineIndices?.length ?? 0) > 0
-    )
+    return state.minesPhase === "mark" && (state.mineRemaining?.length ?? 0) > 0 && (state.mineIndices?.length ?? 0) > 0
   }
 
   return state.assignmentLines.length > 0

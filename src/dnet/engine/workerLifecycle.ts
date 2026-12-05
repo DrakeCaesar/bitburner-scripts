@@ -18,13 +18,7 @@ export function workerHosts(ns: NS, registry: DarknetRegistry, dnet?: DnetApi): 
   return [...hosts]
 }
 
-function killWorkersOnHost(
-  ns: NS,
-  dnet: DnetApi,
-  registry: DarknetRegistry,
-  host: string,
-  masterHost: string,
-): void {
+function killWorkersOnHost(ns: NS, dnet: DnetApi, registry: DarknetRegistry, host: string, masterHost: string): void {
   if (host !== masterHost) {
     const password = registry.servers[host]?.password
     if (password) tryConnect(dnet, host, password)
@@ -45,11 +39,7 @@ export function killAllWorkersSync(ns: NS, dnet: DnetApi, registry: DarknetRegis
 }
 
 /** scriptKill dnet/worker/main.js on every candidate host, then wait for exit. */
-export async function killAllWorkers(
-  ns: NS,
-  dnet: DnetApi,
-  registry: DarknetRegistry,
-): Promise<void> {
+export async function killAllWorkers(ns: NS, dnet: DnetApi, registry: DarknetRegistry): Promise<void> {
   killAllWorkersSync(ns, dnet, registry)
   await ns.sleep(500)
 }

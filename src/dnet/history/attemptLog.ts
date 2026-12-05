@@ -40,7 +40,7 @@ export class AttemptLog {
     solverId: string,
     modelId: string,
     note: string,
-    kind: AttemptKind = "note",
+    kind: AttemptKind = "note"
   ): void {
     this.append({ host, session, kind, solverId, modelId, note })
   }

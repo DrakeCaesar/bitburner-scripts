@@ -21,11 +21,7 @@ async function copyStasisScript(ns: NS, target: string, source = "home"): Promis
   return false
 }
 
-export async function runStasisCommand(
-  ns: NS,
-  dnet: WorkerDnetApi,
-  replyPort: number,
-): Promise<void> {
+export async function runStasisCommand(ns: NS, dnet: WorkerDnetApi, replyPort: number): Promise<void> {
   const workerHost = ns.getHostname()
 
   const writeResult = (success: boolean, message?: string): void => {

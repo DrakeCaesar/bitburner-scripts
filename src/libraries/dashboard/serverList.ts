@@ -1,4 +1,4 @@
-import { NS } from "@ns"
+import { NS, Server } from "@ns"
 import { crawl, isDarknetServer } from "../crawl"
 import { createStandardContainer, FloatingWindow } from "../floatingWindow"
 import { isAtMinSecurity } from "../removeSecurity.js"
@@ -13,7 +13,7 @@ function formatServerListSecurity(ns: NS, hostname: string): string {
 }
 
 interface ServerListWindow {
-  window: any
+  window: FloatingWindow
   container: HTMLElement
 }
 
@@ -82,7 +82,7 @@ function tFormat(time: number = 0): { html: string; length: number } {
   }
 }
 
-export function updateServerList(ns: NS, containerDiv: HTMLElement, primaryColor: string): void {
+export function updateServerList(ns: NS, containerDiv: HTMLElement, _primaryColor: string): void {
   const knownServers = new Set(crawl(ns))
   if (ns.hasTorRouter()) {
     knownServers.add("darkweb")
@@ -90,7 +90,7 @@ export function updateServerList(ns: NS, containerDiv: HTMLElement, primaryColor
   const player = ns.getPlayer()
 
   // Build server data with nuking
-  let items = new Map<string, { level: number | null; server: any }>()
+  let items = new Map<string, { level: number | null; server: Server }>()
   for (const key of knownServers) {
     if (!key.includes("node") && !key.includes("hacknet") && key !== "home") {
       const level = isDarknetServer(key) ? null : ns.getServerRequiredHackingLevel(key)

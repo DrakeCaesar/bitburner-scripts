@@ -29,13 +29,9 @@ interface FormulasDnet {
     serverDetails: FormulasServerDetails,
     threads?: number,
     player?: unknown,
-    correctCharactersInPassword?: number,
+    correctCharactersInPassword?: number
   ): number
-  getHeartbleedTime(
-    serverDetails: FormulasServerDetails,
-    threads?: number,
-    player?: unknown,
-  ): number
+  getHeartbleedTime(serverDetails: FormulasServerDetails, threads?: number, player?: unknown): number
 }
 
 function formulasDnet(ns: NS): FormulasDnet | null {

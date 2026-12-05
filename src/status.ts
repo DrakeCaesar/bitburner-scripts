@@ -80,15 +80,21 @@ export async function main(ns: NS): Promise<void> {
   ns.tprint(`Source files: ${formatSourceFiles(resetInfo.ownedSF)}`)
   ns.tprint(`BitNode options: ${formatActiveBitNodeOptions(resetInfo.bitNodeOptions)}`)
   ns.tprint("")
-  ns.tprint(`Last BitNode reset: ${formatTimestamp(resetInfo.lastNodeReset)} (${formatDuration(now - resetInfo.lastNodeReset)} ago)`)
-  ns.tprint(`Last aug install: ${formatTimestamp(resetInfo.lastAugReset)} (${formatDuration(now - resetInfo.lastAugReset)} ago)`)
+  ns.tprint(
+    `Last BitNode reset: ${formatTimestamp(resetInfo.lastNodeReset)} (${formatDuration(now - resetInfo.lastNodeReset)} ago)`
+  )
+  ns.tprint(
+    `Last aug install: ${formatTimestamp(resetInfo.lastAugReset)} (${formatDuration(now - resetInfo.lastAugReset)} ago)`
+  )
   ns.tprint(`Total playtime (all BNs): ${formatDuration(player.totalPlaytime)}`)
   ns.tprint("")
   ns.tprint(`Money: $${ns.format.number(player.money)}`)
   ns.tprint(`Hacking level: ${player.skills.hacking}`)
   ns.tprint(`Location: ${player.location} (${player.city})`)
   ns.tprint(`Home RAM: ${ns.format.ram(homeRam)} (${homeCores} core${homeCores === 1 ? "" : "s"})`)
-  ns.tprint(`Factions: ${player.factions.length}${player.factions.length > 0 ? ` — ${player.factions.join(", ")}` : ""}`)
+  ns.tprint(
+    `Factions: ${player.factions.length}${player.factions.length > 0 ? ` — ${player.factions.join(", ")}` : ""}`
+  )
   ns.tprint(`Jobs: ${jobs.length > 0 ? jobs.map(([company, title]) => `${title} @ ${company}`).join(", ") : "none"}`)
   ns.tprint(`Augmentations installed: ${resetInfo.ownedAugs.size}`)
   ns.tprint(`Karma: ${ns.format.number(player.karma)}`)

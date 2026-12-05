@@ -16,12 +16,7 @@ import { DARKNET_LORE_FILE } from "../files/categorize.js"
 import type { DarknetLoreStore } from "../files/archive.js"
 import type { CacheOpenRecord } from "../files/types.js"
 import { applyWorkerFileMessage, createLoreStore, pollLorePort } from "./fileIntel.js"
-import {
-  loadDarknetRegistry,
-  RegistryStore,
-  syncRegistryPasswords,
-  type DarknetRegistry,
-} from "../registry.js"
+import { loadDarknetRegistry, RegistryStore, syncRegistryPasswords, type DarknetRegistry } from "../registry.js"
 import { getServerDetails, readStasisSnapshot, stasisLinkedHosts, tryConnect } from "../api/server.js"
 import {
   isTargetAuthed,
@@ -32,18 +27,25 @@ import {
   markTargetSessionLost,
   syncAllTargetAuthState,
 } from "./targetState.js"
-import {
-  dispatchSessionRestore,
-  enqueueSelfSessionRestoreFromProbe,
-  SessionRestoreQueue,
-} from "./sessionRestore.js"
+import { dispatchSessionRestore, enqueueSelfSessionRestoreFromProbe, SessionRestoreQueue } from "./sessionRestore.js"
 import { AttemptLog } from "../history/attemptLog.js"
 import { DeadlineArchive } from "../history/deadlineArchive.js"
 import { MasterActionLog } from "../history/masterActionLog.js"
 import { SessionArchive } from "../history/sessionArchive.js"
 import { PortPool, WorkerPool, type ManagedWorker } from "../pool/workers.js"
-import { lookupSolver, lookupSolverForTarget, solverKey, solverWorkerKey, solverWorkerKeyForTarget } from "../solvers/registry.js"
-import { createSolverBridge, SolverWorkerFatalError, solverWorkerFailureReason, type SolverBridge } from "../solvers/solverBridge.js"
+import {
+  lookupSolver,
+  lookupSolverForTarget,
+  solverKey,
+  solverWorkerKey,
+  solverWorkerKeyForTarget,
+} from "../solvers/registry.js"
+import {
+  createSolverBridge,
+  SolverWorkerFatalError,
+  solverWorkerFailureReason,
+  type SolverBridge,
+} from "../solvers/solverBridge.js"
 import type { SolverState } from "../solvers/types.js"
 import type {
   AuthTarget,
@@ -63,11 +65,7 @@ import {
   type WorkerCommandPayload,
   type WorkerResponse,
 } from "../worker/protocol.js"
-import {
-  canSpawnWorker,
-  needsRealloc,
-  readHostRam,
-} from "./memoryPlan.js"
+import { canSpawnWorker, needsRealloc, readHostRam } from "./memoryPlan.js"
 import { copyWorkerFiles, describeWorkerExecFailure } from "../worker/deploy.js"
 import { ensureMutationWatcher, MutationSync } from "./mutationSync.js"
 import { bootstrapStasisLinkedWorkers } from "./stasisBootstrap.js"
@@ -75,7 +73,15 @@ import { dispatchLabyrinthStasis } from "./labyrinthStasis.js"
 import { dispatchIdleMaintenance, IdleMaintenanceGate } from "./idleMaintenance.js"
 import { handleStaleTopologyFailure } from "./topologyFailure.js"
 import { dispatchLabyrinth, snapshotLabyrinths } from "./labyrinthDispatch.js"
-import { applyLabreport, applyLabradar, clearLabyrinthPending, labyrinthPendingMatches, markRadarBucket, pruneLabyrinthWorker, type LabyrinthState } from "../solvers/labyrinth.js"
+import {
+  applyLabreport,
+  applyLabradar,
+  clearLabyrinthPending,
+  labyrinthPendingMatches,
+  markRadarBucket,
+  pruneLabyrinthWorker,
+  type LabyrinthState,
+} from "../solvers/labyrinth.js"
 import { clearDnetGlobalPorts, clearWorkerPortPair } from "./ports.js"
 import { killAllWorkers, killAllWorkersSync } from "./workerLifecycle.js"
 import {
@@ -94,7 +100,7 @@ function markSolverWorkerFailure(
   target: AuthTarget,
   err: SolverWorkerFatalError,
   attemptLog: AttemptLog,
-  solverBridge: SolverBridge,
+  solverBridge: SolverBridge
 ): void {
   solverBridge.resetWorker()
 
@@ -129,12 +135,7 @@ function markSolverWorkerFailure(
   })
 }
 
-function shutdownWorkers(
-  ns: NS,
-  workerPool: WorkerPool,
-  dnet: DnetApi,
-  registry: DarknetRegistry,
-): void {
+function shutdownWorkers(ns: NS, workerPool: WorkerPool, dnet: DnetApi, registry: DarknetRegistry): void {
   for (const wi of workerPool.workers.values()) {
     if (wi.commandPort <= 0) continue
     try {
@@ -202,17 +203,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
   masterLog.append("startup", "ports cleared, mutation watcher started")
 
   syncRegistryPasswords(dnet, registry, passwords, targets, tryConnect)
-  await bootstrapStasisLinkedWorkers(
-    ns,
-    dnet,
-    sessionId,
-    registry,
-    passwords,
-    targets,
-    workerPool,
-    portPool,
-    masterLog,
-  )
+  await bootstrapStasisLinkedWorkers(ns, dnet, sessionId, registry, passwords, targets, workerPool, portPool, masterLog)
 
   if (!workerPool.workers.has(DARKWEB)) {
     await authDarkweb(dnet)
@@ -284,7 +275,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
       sessionArchive,
       dispatchCtx,
       idleMaintenanceGate,
-      solverBridge,
+      solverBridge
     )
     pollLorePort(ns, LORE_PORT, loreStore, DARKNET_LORE_FILE)
     syncRegistryPasswords(dnet, registry, passwords, targets, tryConnect)
@@ -302,9 +293,19 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
       sessionArchive,
       idleMaintenanceGate,
       deadlineArchive,
-      sessionRestoreQueue,
+      sessionRestoreQueue
     )
-    pruneWorkers(ns, workerPool, portPool, targets, pendingSpawns, spawnPlans, masterLog, idleMaintenanceGate, deadlineArchive)
+    pruneWorkers(
+      ns,
+      workerPool,
+      portPool,
+      targets,
+      pendingSpawns,
+      spawnPlans,
+      masterLog,
+      idleMaintenanceGate,
+      deadlineArchive
+    )
     mutationSync.tick(ns, workerPool, targets, (ts) => {
       masterLog.append("sync", `mutation ${ts} (background probes)`)
     })
@@ -327,7 +328,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
       targets,
       passwords,
       (wi) => isWorkerAlive(ns, wi),
-      (wi) => sendCommand(ns, wi, { type: "stasis" }, masterLog, dispatchCtx),
+      (wi) => sendCommand(ns, wi, { type: "stasis" }, masterLog, dispatchCtx)
     )
     spawnWorkers(
       ns,
@@ -340,7 +341,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
       dnet,
       passwords,
       masterLog,
-      dispatchCtx,
+      dispatchCtx
     )
     await dispatchGuesses(
       ns,
@@ -352,7 +353,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
       sessionArchive,
       masterLog,
       dispatchCtx,
-      solverBridge,
+      solverBridge
     )
     dispatchP1Reallocs(
       ns,
@@ -365,7 +366,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
       dnet,
       passwords,
       masterLog,
-      dispatchCtx,
+      dispatchCtx
     )
     dispatchP2Reallocs(ns, dnet, workerPool, masterLog, dispatchCtx)
     dispatchLabyrinth({
@@ -390,7 +391,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
       idleMaintenanceGate,
       (wi) => sendCommand(ns, wi, { type: "probe" }, masterLog, dispatchCtx),
       (wi, payload) => sendCommand(ns, wi, payload, masterLog, dispatchCtx),
-      mutationSync,
+      mutationSync
     )
     dispatchP3Reallocs(ns, dnet, workerPool, masterLog, dispatchCtx)
 
@@ -406,8 +407,8 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
         mutationPort,
         loopAt,
         dnet,
-        deadlineArchive,
-      ),
+        deadlineArchive
+      )
     )
     registryStore.flush(ns)
     await ns.sleep(LOOP_INTERVAL_MS)
@@ -436,7 +437,7 @@ function buildSnapshot(
   mutationPort: { raw: string; ts: number | null },
   loopAt: number,
   dnet: DnetApi,
-  deadlineArchive: DeadlineArchive,
+  deadlineArchive: DeadlineArchive
 ): CrawlSnapshot {
   const all = [...targets.values()]
   const count = (s: TargetStatus) => all.filter((t) => t.status === s).length
@@ -470,7 +471,7 @@ function buildSnapshot(
         lastReply: w.lastReply,
         freeRam: w.freeRam,
         blockedRam: w.blockedRam,
-      }),
+      })
     ),
     stasis: readStasisSnapshot(dnet),
     labyrinths: snapshotLabyrinths(targets),
@@ -486,11 +487,7 @@ function buildSnapshot(
   }
 }
 
-function finishUrgentProbe(
-  workerHost: string,
-  targets: Map<string, AuthTarget>,
-  urgentProbeHosts: Set<string>,
-): void {
+function finishUrgentProbe(workerHost: string, targets: Map<string, AuthTarget>, urgentProbeHosts: Set<string>): void {
   if (!urgentProbeHosts.delete(workerHost)) return
   for (const target of targets.values()) {
     if (!target.awaitProbeAfter || target.awaitProbeWorker !== workerHost) continue
@@ -510,7 +507,7 @@ function invalidateKnownPassword(
   targets: Map<string, AuthTarget>,
   sessionArchive: SessionArchive,
   attemptLog: AttemptLog,
-  host: string,
+  host: string
 ): void {
   passwords.delete(host)
   registryStore.clearPassword(host)
@@ -574,7 +571,7 @@ async function drainReplies(
   sessionArchive: SessionArchive,
   dispatchCtx: WorkerDispatchCtx,
   idleMaintenanceGate: IdleMaintenanceGate,
-  solverBridge: SolverBridge,
+  solverBridge: SolverBridge
 ): Promise<void> {
   for (const wi of [...workerPool.workers.values()]) {
     if (wi.commandPort <= 0) continue
@@ -598,12 +595,7 @@ async function drainReplies(
         case "deadline":
           wi.idle = false
           wi.commandDeadlineAt = msg.deadlineAt
-          dispatchCtx.deadlineArchive.onWorkerDeadline(
-            msg.workerHost,
-            Date.now(),
-            msg.deadlineAt,
-            msg.commandType,
-          )
+          dispatchCtx.deadlineArchive.onWorkerDeadline(msg.workerHost, Date.now(), msg.deadlineAt, msg.commandType)
           break
         case "probeResult":
           completeTrackedCommand(dispatchCtx, msg.workerHost)
@@ -628,14 +620,14 @@ async function drainReplies(
             dnet,
             attemptLog,
             sessionArchive,
-            dispatchCtx.sessionRestoreQueue,
+            dispatchCtx.sessionRestoreQueue
           )
           enqueueSelfSessionRestoreFromProbe(
             dispatchCtx.sessionRestoreQueue,
             msg.workerHost,
             msg.selfHasSession,
             targets,
-            passwords,
+            passwords
           )
           mutationSync.markWorkerProbed(msg.workerHost, workerPool, ns)
           finishUrgentProbe(msg.workerHost, targets, urgentProbeHosts)
@@ -673,7 +665,7 @@ async function drainReplies(
               workerPool,
               targets,
               urgentProbeHosts,
-              idleMaintenanceGate,
+              idleMaintenanceGate
             )
           } else if (!msg.success && msg.message === "auth failed") {
             invalidateKnownPassword(
@@ -683,7 +675,7 @@ async function drainReplies(
               targets,
               sessionArchive,
               attemptLog,
-              msg.target,
+              msg.target
             )
           }
           break
@@ -702,7 +694,7 @@ async function drainReplies(
             urgentProbeHosts,
             solverBridge,
             fileIntelCtx.registryStore,
-            idleMaintenanceGate,
+            idleMaintenanceGate
           )
           break
         case "heartbleedResult":
@@ -741,9 +733,7 @@ async function drainReplies(
             modelId: "-",
             workerHost: wi.host,
             success: msg.success,
-            note: msg.success
-              ? `migrate ${msg.target}`
-              : `migrate failed${msg.message ? `: ${msg.message}` : ""}`,
+            note: msg.success ? `migrate ${msg.target}` : `migrate failed${msg.message ? `: ${msg.message}` : ""}`,
             message: msg.message,
           })
           if (!msg.success && isStaleTopologyFailure(msg.message)) {
@@ -753,7 +743,7 @@ async function drainReplies(
               workerPool,
               targets,
               urgentProbeHosts,
-              idleMaintenanceGate,
+              idleMaintenanceGate
             )
           }
           break
@@ -770,7 +760,7 @@ async function drainReplies(
             workerHost: msg.workerHost,
             success: msg.success,
             note: msg.success ? "stasis linked" : "stasis",
-            message: msg.success ? undefined : msg.message ?? "unknown failure",
+            message: msg.success ? undefined : (msg.message ?? "unknown failure"),
           })
           break
         case "labreportResult":
@@ -813,7 +803,7 @@ async function drainReplies(
               workerPool,
               targets,
               urgentProbeHosts,
-              idleMaintenanceGate,
+              idleMaintenanceGate
             )
           } else if (msg.message === "auth failed") {
             invalidateKnownPassword(
@@ -823,7 +813,7 @@ async function drainReplies(
               targets,
               sessionArchive,
               attemptLog,
-              msg.target,
+              msg.target
             )
           }
           break
@@ -838,7 +828,7 @@ function noteHost(
   host: string,
   viaWorker: string,
   passwords: Map<string, string>,
-  sessionArchive: SessionArchive,
+  sessionArchive: SessionArchive
 ): void {
   if (host === DARKWEB) return
   const details = getServerDetails(dnet, host)
@@ -847,11 +837,7 @@ function noteHost(
   let target = targets.get(host)
   if (!target) {
     const status: TargetStatus =
-      details.modelId === LABYRINTH_MODEL
-        ? "queued"
-        : details.hasSession
-          ? "solved"
-          : "queued"
+      details.modelId === LABYRINTH_MODEL ? "queued" : details.hasSession ? "solved" : "queued"
     target = {
       host,
       modelId: details.modelId,
@@ -897,7 +883,7 @@ async function processQueuedTargets(
   sessionArchive: SessionArchive,
   dnet: DnetApi,
   passwords: Map<string, string>,
-  solverBridge: SolverBridge,
+  solverBridge: SolverBridge
 ): Promise<void> {
   for (const target of targets.values()) {
     if (target.status !== "queued") continue
@@ -921,7 +907,7 @@ async function startAuthSession(
   sessionArchive: SessionArchive,
   dnet: DnetApi,
   passwords: Map<string, string>,
-  solverBridge: SolverBridge,
+  solverBridge: SolverBridge
 ): Promise<void> {
   if (isTargetAuthed(target, dnet, passwords)) {
     markTargetAuthed(target, dnet, { passwords, sessionArchive })
@@ -998,15 +984,13 @@ async function startAuthSession(
 function onLabreportResult(
   msg: Extract<WorkerResponse, { type: "labreportResult" }>,
   targets: Map<string, AuthTarget>,
-  attemptLog: AttemptLog,
+  attemptLog: AttemptLog
 ): void {
   const target = targets.get(msg.target)
   if (!target) return
 
   const lab =
-    target.solverState != null && typeof target.solverState === "object"
-      ? (target.solverState as LabyrinthState)
-      : null
+    target.solverState != null && typeof target.solverState === "object" ? (target.solverState as LabyrinthState) : null
   if (lab?.type === "labyrinth") {
     const pendingMatch = labyrinthPendingMatches(lab, msg.workerHost, "labreport")
     if (pendingMatch) {
@@ -1090,15 +1074,13 @@ function onLabreportResult(
 function onLabradarResult(
   msg: Extract<WorkerResponse, { type: "labradarResult" }>,
   targets: Map<string, AuthTarget>,
-  attemptLog: AttemptLog,
+  attemptLog: AttemptLog
 ): void {
   const target = targets.get(msg.target)
   if (!target) return
 
   const lab =
-    target.solverState != null && typeof target.solverState === "object"
-      ? (target.solverState as LabyrinthState)
-      : null
+    target.solverState != null && typeof target.solverState === "object" ? (target.solverState as LabyrinthState) : null
 
   if (lab?.type === "labyrinth") {
     const pendingMatch = labyrinthPendingMatches(lab, msg.workerHost, "labradar")
@@ -1182,15 +1164,13 @@ async function onAuthResult(
   urgentProbeHosts: Set<string>,
   solverBridge: SolverBridge,
   registryStore: RegistryStore,
-  idleMaintenanceGate: IdleMaintenanceGate,
+  idleMaintenanceGate: IdleMaintenanceGate
 ): Promise<void> {
   const target = targets.get(msg.target)
   if (!target) return
 
   const lab =
-    target.modelId === LABYRINTH_MODEL &&
-    target.solverState != null &&
-    typeof target.solverState === "object"
+    target.modelId === LABYRINTH_MODEL && target.solverState != null && typeof target.solverState === "object"
       ? (target.solverState as LabyrinthState)
       : null
 
@@ -1249,21 +1229,12 @@ async function onAuthResult(
     if (lab?.type === "labyrinth") {
       pruneLabyrinthWorker(lab, msg.workerHost)
     }
-    if (
-      markBlockedOnWorker(target, dnet, passwords, "neighbor link lost", sessionArchive)
-    ) {
+    if (markBlockedOnWorker(target, dnet, passwords, "neighbor link lost", sessionArchive)) {
       return
     }
     target.awaitProbeAfter = true
     target.awaitProbeWorker = msg.workerHost
-    handleStaleTopologyFailure(
-      msg.workerHost,
-      msg.target,
-      workerPool,
-      targets,
-      urgentProbeHosts,
-      idleMaintenanceGate,
-    )
+    handleStaleTopologyFailure(msg.workerHost, msg.target, workerPool, targets, urgentProbeHosts, idleMaintenanceGate)
     return
   }
 
@@ -1277,8 +1248,7 @@ async function onAuthResult(
   target.guessCount += 1
 
   if (msg.success) {
-    const password =
-      target.modelId === LABYRINTH_MODEL ? msg.feedback ?? msg.guess : msg.guess
+    const password = target.modelId === LABYRINTH_MODEL ? (msg.feedback ?? msg.guess) : msg.guess
     const solvedAt = Date.now()
     passwords.set(target.host, password)
     registryStore.recordServerPassword(target.host, password, solvedAt)
@@ -1310,9 +1280,7 @@ async function onAuthResult(
     return
   }
 
-  const ctx = details
-    ? { target: target.host, details, workerHost: msg.workerHost || undefined }
-    : undefined
+  const ctx = details ? { target: target.host, details, workerHost: msg.workerHost || undefined } : undefined
   const failResult = { success: false, feedback: msg.feedback, message: msg.message, code: msg.code }
   const workerKey = solverWorkerKeyForTarget(target, details)
   try {
@@ -1329,7 +1297,7 @@ async function onAuthResult(
           session: target.session,
           solverId: target.solverId ?? undefined,
           feedback: msg.feedback,
-        },
+        }
       )
     } else {
       target.solverState = solverBridge.applyResultInline(
@@ -1338,7 +1306,7 @@ async function onAuthResult(
         target.solverState as SolverState,
         msg.guess,
         failResult,
-        ctx,
+        ctx
       )
     }
   } catch (err) {
@@ -1371,7 +1339,7 @@ async function onHeartbleedResult(
   targets: Map<string, AuthTarget>,
   attemptLog: AttemptLog,
   dnet: DnetApi,
-  solverBridge: SolverBridge,
+  solverBridge: SolverBridge
 ): Promise<void> {
   const target = targets.get(msg.target)
   if (!target) return
@@ -1400,13 +1368,13 @@ async function onHeartbleedResult(
             modelId: target.modelId,
             session: target.session,
             solverId: target.solverId ?? undefined,
-          },
+          }
         )
       } else if (workerKey) {
         target.solverState = solverBridge.applyHeartbleedInline(
           workerKey,
           target.solverState as SolverState,
-          msg.logEntries,
+          msg.logEntries
         )
       } else {
         target.solverState = solver.applyHeartbleed(target.solverState as SolverState, msg.logEntries)
@@ -1464,7 +1432,7 @@ function dispatchUrgentProbes(
   workerPool: WorkerPool,
   urgentProbeHosts: Set<string>,
   masterLog: MasterActionLog,
-  ctx: WorkerDispatchCtx,
+  ctx: WorkerDispatchCtx
 ): void {
   for (const host of [...urgentProbeHosts]) {
     const wi = workerPool.workers.get(host)
@@ -1483,7 +1451,7 @@ function dispatchBackgroundProbes(
   mutationSync: MutationSync,
   urgentProbeHosts: Set<string>,
   masterLog: MasterActionLog,
-  ctx: WorkerDispatchCtx,
+  ctx: WorkerDispatchCtx
 ): void {
   for (const wi of workerPool.workers.values()) {
     if (!wi.idle || wi.commandPort <= 0) continue
@@ -1498,7 +1466,7 @@ function dispatchP2Reallocs(
   dnet: DnetApi,
   workerPool: WorkerPool,
   masterLog: MasterActionLog,
-  ctx: WorkerDispatchCtx,
+  ctx: WorkerDispatchCtx
 ): void {
   if (!dnet.memoryReallocation || !dnet.getBlockedRam) return
 
@@ -1515,7 +1483,7 @@ function dispatchP3Reallocs(
   dnet: DnetApi,
   workerPool: WorkerPool,
   masterLog: MasterActionLog,
-  ctx: WorkerDispatchCtx,
+  ctx: WorkerDispatchCtx
 ): void {
   if (!dnet.memoryReallocation || !dnet.getBlockedRam) return
 
@@ -1539,7 +1507,7 @@ function dispatchP1Reallocs(
   dnet: DnetApi,
   passwords: Map<string, string>,
   masterLog: MasterActionLog,
-  ctx: WorkerDispatchCtx,
+  ctx: WorkerDispatchCtx
 ): void {
   if (!dnet.memoryReallocation || !dnet.getBlockedRam) return
 
@@ -1580,7 +1548,7 @@ function dispatchP1Reallocs(
       if (pinned?.idle && pinned.commandPort > 0) return 1
       return spawnParentsFor(target.host).length
     },
-    ({ target }) => target.host,
+    ({ target }) => target.host
   )
   const batchKeys = sorted.map(({ target }) => target.host)
 
@@ -1590,12 +1558,7 @@ function dispatchP1Reallocs(
     const parent =
       pinned?.idle && pinned.commandPort > 0
         ? pinned
-        : pickLeastBlockingWorker(
-            target.host,
-            spawnParentsFor(target.host),
-            batchKeys,
-            spawnParentsFor,
-          )
+        : pickLeastBlockingWorker(target.host, spawnParentsFor(target.host), batchKeys, spawnParentsFor)
     if (!parent?.idle || parent.commandPort <= 0) continue
 
     if (!existingPlan) {
@@ -1609,15 +1572,7 @@ function dispatchP1Reallocs(
       })
     }
 
-    if (
-      !sendCommand(
-        ns,
-        parent,
-        { type: "realloc", host: target.host, priority: 1 },
-        masterLog,
-        ctx,
-      )
-    ) {
+    if (!sendCommand(ns, parent, { type: "realloc", host: target.host, priority: 1 }, masterLog, ctx)) {
       abortSpawnPlan(target.host, spawnPlans, pendingSpawns, workerPool, portPool, ns)
     }
   }
@@ -1633,7 +1588,7 @@ async function dispatchGuesses(
   sessionArchive: SessionArchive,
   masterLog: MasterActionLog,
   ctx: WorkerDispatchCtx,
-  solverBridge: SolverBridge,
+  solverBridge: SolverBridge
 ): Promise<void> {
   type Candidate = { target: AuthTarget; details: ServerDetails }
   const candidates: Candidate[] = []
@@ -1671,17 +1626,12 @@ async function dispatchGuesses(
   const sorted = sortByWorkerScarcity(
     candidates,
     ({ target }) => authWorkersFor(target.host).length,
-    ({ target }) => target.host,
+    ({ target }) => target.host
   )
   const batchKeys = sorted.map(({ target }) => target.host)
 
   for (const { target, details } of sorted) {
-    const wi = pickLeastBlockingWorker(
-      target.host,
-      authWorkersFor(target.host),
-      batchKeys,
-      authWorkersFor,
-    )
+    const wi = pickLeastBlockingWorker(target.host, authWorkersFor(target.host), batchKeys, authWorkersFor)
     if (!wi) {
       if (markBlockedOnWorker(target, dnet, passwords, "no auth worker", sessionArchive)) continue
       continue
@@ -1702,7 +1652,7 @@ async function dispatchGuesses(
           modelId: target.modelId,
           session: target.session,
           solverId: target.solverId ?? undefined,
-        },
+        }
       )
       state = result.state
       next = result.guess
@@ -1746,7 +1696,7 @@ async function dispatchGuesses(
           detail: next.detail,
         },
         masterLog,
-        ctx,
+        ctx
       )
     ) {
       if (markBlockedOnWorker(target, dnet, passwords, "auth send failed", sessionArchive)) continue
@@ -1784,7 +1734,7 @@ function spawnWorkers(
   dnet: DnetApi,
   passwords: Map<string, string>,
   masterLog: MasterActionLog,
-  ctx: WorkerDispatchCtx,
+  ctx: WorkerDispatchCtx
 ): void {
   const linked = stasisLinkedHosts(dnet)
 
@@ -1793,7 +1743,18 @@ function spawnWorkers(
     if (!workerPool.workers.has(target.host)) continue
     const wi = workerPool.workers.get(target.host)!
     if (isWorkerAlive(ns, wi)) continue
-    dropWorker(ns, target.host, workerPool, portPool, pendingSpawns, spawnPlans, masterLog, "dead", ctx.idleMaintenanceGate, ctx.deadlineArchive)
+    dropWorker(
+      ns,
+      target.host,
+      workerPool,
+      portPool,
+      pendingSpawns,
+      spawnPlans,
+      masterLog,
+      "dead",
+      ctx.idleMaintenanceGate,
+      ctx.deadlineArchive
+    )
   }
 
   type Candidate = { target: AuthTarget; existingPlan: SpawnPlan | undefined }
@@ -1818,8 +1779,7 @@ function spawnWorkers(
     candidates.push({ target, existingPlan: spawnPlans.get(target.host) })
   }
 
-  const spawnParentsFor = (host: string) =>
-    availableSpawnParents(workerPool, host, new Set(), { stasisLinked: linked })
+  const spawnParentsFor = (host: string) => availableSpawnParents(workerPool, host, new Set(), { stasisLinked: linked })
   const sorted = sortByWorkerScarcity(
     candidates,
     ({ target, existingPlan }) => {
@@ -1827,7 +1787,7 @@ function spawnWorkers(
       if (pinned?.idle && pinned.commandPort > 0) return 1
       return spawnParentsFor(target.host).length
     },
-    ({ target }) => target.host,
+    ({ target }) => target.host
   )
   const batchKeys = sorted.map(({ target }) => target.host)
 
@@ -1839,12 +1799,7 @@ function spawnWorkers(
     const parent =
       pinned?.idle && pinned.commandPort > 0
         ? pinned
-        : pickLeastBlockingWorker(
-            target.host,
-            spawnParentsFor(target.host),
-            batchKeys,
-            spawnParentsFor,
-          )
+        : pickLeastBlockingWorker(target.host, spawnParentsFor(target.host), batchKeys, spawnParentsFor)
     if (!parent?.idle || parent.commandPort <= 0) continue
 
     let plan = spawnPlans.get(target.host)
@@ -1891,7 +1846,7 @@ function spawnWorkers(
           ...(remote ? { remote: true } : {}),
         },
         masterLog,
-        ctx,
+        ctx
       )
     ) {
       abortSpawnPlan(target.host, spawnPlans, pendingSpawns, workerPool, portPool, ns)
@@ -1968,7 +1923,7 @@ function abortSpawnPlan(
   pendingSpawns: Set<string>,
   workerPool: WorkerPool,
   portPool: PortPool,
-  ns: NS,
+  ns: NS
 ): void {
   const plan = spawnPlans.get(targetHost)
   spawnPlans.delete(targetHost)
@@ -2009,14 +1964,36 @@ function sendCommand(
   wi: ManagedWorker,
   payload: WorkerCommandPayload,
   masterLog: MasterActionLog,
-  ctx: WorkerDispatchCtx,
+  ctx: WorkerDispatchCtx
 ): boolean {
   if (wi.commandPort <= 0) {
-    dropWorker(ns, wi.host, ctx.workerPool, ctx.portPool, ctx.pendingSpawns, ctx.spawnPlans, masterLog, "no port", ctx.idleMaintenanceGate, ctx.deadlineArchive)
+    dropWorker(
+      ns,
+      wi.host,
+      ctx.workerPool,
+      ctx.portPool,
+      ctx.pendingSpawns,
+      ctx.spawnPlans,
+      masterLog,
+      "no port",
+      ctx.idleMaintenanceGate,
+      ctx.deadlineArchive
+    )
     return false
   }
   if (wi.pid > 0 && !ns.isRunning(wi.pid)) {
-    dropWorker(ns, wi.host, ctx.workerPool, ctx.portPool, ctx.pendingSpawns, ctx.spawnPlans, masterLog, "dead", ctx.idleMaintenanceGate, ctx.deadlineArchive)
+    dropWorker(
+      ns,
+      wi.host,
+      ctx.workerPool,
+      ctx.portPool,
+      ctx.pendingSpawns,
+      ctx.spawnPlans,
+      masterLog,
+      "dead",
+      ctx.idleMaintenanceGate,
+      ctx.deadlineArchive
+    )
     if (ctx.targets) clearTargetWorkerRefs(ctx, wi.host)
     return false
   }
@@ -2042,7 +2019,7 @@ function sendCommand(
     now,
     wi.commandDeadlineAt,
     masterLog.all.length - 1,
-    commandTarget(payload),
+    commandTarget(payload)
   )
   return true
 }
@@ -2068,7 +2045,7 @@ function dropWorker(
   masterLog: MasterActionLog,
   reason: string,
   idleMaintenanceGate?: IdleMaintenanceGate,
-  deadlineArchive?: DeadlineArchive,
+  deadlineArchive?: DeadlineArchive
 ): void {
   pendingSpawns.delete(host)
   for (const [targetHost, plan] of [...spawnPlans]) {
@@ -2092,7 +2069,7 @@ function reconcileProbeStatuses(
   dnet: DnetApi,
   attemptLog: AttemptLog,
   sessionArchive: SessionArchive,
-  sessionRestoreQueue: SessionRestoreQueue,
+  sessionRestoreQueue: SessionRestoreQueue
 ): void {
   let authedNoWorker = 0
   let unauthed = 0
@@ -2105,7 +2082,7 @@ function reconcileProbeStatuses(
     }
 
     const target = targets.get(st.host)
-    const password = target ? knownPassword(target, passwords) : passwords.get(st.host) ?? null
+    const password = target ? knownPassword(target, passwords) : (passwords.get(st.host) ?? null)
 
     if (!st.isOnline) {
       if (target) target.status = "offline"
@@ -2159,7 +2136,10 @@ function reconcileProbeStatuses(
 function isLongRunningWorkerCommand(wi: ManagedWorker): boolean {
   const cmd = wi.lastCommand ?? ""
   return (
-    cmd.startsWith("auth:") || cmd.startsWith("heartbleed:") || cmd.startsWith("labreport:") || cmd.startsWith("labradar:")
+    cmd.startsWith("auth:") ||
+    cmd.startsWith("heartbleed:") ||
+    cmd.startsWith("labreport:") ||
+    cmd.startsWith("labradar:")
   )
 }
 
@@ -2183,7 +2163,7 @@ function failWorkerCommand(
   sessionArchive: SessionArchive,
   idleMaintenanceGate?: IdleMaintenanceGate,
   deadlineArchive?: DeadlineArchive,
-  sessionRestoreQueue?: SessionRestoreQueue,
+  sessionRestoreQueue?: SessionRestoreQueue
 ): void {
   if (isLongRunningWorkerCommand(wi)) {
     const extendedAt = Date.now()
@@ -2237,7 +2217,7 @@ function checkCommandDeadlines(
   sessionArchive: SessionArchive,
   idleMaintenanceGate: IdleMaintenanceGate,
   deadlineArchive: DeadlineArchive,
-  sessionRestoreQueue: SessionRestoreQueue,
+  sessionRestoreQueue: SessionRestoreQueue
 ): void {
   const now = Date.now()
   for (const wi of workerPool.workers.values()) {
@@ -2258,7 +2238,7 @@ function checkCommandDeadlines(
       sessionArchive,
       idleMaintenanceGate,
       deadlineArchive,
-      sessionRestoreQueue,
+      sessionRestoreQueue
     )
   }
 }
@@ -2272,20 +2252,53 @@ function pruneWorkers(
   spawnPlans: Map<string, SpawnPlan>,
   masterLog: MasterActionLog,
   idleMaintenanceGate: IdleMaintenanceGate,
-  deadlineArchive: DeadlineArchive,
+  deadlineArchive: DeadlineArchive
 ): void {
   const now = Date.now()
   for (const [host, wi] of workerPool.workers) {
     if (wi.commandPort <= 0) {
-      dropWorker(ns, host, workerPool, portPool, pendingSpawns, spawnPlans, masterLog, "no port", idleMaintenanceGate, deadlineArchive)
+      dropWorker(
+        ns,
+        host,
+        workerPool,
+        portPool,
+        pendingSpawns,
+        spawnPlans,
+        masterLog,
+        "no port",
+        idleMaintenanceGate,
+        deadlineArchive
+      )
       continue
     }
     if (wi.pid <= 0 && now - wi.lastActivityAt > WORKER_TIMEOUT_MS) {
-      dropWorker(ns, host, workerPool, portPool, pendingSpawns, spawnPlans, masterLog, "spawn timeout", idleMaintenanceGate, deadlineArchive)
+      dropWorker(
+        ns,
+        host,
+        workerPool,
+        portPool,
+        pendingSpawns,
+        spawnPlans,
+        masterLog,
+        "spawn timeout",
+        idleMaintenanceGate,
+        deadlineArchive
+      )
       continue
     }
     if (wi.pid > 0 && !isWorkerAlive(ns, wi)) {
-      dropWorker(ns, host, workerPool, portPool, pendingSpawns, spawnPlans, masterLog, "dead", idleMaintenanceGate, deadlineArchive)
+      dropWorker(
+        ns,
+        host,
+        workerPool,
+        portPool,
+        pendingSpawns,
+        spawnPlans,
+        masterLog,
+        "dead",
+        idleMaintenanceGate,
+        deadlineArchive
+      )
       continue
     }
   }

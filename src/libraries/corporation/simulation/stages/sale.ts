@@ -1,4 +1,10 @@
-import type { DivisionSnapshot, MaterialSnapshot, OfficeSnapshot, SimContext, WarehouseSnapshot } from "@/libraries/corporation/simulation/types.js"
+import type {
+  DivisionSnapshot,
+  MaterialSnapshot,
+  OfficeSnapshot,
+  SimContext,
+  WarehouseSnapshot,
+} from "@/libraries/corporation/simulation/types.js"
 import {
   calculateMarkupMultiplier,
   getAdvertisingFactors,
@@ -65,7 +71,7 @@ function simulateMaterialSale(
   }
 
   let demand = mat.demand
-  let competition = mat.competition
+  const competition = mat.competition
   if (!mat.marketStatsKnown) {
     const inferred = inferDemandFromSellRate(mat, division, office, ctx, competition, spc, mc)
     if (inferred != null) demand = inferred

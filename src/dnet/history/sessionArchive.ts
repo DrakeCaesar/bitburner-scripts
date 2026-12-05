@@ -1,11 +1,4 @@
-import type {
-  AttemptRecord,
-  AuthAssignment,
-  FailedAuthSession,
-  PasswordFormat,
-  ServerDetails,
-  SessionEvent,
-} from "../types.js"
+import type { AttemptRecord, AuthAssignment, FailedAuthSession, ServerDetails, SessionEvent } from "../types.js"
 
 function sessionKey(host: string, session: number): string {
   return `${host}#${session}`

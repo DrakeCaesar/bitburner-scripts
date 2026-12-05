@@ -201,14 +201,6 @@ function pickNextByChainPrice(available: AugmentInfo[], graph: PurchaseGraph): A
   )
 }
 
-function pickNextByBasePrice(available: AugmentInfo[]): AugmentInfo {
-  return available.reduce((best, aug) =>
-    aug.price > best.price || (aug.price === best.price && aug.name.localeCompare(best.name) < 0)
-      ? aug
-      : best
-  )
-}
-
 function buildTopologicalAugmentQueue(
   augs: AugmentInfo[],
   pickNext: (available: AugmentInfo[], graph: PurchaseGraph) => AugmentInfo
@@ -223,9 +215,7 @@ function buildTopologicalAugmentQueue(
   const result: AugmentInfo[] = []
 
   while (result.length < augs.length) {
-    const available = augs.filter(
-      (aug) => !visited.has(aug.name) && (prereqCount.get(aug.name) ?? 0) === 0
-    )
+    const available = augs.filter((aug) => !visited.has(aug.name) && (prereqCount.get(aug.name) ?? 0) === 0)
     if (available.length === 0) break
 
     const next = pickNext(available, graph)
@@ -247,9 +237,7 @@ function buildTopologicalAugmentQueue(
  * in a late 1.9x queue slot.
  */
 export function sortAugmentsForPurchase(augs: AugmentInfo[]): AugmentInfo[] {
-  return buildTopologicalAugmentQueue(augs, (available, graph) =>
-    pickNextByChainPrice(available, graph)
-  )
+  return buildTopologicalAugmentQueue(augs, (available, graph) => pickNextByChainPrice(available, graph))
 }
 
 /**
@@ -331,9 +319,7 @@ export function getNextUnaffordablePlannedAugment(
   const { affordable } = buildAffordablePurchasePlan(repQualified, playerMoney)
   const slot = affordable.length
   const plannedNames = new Set(affordable.map((aug) => aug.name))
-  const remaining = new Map(
-    repQualified.filter((aug) => !plannedNames.has(aug.name)).map((aug) => [aug.name, aug])
-  )
+  const remaining = new Map(repQualified.filter((aug) => !plannedNames.has(aug.name)).map((aug) => [aug.name, aug]))
   if (remaining.size === 0) return null
 
   const available = [...remaining.values()].filter((aug) =>
@@ -379,11 +365,7 @@ export function neuroFluxIntrinsicPurchaseCost(
   return { price, repReq }
 }
 
-function neuroFluxQueueSlot(
-  ns: NS,
-  regularAugmentsAhead: number,
-  neuroFluxIndex: number
-): number {
+function neuroFluxQueueSlot(ns: NS, regularAugmentsAhead: number, neuroFluxIndex: number): number {
   return regularAugmentsAhead + (neuroFluxIndex - getOwnedNeuroFluxLevel(ns))
 }
 
@@ -429,11 +411,7 @@ function bestNeuroFluxRepGrindFaction(
     const currentRep = factionReps.get(faction) ?? 0
     if (currentRep >= repReq) continue
     const repGap = repReq - currentRep
-    if (
-      !best ||
-      repGap < best.repGap ||
-      (repGap === best.repGap && currentRep > best.currentRep)
-    ) {
+    if (!best || repGap < best.repGap || (repGap === best.repGap && currentRep > best.currentRep)) {
       best = { faction, currentRep, repGap }
     }
   }
@@ -473,9 +451,7 @@ export function getNextNeuroFluxLevel(
   if (!neuroFluxInfo) return null
 
   const repGrindFactions = grindFactions ?? new Set(purchaseFactions)
-  const allPurchaseNfFactions = new Set(
-    neuroFluxInfo.factions.filter((faction) => purchaseFactions.includes(faction))
-  )
+  const allPurchaseNfFactions = new Set(neuroFluxInfo.factions.filter((faction) => purchaseFactions.includes(faction)))
   const positionOffset = affordableSorted.length
   let budget = playerMoney
 
@@ -630,7 +606,7 @@ export async function purchaseAugmentations(ns: NS, buyFlux: boolean, dryRun = f
     return
   }
 
-  let { affordableSorted, neuroFluxInfo, factionReps, playerMoney } = getAugmentData(ns, playerFactions)
+  const { affordableSorted, neuroFluxInfo, factionReps } = getAugmentData(ns, playerFactions)
 
   ns.tprint("\n" + "=".repeat(120))
   ns.tprint(

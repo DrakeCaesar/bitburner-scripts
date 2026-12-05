@@ -184,7 +184,7 @@ function signedOutlook(mass: Float64Array): { mean: number; sd: number } {
 export function observeDerived(
   state: DerivedState,
   prices: ReadonlyMap<string, number>,
-  phase: number | null,
+  phase: number | null
 ): Map<string, number> | null {
   if (state.symbols.length === 0) {
     state.symbols = [...prices.keys()]

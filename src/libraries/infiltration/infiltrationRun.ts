@@ -9,10 +9,7 @@ import {
 } from "./infiltrationNavigation.js"
 import type { InfiltrationTarget } from "./infiltrationTargets.js"
 import { travelToInfiltrationCity } from "./infiltrationTargets.js"
-import {
-  collectInfiltrationVictoryReward,
-  isInfiltrationVictoryScreen,
-} from "./infiltrationVictory.js"
+import { collectInfiltrationVictoryReward, isInfiltrationVictoryScreen } from "./infiltrationVictory.js"
 import {
   clearInfiltrationRunOutcome,
   peekInfiltrationRunOutcome,
@@ -29,12 +26,7 @@ const MODAL_DISMISS_SETTLE_MS = 250
 const DEFAULT_STEP_TIMEOUT_MS = 15000
 const DEFAULT_RUN_TIMEOUT_MS = 600000
 
-export type InfiltrationRunOutcome =
-  | "victory"
-  | "cancelled"
-  | "timeout"
-  | "visit_failed"
-  | "travel_failed"
+export type InfiltrationRunOutcome = "victory" | "cancelled" | "timeout" | "visit_failed" | "travel_failed"
 
 export interface InfiltrationRunOptions {
   stepTimeoutMs?: number

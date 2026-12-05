@@ -280,8 +280,15 @@ export async function prepareServerMultiNode(
   secTolerance?: number
   myCores?: number
 }> {
-  const { dryRun = false, showVerbose = false, predictedIterations, debug = false, logMessage, logTable, options: optionOverrides } =
-    prepOptions
+  const {
+    dryRun = false,
+    showVerbose = false,
+    predictedIterations,
+    debug = false,
+    logMessage,
+    logTable,
+    options: optionOverrides,
+  } = prepOptions
   const options = resolveBatchOptions(optionOverrides)
   const server = ns.getServer(target)
   let player = ns.getPlayer()
@@ -301,10 +308,7 @@ export async function prepareServerMultiNode(
   const growScriptRam = ns.getScriptRam("/hacking/grow.js")
   const weakenScriptRam = ns.getScriptRam("/hacking/weaken.js")
 
-  // Accumulate verbose output
-  let verboseOutput = ""
   const emit = (msg: string) => {
-    verboseOutput += msg + "\n"
     if (logMessage) {
       logMessage(msg)
     } else if (showVerbose) {
@@ -884,33 +888,6 @@ export async function prepareServerMultiNode(
     const totalTime = iterationDetails.reduce((sum, iter) => sum + iter.time, 0)
     return { totalTime, iterationDetails, moneyMax, baseSecurity, secTolerance, myCores }
   }
-}
-
-/**
- * Wrapper function for backward compatibility
- * Calls prepareServerMultiNode with dryRun=true
- */
-export function calculatePrepTime(
-  ns: NS,
-  nodes: string[],
-  target: string,
-  showVerbose = false
-): {
-  totalTime: number
-  iterationDetails: Array<{
-    iteration: number
-    time: number
-    moneyBefore: number
-    moneyAfter: number
-    secBefore: number
-    secAfter: number
-    playerLevel: number
-  }>
-} {
-  // Call the merged function in simulation mode
-  const result = prepareServerMultiNode(ns, nodes, target, { dryRun: true, showVerbose })
-  // Await is fine here since we're in an async context, but we need to handle the promise
-  return result as any // TypeScript workaround - the function returns a Promise but callers expect sync
 }
 
 export async function prepareServer(

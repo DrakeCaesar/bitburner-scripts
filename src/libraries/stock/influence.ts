@@ -66,7 +66,7 @@ export function stockInfluenceFor(ns: NS): StockInfluence {
   const influence: StockInfluence = {}
   for (const symbol of ns.stock.getSymbols()) {
     const [longShares, , shortShares] = ns.stock.getPosition(symbol)
-    if ((longShares > 0) === (shortShares > 0)) continue
+    if (longShares > 0 === shortShares > 0) continue
     for (const host of STOCK_SERVERS[symbol] ?? []) influence[host] = longShares > 0 ? "long" : "short"
   }
   return influence

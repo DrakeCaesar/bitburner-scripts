@@ -7,9 +7,7 @@ import {
   type DarknetLoreStore,
 } from "../files/archive.js"
 import type { CacheOpenRecord } from "../files/types.js"
-import {
-  type RegistryStore,
-} from "../registry.js"
+import { type RegistryStore } from "../registry.js"
 
 function parseCacheOpen(row: Record<string, unknown>): CacheOpenRecord | null {
   if (row.type !== "cacheOpen") return null
@@ -51,7 +49,7 @@ function parseLorePortEntry(raw: string): { kind: "journal" | "literature"; text
 
 function absorbLorePortEntry(
   store: DarknetLoreStore,
-  entry: { kind: "journal" | "literature"; text: string },
+  entry: { kind: "journal" | "literature"; text: string }
 ): boolean {
   const bucket = entry.kind === "literature" ? store.literature : store.journal
   if (bucket.has(entry.text)) return false

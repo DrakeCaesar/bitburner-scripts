@@ -124,7 +124,7 @@ function rebuildSegments(state: BlindCycleState, options: BlindCycleOptions): vo
 export function observeBlindCycle(
   state: BlindCycleState,
   prices: ReadonlyMap<string, number>,
-  options: BlindCycleOptions = DEFAULT_BLIND_CYCLE_OPTIONS,
+  options: BlindCycleOptions = DEFAULT_BLIND_CYCLE_OPTIONS
 ): Map<string, number> | null {
   if (state.symbols.length === 0) {
     state.symbols = [...prices.keys()]

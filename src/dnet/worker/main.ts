@@ -1,12 +1,6 @@
 import { NS } from "@ns"
-import {
-  CONTROL_PORT,
-  type ControlMessage,
-} from "./constants.js"
-import {
-  createLocalFileScanState,
-  scanLocalServerFiles,
-} from "../files/serverFiles.js"
+import { CONTROL_PORT, type ControlMessage } from "./constants.js"
+import { createLocalFileScanState, scanLocalServerFiles } from "../files/serverFiles.js"
 import type { WorkerDnetApi } from "./dnetApi.js"
 import type { WorkerCommand } from "./protocol.js"
 import {

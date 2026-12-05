@@ -76,11 +76,7 @@ export function applyScriptTailScreenRect(
 }
 
 /** Place at viewport position; optionally set size on sizeEl (defaults to draggable). */
-export function applyDraggableScreenRect(
-  draggable: HTMLElement,
-  rect: WindowScreenRect,
-  sizeEl?: HTMLElement
-): void {
+export function applyDraggableScreenRect(draggable: HTMLElement, rect: WindowScreenRect, sizeEl?: HTMLElement): void {
   applyDraggableScreenPosition(draggable, rect.x, rect.y)
   const sizeTarget = sizeEl ?? draggable
   sizeTarget.style.width = `${rect.width}px`

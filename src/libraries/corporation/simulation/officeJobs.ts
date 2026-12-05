@@ -1,4 +1,4 @@
-import type { CityName, CorpEmployeePosition, CorpIndustryData, CorpMaterialName } from "@ns"
+import type { CorpEmployeePosition, CorpIndustryData, CorpMaterialName } from "@ns"
 import {
   calculateMarkupMultiplier,
   getAdvertisingFactors,
@@ -47,9 +47,7 @@ export function asCorpMaterialList(produced: CorpIndustryData["producedMaterials
   return Object.values(produced as Record<string, CorpMaterialName>)
 }
 
-const PRODUCTION_JOBS = ["Operations", "Engineer", "Management"] as const
-
-export type ProductionJob = (typeof PRODUCTION_JOBS)[number]
+export type ProductionJob = "Operations" | "Engineer" | "Management"
 
 export interface OfficeJobCounts {
   Operations: number
@@ -164,10 +162,7 @@ export function extractPerEmployeeRates(input: OfficeJobOptimizeInput): PerEmplo
   }
 }
 
-export function buildEmployeeProductionByJob(
-  counts: OfficeJobCounts,
-  rates: PerEmployeeRates
-): Record<string, number> {
+export function buildEmployeeProductionByJob(counts: OfficeJobCounts, rates: PerEmployeeRates): Record<string, number> {
   return {
     Operations: counts.Operations * rates.Operations,
     Engineer: counts.Engineer * rates.Engineer,
@@ -285,8 +280,7 @@ export function applyDivisionEconomicsCalibration(
   const hypoGrossPerSec = baseGrossPerSec * prodScale
   const grossProfit = hypoGrossPerSec * spc
 
-  const salaryPerCycle =
-    ctx.observedSalaryPerSecond * spc * (numEmployees / Math.max(1, baselineN))
+  const salaryPerCycle = ctx.observedSalaryPerSecond * spc * (numEmployees / Math.max(1, baselineN))
 
   return {
     grossProfit,
@@ -371,13 +365,7 @@ export function findOptimalHeadcount(
   profitCtx: FarmlandProfitContext,
   salaryAtCurrent: OfficeSalaryInput
 ): OptimalHeadcountResult | null {
-  const all = enumerateHeadcountEconomics(
-    officeCapacity,
-    currentEmployees,
-    rates,
-    profitCtx,
-    salaryAtCurrent
-  )
+  const all = enumerateHeadcountEconomics(officeCapacity, currentEmployees, rates, profitCtx, salaryAtCurrent)
   if (all.length === 0) return null
 
   let best = all[0]
@@ -392,7 +380,10 @@ function formatMoneyK(value: number): string {
 }
 
 /** Game UI reports $/s; economics are computed per market cycle. */
-export function economicsPerSecond(econ: HeadcountEconomics, secondsPerMarketCycle: number): {
+export function economicsPerSecond(
+  econ: HeadcountEconomics,
+  secondsPerMarketCycle: number
+): {
   gross: number
   salary: number
   net: number
@@ -420,9 +411,7 @@ const PRODUCTION_JOBS_FOR_SCALE = [
 ] as const
 
 /** Map getOffice().employeeJobs to OfficeJobCounts. */
-export function officeJobCountsFromEmployeeJobs(
-  employeeJobs: Record<string, number | undefined>
-): OfficeJobCounts {
+export function officeJobCountsFromEmployeeJobs(employeeJobs: Record<string, number | undefined>): OfficeJobCounts {
   return {
     Operations: employeeJobs.Operations ?? 0,
     Engineer: employeeJobs.Engineer ?? 0,
@@ -453,8 +442,7 @@ export function baselineJobCountsFromOffice(
     return jobs
   }
 
-  const productionSlots =
-    numEmployees - jobs.Intern - jobs.Business - jobs["Research & Development"]
+  const productionSlots = numEmployees - jobs.Intern - jobs.Business - jobs["Research & Development"]
   if (productionSlots < 1) {
     return jobs
   }
@@ -513,11 +501,7 @@ function resolveEmployeeProductionByJob(
     return buildEmployeeProductionByJob(counts, rates)
   }
 
-  const scaled = scaleEmployeeProductionByJob(
-    ctx.liveEmployeeProductionByJob,
-    ctx.baselineJobCounts,
-    counts
-  )
+  const scaled = scaleEmployeeProductionByJob(ctx.liveEmployeeProductionByJob, ctx.baselineJobCounts, counts)
   const rebuilt = buildEmployeeProductionByJob(counts, rates)
 
   for (const job of PRODUCTION_JOBS_FOR_SCALE) {
@@ -529,11 +513,7 @@ function resolveEmployeeProductionByJob(
   }
 
   scaled.total =
-    scaled.Operations +
-    scaled.Engineer +
-    scaled.Management +
-    scaled.Business +
-    scaled["Research & Development"]
+    scaled.Operations + scaled.Engineer + scaled.Management + scaled.Business + scaled["Research & Development"]
   return scaled
 }
 
@@ -554,12 +534,7 @@ export function estimateMaterialProductionPerSecond(
   if (cap != null) prodPerSec = Math.min(prodPerSec, cap)
 
   const observed = ctx.observedProductionPerSecond
-  if (
-    observed != null &&
-    observed > 0 &&
-    ctx.liveEmployeeProductionByJob &&
-    ctx.baselineJobCounts
-  ) {
+  if (observed != null && observed > 0 && ctx.liveEmployeeProductionByJob && ctx.baselineJobCounts) {
     const baselineProdByJob = scaleEmployeeProductionByJob(
       ctx.liveEmployeeProductionByJob,
       ctx.baselineJobCounts,
@@ -644,8 +619,7 @@ export function estimateFarmlandCycleProfit(
     }
     const markupLimit = getMaterialMarkupLimit(product.quality, product.baseMarkup)
     const sellPrice =
-      parseSellPrice(product.desiredSellPrice, product.marketPrice, false, false, markupLimit) ??
-      product.marketPrice
+      parseSellPrice(product.desiredSellPrice, product.marketPrice, false, false, markupLimit) ?? product.marketPrice
     revenue += soldPerCycle * sellPrice
   }
 
@@ -668,9 +642,7 @@ function scoreCounts(
   const productionScore = getOfficeProductivity(employeeProductionByJob)
   const businessFactor = getBusinessFactor(employeeProductionByJob)
 
-  const estimatedCycleProfit = profitCtx
-    ? estimateFarmlandCycleProfit(counts, rates, profitCtx)
-    : productionScore
+  const estimatedCycleProfit = profitCtx ? estimateFarmlandCycleProfit(counts, rates, profitCtx) : productionScore
 
   return {
     productionScore,
@@ -846,7 +818,10 @@ export function formatHeadcountEconomics(econ: HeadcountEconomics, secondsPerMar
   )
 }
 
-export function countsMatchCurrent(counts: OfficeJobCounts, employeeJobs: { [key: string]: number | undefined }): boolean {
+export function countsMatchCurrent(
+  counts: OfficeJobCounts,
+  employeeJobs: { [key: string]: number | undefined }
+): boolean {
   return (
     (employeeJobs.Operations ?? 0) === counts.Operations &&
     (employeeJobs.Engineer ?? 0) === counts.Engineer &&

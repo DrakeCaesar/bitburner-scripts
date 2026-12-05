@@ -8,7 +8,6 @@ export function batchingThreads(ns, node, params) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const weakenThreads = ns.weakenAnalyze()
 
-  server.maxRam
   const maxRam = server.maxRam * 0.9
   const loopRam =
     params.hack.weakenThreads * ns.getScriptRam("/hacking/weaken.js") +
@@ -101,10 +100,7 @@ export function calculateGrowThreads(ns, host, gain, cores = 1, opts = {}) {
 }
 
 function growPercent(ns, host, threads = 1, cores = 1, opts = {}) {
-  const {
-    ServerGrowthRate = 1,
-    hackDifficulty = ns.getServerSecurityLevel(host),
-  } = opts
+  const { ServerGrowthRate = 1, hackDifficulty = ns.getServerSecurityLevel(host) } = opts
   const growth = ns.getServerGrowth(host) / 100
   const multiplier = ns.getPlayer().mults.hacking_grow
   const base = Math.min(1 + 0.03 / hackDifficulty, 1.0035)

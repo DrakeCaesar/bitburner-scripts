@@ -76,7 +76,15 @@ const PRICE_GENES: readonly StockGeneSpec[] = [
 // change the outcome would just be noise the search has to carry.
 const HISTORY_GENES: readonly StockGeneSpec[] = [
   { key: "no4sEntryEdge", label: "entry edge (no 4S)", kind: "float", min: 0.001, max: 0.01, step: 0.001, digits: 3 },
-  { key: "no4sRotationCostFactor", label: "rotation hurdle (no 4S)", kind: "int", min: 8, max: 256, step: 8, digits: 0 },
+  {
+    key: "no4sRotationCostFactor",
+    label: "rotation hurdle (no 4S)",
+    kind: "int",
+    min: 8,
+    max: 256,
+    step: 8,
+    digits: 0,
+  },
   { key: "historyTicks", label: "history updates", kind: "int", min: 5, max: 120, step: 5, digits: 0 },
 ]
 
@@ -188,7 +196,7 @@ export function breedGenomes(
   mother: StockGenome,
   father: StockGenome,
   specs: readonly StockGeneSpec[],
-  rng: () => number,
+  rng: () => number
 ): StockGenome {
   const child: StockGenome = {}
   for (const spec of specs) {
@@ -245,7 +253,7 @@ export function pairedGain(genome: readonly BenchResult[], reference: readonly B
     if (!other) continue
     diffs.push(
       Math.log(Math.max(result.finalNetWorth, 1e-9) / Math.max(result.capital, 1)) -
-        Math.log(Math.max(other.finalNetWorth, 1e-9) / Math.max(other.capital, 1)),
+        Math.log(Math.max(other.finalNetWorth, 1e-9) / Math.max(other.capital, 1))
     )
   }
   if (diffs.length === 0) return null
@@ -291,7 +299,11 @@ export function scoreGenome(key: string, results: readonly BenchResult[]): Genom
     // memory on a long search (measured: 676 KB per genome with the curve, ~90 KB without, and the
     // figure no longer grows with the update count). Anything that wants a genome's curve or
     // positions re-runs it.
-    results: results.map(({ equityCurve: _curve, perSymbol: _symbols, ...rest }) => ({ ...rest, equityCurve: [], perSymbol: [] })),
+    results: results.map(({ equityCurve: _curve, perSymbol: _symbols, ...rest }) => ({
+      ...rest,
+      equityCurve: [],
+      perSymbol: [],
+    })),
   }
 }
 

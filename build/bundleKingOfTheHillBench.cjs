@@ -21,7 +21,7 @@ function bundleKingOfTheHillBench() {
   const existing = fs.readFileSync(OUT, "utf8")
   fs.writeFileSync(
     OUT,
-    "/* Auto-generated — edit bench/koth/kingOfTheHillBench.ts; run pnpm run test:koth:bench */\n" + existing,
+    "/* Auto-generated — edit bench/koth/kingOfTheHillBench.ts; run pnpm run test:koth:bench */\n" + existing
   )
   return OUT
 }

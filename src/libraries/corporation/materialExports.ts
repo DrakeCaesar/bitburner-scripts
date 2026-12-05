@@ -51,14 +51,8 @@ function computePlantsExportAmount(ns: NS, city: CityName): string | null {
   return `(${cap}-IINV)/${cycle}`
 }
 
-function isPlantsExportToTobacco(
-  exports: MaterialExportRoute[],
-  city: CityName,
-  expectedAmount: string
-): boolean {
-  return exports.some(
-    (e) => e.division === TOBACCO_DIVISION && e.city === city && e.amount === expectedAmount
-  )
+function isPlantsExportToTobacco(exports: MaterialExportRoute[], city: CityName, expectedAmount: string): boolean {
+  return exports.some((e) => e.division === TOBACCO_DIVISION && e.city === city && e.amount === expectedAmount)
 }
 
 function tryPurchaseUnlock(ns: NS, unlock: CorpUnlockName, lines: string[]): boolean {
@@ -89,9 +83,7 @@ function ensurePlantsExportForCity(ns: NS, city: CityName, lines: string[]): voi
   try {
     plantsMat = corp.getMaterial(FARMLAND_DIVISION, city, PLANTS_EXPORT_MATERIAL)
   } catch (err) {
-    lines.push(
-      `Plants export: no ${PLANTS_EXPORT_MATERIAL} on ${FARMLAND_DIVISION}/${city} (${String(err)})`
-    )
+    lines.push(`Plants export: no ${PLANTS_EXPORT_MATERIAL} on ${FARMLAND_DIVISION}/${city} (${String(err)})`)
     return
   }
 
@@ -107,13 +99,7 @@ function ensurePlantsExportForCity(ns: NS, city: CityName, lines: string[]): voi
   const stale = exports.some((e) => e.division === TOBACCO_DIVISION && e.city === city)
   if (stale) {
     try {
-      corp.cancelExportMaterial(
-        FARMLAND_DIVISION,
-        city,
-        TOBACCO_DIVISION,
-        city,
-        PLANTS_EXPORT_MATERIAL
-      )
+      corp.cancelExportMaterial(FARMLAND_DIVISION, city, TOBACCO_DIVISION, city, PLANTS_EXPORT_MATERIAL)
       lines.push(`${FARMLAND_DIVISION}/${city} -> ${TOBACCO_DIVISION}/${city}: removed old Plants export`)
     } catch (err) {
       lines.push(`Plants export ${city}: cancel old route failed: ${String(err)}`)
@@ -121,14 +107,7 @@ function ensurePlantsExportForCity(ns: NS, city: CityName, lines: string[]): voi
   }
 
   try {
-    corp.exportMaterial(
-      FARMLAND_DIVISION,
-      city,
-      TOBACCO_DIVISION,
-      city,
-      PLANTS_EXPORT_MATERIAL,
-      exportAmount
-    )
+    corp.exportMaterial(FARMLAND_DIVISION, city, TOBACCO_DIVISION, city, PLANTS_EXPORT_MATERIAL, exportAmount)
   } catch (err) {
     lines.push(`Plants export ${city} failed: ${String(err)}`)
     return
@@ -145,9 +124,7 @@ function ensurePlantsExportForCity(ns: NS, city: CityName, lines: string[]): voi
       const desc = plantsExports(after)
         .map((e) => `${e.division}/${e.city} ${e.amount}`)
         .join(", ")
-      lines.push(
-        `Plants export ${city}: exportMaterial ran but route missing` + (desc ? ` (${desc})` : "")
-      )
+      lines.push(`Plants export ${city}: exportMaterial ran but route missing` + (desc ? ` (${desc})` : ""))
     }
   } catch (err) {
     lines.push(`Plants export ${city}: could not verify route: ${String(err)}`)
@@ -179,9 +156,7 @@ export function ensurePlantsExportToTobacco(ns: NS): string[] {
 
   const cities = listPlantsExportCities(ns)
   if (cities.length === 0) {
-    lines.push(
-      `Plants export: no city with both ${FARMLAND_DIVISION} and ${TOBACCO_DIVISION} warehouses`
-    )
+    lines.push(`Plants export: no city with both ${FARMLAND_DIVISION} and ${TOBACCO_DIVISION} warehouses`)
     return lines
   }
 

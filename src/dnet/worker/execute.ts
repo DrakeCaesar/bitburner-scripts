@@ -1,7 +1,14 @@
 import { NS } from "@ns"
 import type { WorkerDnetApi } from "./dnetApi.js"
 import type { FormulasServerDetails } from "./taskTiming.js"
-import { estimateAuthMs, estimateHeartbleedMs, estimateLabradarMs, estimateLabreportMs, estimateMigrateMs, estimateReallocMs } from "./taskTiming.js"
+import {
+  estimateAuthMs,
+  estimateHeartbleedMs,
+  estimateLabradarMs,
+  estimateLabreportMs,
+  estimateMigrateMs,
+  estimateReallocMs,
+} from "./taskTiming.js"
 import {
   NOT_NEIGHBOR_MESSAGE,
   noAuthFeedbackMessage,
@@ -45,9 +52,7 @@ function isLabyrinthMoveGuess(guess: string): boolean {
 function labyrinthMoveMessage(message: string | undefined): boolean {
   if (!message) return false
   return (
-    message.includes("You have moved to") ||
-    message.includes("still at") ||
-    message.includes("You cannot go that way")
+    message.includes("You have moved to") || message.includes("still at") || message.includes("You cannot go that way")
   )
 }
 
@@ -69,12 +74,7 @@ function readFormulasDetails(dnet: WorkerDnetApi, target: string): FormulasServe
 
 type AuthCommand = Extract<WorkerCommand, { type: "auth" }>
 
-export async function runAuthCommand(
-  ns: NS,
-  dnet: WorkerDnetApi,
-  cmd: AuthCommand,
-  replyPort: number,
-): Promise<void> {
+export async function runAuthCommand(ns: NS, dnet: WorkerDnetApi, cmd: AuthCommand, replyPort: number): Promise<void> {
   const workerHost = ns.getHostname()
 
   const writeDeadline = (deadlineAt: number): void => {
@@ -85,16 +85,11 @@ export async function runAuthCommand(
         workerHost,
         commandType: "auth",
         deadlineAt,
-      }),
+      })
     )
   }
 
-  const writeResult = (result: {
-    success: boolean
-    feedback?: string
-    message?: string
-    code?: number
-  }): void => {
+  const writeResult = (result: { success: boolean; feedback?: string; message?: string; code?: number }): void => {
     ns.writePort(
       replyPort,
       JSON.stringify({
@@ -104,7 +99,7 @@ export async function runAuthCommand(
         workerHost,
         guess: cmd.guess,
         ...result,
-      }),
+      })
     )
   }
 
@@ -191,7 +186,7 @@ export async function runLabreportCommand(
   ns: NS,
   dnet: WorkerDnetApi,
   cmd: Extract<WorkerCommand, { type: "labreport" }>,
-  replyPort: number,
+  replyPort: number
 ): Promise<void> {
   const workerHost = ns.getHostname()
 
@@ -205,7 +200,7 @@ export async function runLabreportCommand(
         workerHost,
         success: false,
         message,
-      }),
+      })
     )
   }
 
@@ -225,7 +220,7 @@ export async function runLabreportCommand(
         workerHost,
         success: true,
         ...payload,
-      }),
+      })
     )
   }
 
@@ -248,7 +243,7 @@ export async function runLabreportCommand(
         workerHost,
         commandType: "labreport",
         deadlineAt: Date.now() + estimateLabreportMs(ns, details),
-      }),
+      })
     )
   }
 
@@ -284,16 +279,12 @@ export async function runLabradarCommand(
   ns: NS,
   dnet: WorkerDnetApi,
   cmd: Extract<WorkerCommand, { type: "labradar" }>,
-  replyPort: number,
+  replyPort: number
 ): Promise<void> {
   const workerHost = ns.getHostname()
   const [originX, originY] = cmd.origin
 
-  const writeResult = (payload: {
-    success: boolean
-    message?: string
-    goal?: [number, number] | null
-  }): void => {
+  const writeResult = (payload: { success: boolean; message?: string; goal?: [number, number] | null }): void => {
     ns.writePort(
       replyPort,
       JSON.stringify({
@@ -303,7 +294,7 @@ export async function runLabradarCommand(
         workerHost,
         origin: [originX, originY] as [number, number],
         ...payload,
-      }),
+      })
     )
   }
 
@@ -326,7 +317,7 @@ export async function runLabradarCommand(
         workerHost,
         commandType: "labradar",
         deadlineAt: Date.now() + estimateLabradarMs(ns, details),
-      }),
+      })
     )
   }
 
@@ -347,7 +338,7 @@ export async function runHeartbleedCommand(
   ns: NS,
   dnet: WorkerDnetApi,
   cmd: Extract<WorkerCommand, { type: "heartbleed" }>,
-  replyPort: number,
+  replyPort: number
 ): Promise<void> {
   const workerHost = ns.getHostname()
 
@@ -359,7 +350,7 @@ export async function runHeartbleedCommand(
         target: cmd.target,
         solverId: cmd.solverId,
         logEntries,
-      }),
+      })
     )
   }
 
@@ -377,7 +368,7 @@ export async function runHeartbleedCommand(
         workerHost,
         commandType: "heartbleed",
         deadlineAt: Date.now() + estimateHeartbleedMs(ns, details),
-      }),
+      })
     )
   }
 
@@ -393,7 +384,7 @@ export async function runReallocCommand(
   ns: NS,
   dnet: WorkerDnetApi,
   cmd: Extract<WorkerCommand, { type: "realloc" }>,
-  replyPort: number,
+  replyPort: number
 ): Promise<void> {
   const workerHost = ns.getHostname()
   const host = cmd.host
@@ -406,7 +397,7 @@ export async function runReallocCommand(
         workerHost,
         commandType: "realloc",
         deadlineAt: Date.now() + estimateReallocMs(ns),
-      }),
+      })
     )
   }
 
@@ -420,7 +411,7 @@ export async function runReallocCommand(
         priority: cmd.priority,
         freeRam,
         blockedRam,
-      }),
+      })
     )
   }
 
@@ -470,7 +461,7 @@ export async function runMigrateCommand(
   ns: NS,
   dnet: WorkerDnetApi,
   cmd: Extract<WorkerCommand, { type: "migrate" }>,
-  replyPort: number,
+  replyPort: number
 ): Promise<void> {
   const workerHost = ns.getHostname()
   const target = cmd.target
@@ -483,7 +474,7 @@ export async function runMigrateCommand(
         workerHost,
         commandType: "migrate",
         deadlineAt: Date.now() + estimateMigrateMs(ns),
-      }),
+      })
     )
   }
 
@@ -496,7 +487,7 @@ export async function runMigrateCommand(
         target,
         success,
         ...(message ? { message } : {}),
-      }),
+      })
     )
   }
 
@@ -524,7 +515,7 @@ export async function runSpawnCommand(
   dnet: WorkerDnetApi,
   cmd: Extract<WorkerCommand, { type: "spawn" }>,
   replyPort: number,
-  activeSessionId: number,
+  activeSessionId: number
 ): Promise<void> {
   const workerHost = ns.getHostname()
   let childPid = 0
@@ -576,14 +567,7 @@ export async function runSpawnCommand(
       if (childRam > free) {
         message = `need ${childRam.toFixed(1)}GB, ${free.toFixed(1)}GB free`
       } else {
-        childPid = ns.exec(
-          WORKER_SCRIPT,
-          cmd.target,
-          1,
-          activeSessionId,
-          cmd.port,
-          cmd.password ?? "",
-        )
+        childPid = ns.exec(WORKER_SCRIPT, cmd.target, 1, activeSessionId, cmd.port, cmd.password ?? "")
         if (childPid > 0) {
           success = true
         } else {
@@ -604,7 +588,7 @@ export async function runSpawnCommand(
       success,
       childPid,
       ...(message ? { message } : {}),
-    }),
+    })
   )
 }
 
@@ -621,11 +605,7 @@ function dnetHostDepth(dnet: WorkerDnetApi, host: string): number | null {
   }
 }
 
-function probeNeighbor(
-  ns: NS,
-  dnet: WorkerDnetApi,
-  host: string,
-): NeighborProbeStatus {
+function probeNeighbor(ns: NS, dnet: WorkerDnetApi, host: string): NeighborProbeStatus {
   let detailsKnown = false
   let isOnline = false
   let isConnected = false
@@ -680,7 +660,7 @@ export async function runRestoreSessionCommand(
   ns: NS,
   dnet: WorkerDnetApi,
   cmd: Extract<WorkerCommand, { type: "restoreSession" }>,
-  replyPort: number,
+  replyPort: number
 ): Promise<void> {
   const workerHost = ns.getHostname()
 
@@ -693,7 +673,7 @@ export async function runRestoreSessionCommand(
         target: cmd.target,
         success,
         ...(message ? { message } : {}),
-      }),
+      })
     )
   }
 
@@ -725,7 +705,7 @@ export async function runRestoreSessionCommand(
 export async function ensureTargetAuth(
   dnet: WorkerDnetApi,
   target: string,
-  password: string | undefined,
+  password: string | undefined
 ): Promise<void> {
   if (password === undefined) return
   try {
@@ -737,11 +717,7 @@ export async function ensureTargetAuth(
   }
 }
 
-export async function runProbe(
-  ns: NS,
-  dnet: WorkerDnetApi,
-  replyPort: number,
-): Promise<void> {
+export async function runProbe(ns: NS, dnet: WorkerDnetApi, replyPort: number): Promise<void> {
   const workerHost = ns.getHostname()
   let neighbors: string[] = []
   try {
@@ -771,14 +747,14 @@ export async function runProbe(
       selfHasSession,
       freeRam: totalFree - workerRam,
       blockedRam,
-    }),
+    })
   )
 }
 
 export async function ensureSelfAuth(
   dnet: WorkerDnetApi,
   hostname: string,
-  password: string | undefined,
+  password: string | undefined
 ): Promise<void> {
   if (password === undefined) return
   try {

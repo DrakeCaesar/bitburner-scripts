@@ -65,9 +65,7 @@ export function ensureDivisionBranch(ns: NS, config: DivisionBranchConfig): stri
   if (!info.divisions.includes(divisionName)) {
     const industryData = corp.getIndustryData(industry)
     if (info.funds < industryData.startingCost) {
-      lines.push(
-        `Waiting for funds to create ${divisionName} (need ${formatMoney(ns, industryData.startingCost)})`
-      )
+      lines.push(`Waiting for funds to create ${divisionName} (need ${formatMoney(ns, industryData.startingCost)})`)
       return lines
     }
     const err = tryCorpAction(() => corp.expandIndustry(industry, divisionName))

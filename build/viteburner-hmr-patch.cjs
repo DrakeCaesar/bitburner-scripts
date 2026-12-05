@@ -18,9 +18,7 @@ function slash(str) {
 }
 
 function fixGamePaths(content) {
-  return content
-    .replace(/\/src\/libraries\//g, "/libraries/")
-    .replace(/(\/libraries\/[^'"]+)\.ts(?=['"])/g, "$1.js")
+  return content.replace(/\/src\/libraries\//g, "/libraries/").replace(/(\/libraries\/[^'"]+)\.ts(?=['"])/g, "$1.js")
 }
 
 /**

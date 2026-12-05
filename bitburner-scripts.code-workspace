@@ -1,25 +1,25 @@
 {
-   "folders": [{ "path": "./" }],
-   "settings": {
-      // Auto-starting this folder's tasks (`.vscode/tasks.json`) is governed by
-      // `task.allowAutomaticTasks`, which VS Code declares APPLICATION-scoped: it is honoured only
-      // from user settings, so it cannot be set here or in .vscode/settings.json. Set it once in
-      // user settings (or accept the "allow automatic tasks?" prompt) — see docs/AGENTS.md.
-      "gitlens.currentLine.enabled": false,
-      "gitlens.codeLens.authors.enabled": false,
-      "gitlens.codeLens.recentChange.enabled": false,
-      "eslint.lintTask.enable": true,
-      // The extension skips TypeScript unless it is listed here, which is where the repo's
-      // "no re-exports from src/" rule lives (eslint.config.mjs) — a .ts file would otherwise
-      // never show the squiggle.
-      "eslint.validate": ["javascript", "typescript"],
-      "editor.defaultFormatter": "rvest.vs-code-prettier-eslint",
-      "editor.formatOnPaste": false, // required
-      "editor.formatOnType": false, // required
-      "editor.formatOnSave": true, // optional
-      "editor.formatOnSaveMode": "file", // required to format on save
-      "files.autoSave": "afterDelay",
-      "files.associations": { "**/*.d.ts": "plaintext" },
-      "editor.tabSize": 3 // optional but recommended
-   }
+  "folders": [{ "path": "./" }],
+  "settings": {
+    // Auto-starting this folder's tasks (`.vscode/tasks.json`) is governed by
+    // `task.allowAutomaticTasks`, which VS Code declares APPLICATION-scoped: it is honoured only
+    // from user settings, so it cannot be set here or in .vscode/settings.json. Set it once in
+    // user settings (or accept the "allow automatic tasks?" prompt) — see docs/AGENTS.md.
+    "gitlens.currentLine.enabled": false,
+    "gitlens.codeLens.authors.enabled": false,
+    "gitlens.codeLens.recentChange.enabled": false,
+    "eslint.lintTask.enable": true,
+    // The extension skips TypeScript unless it is listed here, which is where the repo's
+    // "no re-exports from src/" rule lives (eslint.config.mjs) — a .ts file would otherwise
+    // never show the squiggle.
+    "eslint.validate": ["javascript", "typescript"],
+    "editor.defaultFormatter": "rvest.vs-code-prettier-eslint",
+    "editor.formatOnPaste": false, // required
+    "editor.formatOnType": false, // required
+    "editor.formatOnSave": true, // optional
+    "editor.formatOnSaveMode": "file", // required to format on save
+    "files.autoSave": "afterDelay",
+    "files.associations": { "**/*.d.ts": "plaintext" },
+    "editor.tabSize": 3, // optional but recommended
+  },
 }

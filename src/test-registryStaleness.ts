@@ -66,7 +66,9 @@ export async function main(ns: NS): Promise<void> {
     const delta = rp.timestamp - lastAugReset
     if (delta < 0) {
       staleCount++
-      ns.tprint(`  [STALE] source=${rp.sourceHost}  pw="${rp.password}"  neighbors=[${rp.neighborHosts.join(", ")}]  age=${formatDelta(delta)}`)
+      ns.tprint(
+        `  [STALE] source=${rp.sourceHost}  pw="${rp.password}"  neighbors=[${rp.neighborHosts.join(", ")}]  age=${formatDelta(delta)}`
+      )
     } else {
       validCount++
     }

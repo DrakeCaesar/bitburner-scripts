@@ -26,9 +26,7 @@ function findVictoryRoot(): Element | null {
 
 function findVictoryButtonByTextPrefix(prefix: string): HTMLButtonElement | null {
   const root = findVictoryRoot()
-  const buttons = root
-    ? Array.from(root.querySelectorAll("button"))
-    : Array.from(document.querySelectorAll("button"))
+  const buttons = root ? Array.from(root.querySelectorAll("button")) : Array.from(document.querySelectorAll("button"))
 
   for (const button of buttons) {
     if (normalizeText(button.textContent ?? "").startsWith(prefix)) {
@@ -52,9 +50,7 @@ function clickVictoryButton(prefix: string): { ok: boolean; detail: string } {
 }
 
 /** Always sell infiltration rewards for cash (no faction rep trade). */
-export async function collectInfiltrationVictoryRewardMoney(
-  ns: NS
-): Promise<{ ok: boolean; detail: string }> {
+export async function collectInfiltrationVictoryRewardMoney(ns: NS): Promise<{ ok: boolean; detail: string }> {
   if (!isInfiltrationVictoryScreen()) {
     return { ok: false, detail: "not on victory screen" }
   }

@@ -31,11 +31,7 @@ const STABLE_INTERVAL_MS = 5000
  *   run autoWorkMegacorps.js positions    - unlock full job tree at every megacorp
  */
 
-async function renderMegacorpTable(
-  ns: NS,
-  snapshot: MegacorpWorkSnapshot,
-  megacorps: CompanyName[]
-): Promise<void> {
+async function renderMegacorpTable(ns: NS, snapshot: MegacorpWorkSnapshot, megacorps: CompanyName[]): Promise<void> {
   const log = createTailLog()
   const rows = buildMegacorpRows(ns, snapshot, megacorps)
   log.table(buildMegacorpTableConfig(ns, rows, snapshot))
@@ -81,9 +77,7 @@ export async function main(ns: NS): Promise<void> {
         needsApply: false,
         workMode,
         message:
-          workMode === "positions"
-            ? `All positions unlocked at ${company}`
-            : `Already in ${factionName} — skipping`,
+          workMode === "positions" ? `All positions unlocked at ${company}` : `Already in ${factionName} — skipping`,
       }
       await renderMegacorpTable(ns, skipSnapshot, megacorps)
       continue
@@ -211,9 +205,7 @@ export async function main(ns: NS): Promise<void> {
     needsApply: false,
     workMode,
     message:
-      workMode === "positions"
-        ? "All megacorp positions unlocked"
-        : "All megacorps done — starting faction work",
+      workMode === "positions" ? "All megacorp positions unlocked" : "All megacorps done — starting faction work",
   }
   await renderMegacorpTable(ns, doneSnapshot, megacorps)
 

@@ -122,9 +122,13 @@ export function getKingOfTheHillAltitude(server: KingOfTheHillServer, attemptedP
   let altitude = 0
   for (let i = 0; i < hillCount; i++) {
     const locationOffset =
-      (i - passwordHillIndex) * width * KOTH_HILL_SPACING_WIDTHS * (rng.random() * KOTH_LOCATION_JITTER_SCALE + KOTH_LOCATION_JITTER_BASE)
+      (i - passwordHillIndex) *
+      width *
+      KOTH_HILL_SPACING_WIDTHS *
+      (rng.random() * KOTH_LOCATION_JITTER_SCALE + KOTH_LOCATION_JITTER_BASE)
     const heightOffset =
-      Math.abs((i - passwordHillIndex) * KOTH_HEIGHT_OFFSET_BASE) * (rng.random() * KOTH_HEIGHT_JITTER_SCALE + KOTH_HEIGHT_JITTER_BASE)
+      Math.abs((i - passwordHillIndex) * KOTH_HEIGHT_OFFSET_BASE) *
+      (rng.random() * KOTH_HEIGHT_JITTER_SCALE + KOTH_HEIGHT_JITTER_BASE)
     altitude += getAltitudeGivenHillSpecs(x, password + locationOffset, KOTH_PEAK_HEIGHT - heightOffset, width)
   }
 
@@ -163,7 +167,7 @@ export function getPasswordSeeded(length: number, rng: () => number, allowLetter
 export function buildAssignment(difficulty: number, rng: () => number): KingOfTheHillAssignment {
   const passwordLength = Math.min(
     Math.floor(1 + difficulty / ASSIGNMENT_PASSWORD_LENGTH_DIVISOR),
-    ASSIGNMENT_PASSWORD_LENGTH_CAP,
+    ASSIGNMENT_PASSWORD_LENGTH_CAP
   )
   const password = getPasswordSeeded(passwordLength, rng, false)
   return {
@@ -199,7 +203,7 @@ export function toServer(assignment: Pick<KingOfTheHillAssignment, "password" | 
 
 export function sampleAltitudeProfile(
   assignment: KingOfTheHillAssignment,
-  options: { pointCount?: number; from?: number; to?: number } = {},
+  options: { pointCount?: number; from?: number; to?: number } = {}
 ) {
   const pointCount = options.pointCount ?? PROFILE_DEFAULT_POINT_COUNT
   const password = Number(assignment.password)
@@ -240,7 +244,7 @@ export function sampleAltitudeProfile(
 export function generateAssignmentAt(
   seed: number,
   index: number,
-  difficulty: number,
+  difficulty: number
 ): { index: number; assignment: KingOfTheHillAssignment } {
   const i = index - 1
   const rng = mulberry32((seed + i * ASSIGNMENT_SEED_STRIDE) >>> 0)

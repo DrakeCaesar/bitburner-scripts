@@ -50,8 +50,7 @@ function ensureFirstProduct(ns: NS): string[] {
   const funds = corp.getCorporation().funds
   if (funds < productCost + OFFICE_FUND_BUFFER) {
     lines.push(
-      `Waiting for funds to develop ${TOBACCO_PRODUCT_NAME} ` +
-        `(need $${ns.format.number(productCost)} + buffer)`
+      `Waiting for funds to develop ${TOBACCO_PRODUCT_NAME} ` + `(need $${ns.format.number(productCost)} + buffer)`
     )
     return lines
   }

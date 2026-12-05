@@ -21,7 +21,9 @@ for (const file of files) {
     continue
   }
   problems += 1
-  const list = [...counts].map(([char, n]) => `U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}(${char}) x${n}`)
+  const list = [...counts].map(
+    ([char, n]) => `U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}(${char}) x${n}`
+  )
   console.log(`${file}: ${counts.size} distinct non-ascii, mojibake hits=${mojibake}`)
   console.log(`  ${list.join("  ")}`)
 }

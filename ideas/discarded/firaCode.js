@@ -3,9 +3,7 @@
 export async function main(ns) {
   for (;;) {
     await waitForElm(".MuiList-root.MuiList-padding.MuiList-dense").then(() => {
-      var targetList = document.querySelectorAll(
-        "ul > div > .MuiListItemButton-root p"
-      )
+      var targetList = document.querySelectorAll("ul > div > .MuiListItemButton-root p")
 
       for (let target of targetList) {
         target.innerHTML = target.innerHTML

@@ -8,18 +8,11 @@ const NOT_CONNECTED_AUTH_FEEDBACK = "no auth feedback (not connected)"
 /** True when failure means neighbor/topology state is stale — re-probe before retrying. */
 export function isStaleTopologyFailure(message: string | undefined): boolean {
   if (!message) return false
-  return (
-    message === NOT_NEIGHBOR_MESSAGE ||
-    message === NOT_CONNECTED_AUTH_FEEDBACK
-  )
+  return message === NOT_NEIGHBOR_MESSAGE || message === NOT_CONNECTED_AUTH_FEEDBACK
 }
 
 /** Auth returned 401 (expected wrong guess) but heartbleed did not yield model feedback. */
-export function noAuthFeedbackMessage(hb: {
-  success: boolean
-  logs: string[]
-  message?: string
-}): string {
+export function noAuthFeedbackMessage(hb: { success: boolean; logs: string[]; message?: string }): string {
   if (!hb.success) {
     if (hb.message === "Direct Connection Required") {
       return "no auth feedback (not connected)"
@@ -208,7 +201,9 @@ export function parseWorkerResponse(raw: unknown): WorkerResponse | null {
         return {
           type: "probeResult",
           workerHost: row.workerHost,
-          neighbors: Array.isArray(row.neighbors) ? row.neighbors.filter((n): n is string => typeof n === "string") : [],
+          neighbors: Array.isArray(row.neighbors)
+            ? row.neighbors.filter((n): n is string => typeof n === "string")
+            : [],
           neighborStatus: parseNeighborProbeStatus(row.neighborStatus),
           workerDepth: parseOptionalDepth(row.workerDepth),
           selfHasSession: row.selfHasSession === true,

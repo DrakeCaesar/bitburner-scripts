@@ -22,7 +22,8 @@ function bundleStockSimWorker() {
     sourcemap: false,
     logLevel: "silent",
   })
-  const code = "/* Auto-generated — edit src/libraries/stock/simWorker.entry.ts */\n" + result.outputFiles[0].text + "\n"
+  const code =
+    "/* Auto-generated — edit src/libraries/stock/simWorker.entry.ts */\n" + result.outputFiles[0].text + "\n"
   fs.writeFileSync(OUT, code)
   return code
 }

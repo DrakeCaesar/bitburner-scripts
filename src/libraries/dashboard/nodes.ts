@@ -3,7 +3,7 @@ import { createStandardContainer, FloatingWindow } from "../floatingWindow"
 import { formatTableRow, getTableBorders } from "../tableBuilder"
 
 interface NodesWindow {
-  window: any
+  window: FloatingWindow
   container: HTMLElement
 }
 
@@ -110,7 +110,7 @@ function generateLinearProgressBar(value: number, maxValue: number): string {
   return result
 }
 
-export function updateNodesView(ns: NS, containerDiv: HTMLElement, primaryColor: string): void {
+export function updateNodesView(ns: NS, containerDiv: HTMLElement, _primaryColor: string): void {
   const resetInfo = ns.getResetInfo()
   const useHacknet =
     !resetInfo.bitNodeOptions.disableHacknetServer &&
@@ -250,9 +250,7 @@ export function updateNodesView(ns: NS, containerDiv: HTMLElement, primaryColor:
   const ownedNodes = nodes.filter((n) => n.exists)
   const totalRam = ownedNodes.reduce((sum, n) => sum + n.ram, 0)
   const totalRamFormatted = ns.format.ram(totalRam, digits)
-  const totalLabel = useHacknet
-    ? `Total (${ownedNodes.length}/${nodes.length})`
-    : `Total (${ownedNodes.length})`
+  const totalLabel = useHacknet ? `Total (${ownedNodes.length}/${nodes.length})` : `Total (${ownedNodes.length})`
   valueLen = Math.max(valueLen, totalRamFormatted.length)
   const nodeProgressLenWithTotal = Math.max(nodeProgressLen, totalLabel.length)
 
@@ -307,9 +305,6 @@ export function updateNodesView(ns: NS, containerDiv: HTMLElement, primaryColor:
 
   // Add footer
   const footerSpan = document.createElement("span")
-  footerSpan.textContent =
-    `${borders.bottom()}\n` +
-    `${nextAction}\n` +
-    `${savingsInfo}`
+  footerSpan.textContent = `${borders.bottom()}\n` + `${nextAction}\n` + `${savingsInfo}`
   containerDiv.appendChild(footerSpan)
 }

@@ -1,11 +1,5 @@
 import { NS } from "@ns"
-import {
-  CONTROL_PORT,
-  LORE_PORT,
-  MUTATION_PORT,
-  PORT_POOL_SIZE,
-  PORT_POOL_START,
-} from "../constants.js"
+import { CONTROL_PORT, LORE_PORT, MUTATION_PORT, PORT_POOL_SIZE, PORT_POOL_START } from "../constants.js"
 
 /** Clear a worker command port and its reply port (command + 1). */
 export function clearWorkerPortPair(ns: NS, commandPort: number): void {

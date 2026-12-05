@@ -1,11 +1,4 @@
-import {
-  CityName,
-  CorpIndustryData,
-  CorpIndustryName,
-  CorpMaterialName,
-  CorpUnlockName,
-  NS,
-} from "@ns"
+import { CityName, CorpIndustryData, CorpIndustryName, CorpMaterialName, CorpUnlockName, NS } from "@ns"
 import { OFFICE_FUND_BUFFER } from "@/libraries/corporation/farmland.js"
 import { AUTO_UPGRADE_OFFICE_SIZE, maintainOfficeStaff } from "@/libraries/corporation/office.js"
 import { sellDivisionProduce } from "@/libraries/corporation/operations.js"
@@ -13,7 +6,6 @@ import { sellDivisionProduce } from "@/libraries/corporation/operations.js"
 const CORP_NAME = "dracorp"
 const START_INDUSTRY: CorpIndustryName = "Agriculture"
 const START_DIVISION = "Farmland"
-const START_CITY: CityName = "Sector-12"
 
 const SMART_SUPPLY: CorpUnlockName = "Smart Supply"
 const ADVERT_FUND_BUFFER = 2e7
@@ -98,7 +90,9 @@ export async function maintainCorporation(ns: NS): Promise<string[]> {
   for (const divisionName of info.divisions) {
     const division = corp.getDivision(divisionName)
     const industry = corp.getIndustryData(division.industry)
-    lines.push(`${divisionName} (${division.industry}) | awareness ${division.awareness.toFixed(1)} | popularity ${division.popularity.toFixed(1)}`)
+    lines.push(
+      `${divisionName} (${division.industry}) | awareness ${division.awareness.toFixed(1)} | popularity ${division.popularity.toFixed(1)}`
+    )
 
     for (const city of division.cities) {
       await maintainOffice(ns, divisionName, city, info.funds, lines)

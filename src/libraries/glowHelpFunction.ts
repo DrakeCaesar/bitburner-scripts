@@ -3,6 +3,14 @@ const doc: Document = document
 const win: Window = window
 const glowSize = 20
 
+/** The glow observer is parked on `document.body` so a later run of the script can find and stop it. */
+export type BodyWithObserver = HTMLElement & { mutationObserver?: MutationObserver | null }
+
+/** `document.body`, typed for the observer the glow script leaves on it. */
+export function glowObserverHost(): BodyWithObserver {
+  return doc.body as BodyWithObserver
+}
+
 // Configuration constants
 export const GLOW_CONFIG = {
   acrylicOpacity: 0.4,
@@ -185,16 +193,8 @@ export function getHash(element: HTMLElement): string {
 }
 
 export function printStyleRules(rule: CSSStyleRule) {
-  // css text and non empty values from style
   const cssText = rule.style.cssText
-  const style = rule.style
-  const styleKeys = Object.keys(style)
-  const nonEmptyStyleKeys = styleKeys.filter((key) => style[key as keyof CSSStyleDeclaration] !== "")
-  // const nonEmptyStyleText = nonEmptyStyle.join("; ")
-  console.log(
-    `${rule.selectorText}\n{ ${cssText} }`
-    //`${rule.selectorText} { ${nonEmptyStyleText} }`
-  )
+  console.log(`${rule.selectorText}\n{ ${cssText} }`)
 }
 
 export function addStyle(element: HTMLElement, style: string): string | undefined {
@@ -321,7 +321,6 @@ export function removeGlowFromAllElements() {
   })
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function generateOldProgressBar(bars: number, dashes: number): string {
   return "[" + "|".repeat(bars) + "-".repeat(dashes) + "]"
 }
@@ -433,11 +432,12 @@ export function createAcrylicAfterStyle(): string {
 // Stop observing mutations
 export function stopObservingMutations() {
   // Access the observer reference from a different module
-  const observer = (doc.body as any).mutationObserver
+  const host = glowObserverHost()
+  const observer = host.mutationObserver
 
   if (observer) {
     // Disconnect and destroy the observer
     observer.disconnect()
-    ;(doc.body as any).mutationObserver = null
+    host.mutationObserver = null
   }
 }

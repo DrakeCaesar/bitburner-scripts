@@ -14,7 +14,6 @@ const DUPE_TABLE_COLUMNS = [
   col("Copies", "left", W.notes),
 ]
 
-const PASSWORD_PREFIX = "Some common passwords include "
 const PASSWORD_PREFIX_NO_SPACE = "Some common passwords include"
 const PASSWORD_LIST_COLUMNS = [
   col("List", "left", W.notesWide),
@@ -148,10 +147,7 @@ function extractHostHints(groups: ContentGroup[]): Map<string, HostHintEntry> {
   return map
 }
 
-function renderHostCheckSection(
-  log: ReturnType<typeof createTailLog>,
-  groups: ContentGroup[]
-): void {
+function renderHostCheckSection(log: ReturnType<typeof createTailLog>, groups: ContentGroup[]): void {
   const passwords = extractHostPasswords(groups)
   const hints = extractHostHints(groups)
 
@@ -348,10 +344,7 @@ function joinPasswordLists(sources: PasswordListSource[]): PasswordListSource[] 
   return joined
 }
 
-function renderPasswordListSection(
-  log: ReturnType<typeof createTailLog>,
-  groups: ContentGroup[]
-): void {
+function renderPasswordListSection(log: ReturnType<typeof createTailLog>, groups: ContentGroup[]): void {
   const sources = extractPasswordLists(groups)
   if (sources.length === 0) return
 
@@ -407,22 +400,11 @@ function renderPasswordListSection(
 }
 
 function buildRows(groups: ContentGroup[]): string[][] {
-  return groups.map((group) => [
-    group.preview,
-    String(group.files.length),
-    group.files.map(fileBaseName).join(", "),
-  ])
-}
-
-interface DarknetSocialFile {
-  version: 1
-  entries: string[]
+  return groups.map((group) => [group.preview, String(group.files.length), group.files.map(fileBaseName).join(", ")])
 }
 
 function saveJournalingJson(ns: NS, groups: ContentGroup[]): number {
-  const current = groups
-    .map((g) => g.fullContent.trim())
-    .filter(Boolean)
+  const current = groups.map((g) => g.fullContent.trim()).filter(Boolean)
 
   // Merge with existing entries so we never lose previously discovered strings
   const existing = loadTextFile(ns)
@@ -481,7 +463,7 @@ export async function main(ns: NS): Promise<void> {
   const journalingFiles: string[] = []
   const otherFiles: string[] = []
   for (const file of files) {
-    (isLoreFile(fileBaseName(file)) ? journalingFiles : otherFiles).push(file)
+    ;(isLoreFile(fileBaseName(file)) ? journalingFiles : otherFiles).push(file)
   }
 
   const journalingGroups = dedupeBucket(ns, journalingFiles)
@@ -514,7 +496,9 @@ export async function main(ns: NS): Promise<void> {
     `home/${DARKWEB_ARCHIVE_DIR}/  |  ${total} files  |  ${uniqueContents} unique  |  ${duplicateGroupCount} dup groups  |  ${uniqueFiles} standalone  |  ${filesWithDuplicateContent} share content`
   )
   if (mergedTextCount > 0) {
-    log.text(`Text entries: ${newTextEntries} new + ${mergedTextCount - newTextEntries} existing = ${mergedTextCount} total in ${DARKNET_TEXT_FILE}`)
+    log.text(
+      `Text entries: ${newTextEntries} new + ${mergedTextCount - newTextEntries} existing = ${mergedTextCount} total in ${DARKNET_TEXT_FILE}`
+    )
   }
 
   const shown = [

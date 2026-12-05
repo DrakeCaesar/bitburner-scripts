@@ -8,7 +8,11 @@
     <style>
       /* Page-specific layout only; tokens, controls, tables and section headers come from
          the shared kit in webui/toolUi.css. */
-      .dd { position: relative; width: 150px; flex: 0 0 150px; }
+      .dd {
+        position: relative;
+        width: 150px;
+        flex: 0 0 150px;
+      }
       .ddButton {
         display: block;
         width: 100%;
@@ -33,8 +37,14 @@
         border-bottom: 1px solid #888;
         transform: rotate(45deg);
       }
-      .dd.open .ddButton::after { top: 8px; transform: rotate(-135deg); }
-      .dd.open .ddButton { border-color: var(--line); background-color: var(--selected-bg); }
+      .dd.open .ddButton::after {
+        top: 8px;
+        transform: rotate(-135deg);
+      }
+      .dd.open .ddButton {
+        border-color: var(--line);
+        background-color: var(--selected-bg);
+      }
       .ddList {
         display: none;
         position: absolute;
@@ -47,15 +57,39 @@
         max-height: 240px;
         overflow-y: auto;
       }
-      .dd.open .ddList { display: block; }
-      .ddItem { padding: 0 0.5ch; line-height: 22px; white-space: nowrap; cursor: pointer; }
-      .ddItem:hover { background: var(--selected-bg); }
-      .ddItem.on { background: var(--active-bg); font-weight: bold; }
+      .dd.open .ddList {
+        display: block;
+      }
+      .ddItem {
+        padding: 0 0.5ch;
+        line-height: 22px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .ddItem:hover {
+        background: var(--selected-bg);
+      }
+      .ddItem.on {
+        background: var(--active-bg);
+        font-weight: bold;
+      }
       /* Which compiler built the engine the server spawns: it applies to every run on
          the page, so it sits in the header rather than in a per-run form. */
-      .enginePick { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); }
-      .enginePick select { width: auto; flex: 0 0 auto; padding-right: 1.5ch; }
-      .enginePick select:disabled { opacity: 0.55; }
+      .enginePick {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .enginePick select {
+        width: auto;
+        flex: 0 0 auto;
+        padding-right: 1.5ch;
+      }
+      .enginePick select:disabled {
+        opacity: 0.55;
+      }
       main {
         display: grid;
         /* The third column holds the results and the move table, which now carries cheat
@@ -65,8 +99,15 @@
         padding: 8px;
         align-items: start;
       }
-      .chips { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 8px; }
-      details#tuning { margin: 2px 0 8px; }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        margin-bottom: 8px;
+      }
+      details#tuning {
+        margin: 2px 0 8px;
+      }
       details#tuning > summary {
         cursor: pointer;
         color: var(--dim);
@@ -74,8 +115,13 @@
         padding: 4px 0;
         user-select: none;
       }
-      details#tuning[open] > summary { color: var(--text); margin-bottom: 4px; }
-      details#tuning input:not([type="checkbox"]) { width: 150px; }
+      details#tuning[open] > summary {
+        color: var(--text);
+        margin-bottom: 4px;
+      }
+      details#tuning input:not([type="checkbox"]) {
+        width: 150px;
+      }
       .chip {
         cursor: pointer;
         user-select: none;
@@ -87,21 +133,55 @@
         font-size: 12px;
         opacity: 0.45;
       }
-      .chip.on { background: var(--active-bg); font-weight: bold; opacity: 1; }
-      #boardWrap { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; }
-      #board { display: inline-block; line-height: 0; overflow-x: auto; max-width: 100%; }
-      .boardRow { display: flex; flex-direction: row; }
-      table:not(.moves) { table-layout: fixed; }
+      .chip.on {
+        background: var(--active-bg);
+        font-weight: bold;
+        opacity: 1;
+      }
+      #boardWrap {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        width: 100%;
+      }
+      #board {
+        display: inline-block;
+        line-height: 0;
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      .boardRow {
+        display: flex;
+        flex-direction: row;
+      }
+      table:not(.moves) {
+        table-layout: fixed;
+      }
       /* Column widths belong to the results table only. Left unscoped they applied to
          every table on the page, which is what made the newer ones look wrong. */
-      table.resultsTable th:nth-child(1) { width: 15ch; }
-      table.resultsTable th:nth-child(2) { width: 7ch; }
-      table.resultsTable th:nth-child(3), table.resultsTable th:nth-child(4) { width: 5ch; }
-      table.resultsTable th:nth-child(5) { width: 8ch; }
-      table.resultsTable th:nth-child(6) { width: 8ch; }
+      table.resultsTable th:nth-child(1) {
+        width: 15ch;
+      }
+      table.resultsTable th:nth-child(2) {
+        width: 7ch;
+      }
+      table.resultsTable th:nth-child(3),
+      table.resultsTable th:nth-child(4) {
+        width: 5ch;
+      }
+      table.resultsTable th:nth-child(5) {
+        width: 8ch;
+      }
+      table.resultsTable th:nth-child(6) {
+        width: 8ch;
+      }
       /* The tuning results sit in the narrow left column, so they are a compact list
          rather than a table: seven or eight columns cannot fit beside the board. */
-      .tuneList { font-size: 12px; margin-top: 8px; }
+      .tuneList {
+        font-size: 12px;
+        margin-top: 8px;
+      }
       .tuneRow {
         display: grid;
         grid-template-columns: 4ch minmax(0, 1fr) auto;
@@ -110,24 +190,73 @@
         border-bottom: 1px solid var(--line-soft);
         align-items: baseline;
       }
-      .tuneRow.wide { grid-template-columns: 7ch minmax(0, 1fr) auto; }
-      .tuneRow.best { color: var(--accent); }
-      .tuneId { color: var(--dim); }
-      .tuneRow.best .tuneId { color: inherit; }
-      .tuneWin { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-      .tuneMeta { grid-column: 2 / -1; color: var(--dim); font-size: 11px; }
-      .tuneTiming { color: var(--dim); font-size: 12px; margin-top: 6px; min-height: 16px; }
-      .tuneTiming b { color: var(--text); font-weight: normal; }
-      .tuneAllOption { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-top: 6px; cursor: pointer; }
-      .tuneAllOption input { flex: 0 0 14px; }
-      .tuneCaption { color: var(--dim); font-size: 12px; margin-top: 12px; }
-      .tuneTools { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-      .tuneTools button.ghost { margin-left: 0; }
+      .tuneRow.wide {
+        grid-template-columns: 7ch minmax(0, 1fr) auto;
+      }
+      .tuneRow.best {
+        color: var(--accent);
+      }
+      .tuneId {
+        color: var(--dim);
+      }
+      .tuneRow.best .tuneId {
+        color: inherit;
+      }
+      .tuneWin {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .tuneMeta {
+        grid-column: 2 / -1;
+        color: var(--dim);
+        font-size: 11px;
+      }
+      .tuneTiming {
+        color: var(--dim);
+        font-size: 12px;
+        margin-top: 6px;
+        min-height: 16px;
+      }
+      .tuneTiming b {
+        color: var(--text);
+        font-weight: normal;
+      }
+      .tuneAllOption {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        margin-top: 6px;
+        cursor: pointer;
+      }
+      .tuneAllOption input {
+        flex: 0 0 14px;
+      }
+      .tuneCaption {
+        color: var(--dim);
+        font-size: 12px;
+        margin-top: 12px;
+      }
+      .tuneTools {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+        flex-wrap: wrap;
+      }
+      .tuneTools button.ghost {
+        margin-left: 0;
+      }
       /* One column per faction: every tuned value at a glance, so a faction that was
          never tuned is as obvious as the one that was. */
       table.factionTable th:nth-child(n + 2),
-      table.factionTable td:nth-child(n + 2) { text-align: right; }
-      table.factionTable td.untuned { color: #555555; }
+      table.factionTable td:nth-child(n + 2) {
+        text-align: right;
+      }
+      table.factionTable td.untuned {
+        color: #555555;
+      }
       /* Per-faction widths as ONE grid: the header cells and every input are siblings
          in the same grid context, so a value can never drift from its heading. Before,
          the header and the rows were separate grids and any width difference between
@@ -142,13 +271,17 @@
         font-variant-numeric: tabular-nums;
         margin: 6px 0 10px;
       }
-      .playTuneGrid > * { min-width: 0; }
+      .playTuneGrid > * {
+        min-width: 0;
+      }
       .playTuneGrid > .head {
         color: var(--dim);
         padding-bottom: 3px;
         border-bottom: 1px solid var(--line);
       }
-      .playTuneGrid > .num { text-align: right; }
+      .playTuneGrid > .num {
+        text-align: right;
+      }
       .playTuneGrid > .name {
         overflow: hidden;
         text-overflow: ellipsis;
@@ -175,7 +308,9 @@
       /* The tuning tables are not the results table: no per-cell boxes, fixed layout so
          they cannot grow past their column, and a single rule between rows. */
       table.gridTable,
-      table.factionTable { table-layout: fixed; }
+      table.factionTable {
+        table-layout: fixed;
+      }
       table.gridTable th,
       table.gridTable td,
       table.factionTable th,
@@ -186,43 +321,135 @@
         height: 20px;
       }
       table.gridTable th,
-      table.factionTable th { border-bottom-color: var(--line); }
-      table.gridTable th:first-child { width: 10ch; }
-      table.factionTable th:first-child { width: 10ch; }
+      table.factionTable th {
+        border-bottom-color: var(--line);
+      }
+      table.gridTable th:first-child {
+        width: 10ch;
+      }
+      table.factionTable th:first-child {
+        width: 10ch;
+      }
       /* Numbers line up when every value column is the same width; the first column
          takes whatever is left. */
-      table.factionTable th:nth-child(n + 2) { width: 62px; }
-      table.gridTable { margin-top: 6px; }
-      table.gridTable th { text-align: left; color: var(--dim); font-weight: normal; }
-      table.gridTable th:nth-child(n + 2), table.gridTable td:nth-child(n + 2) { text-align: right; }
-      table.gridTable tr.best td { color: var(--accent); }
+      table.factionTable th:nth-child(n + 2) {
+        width: 62px;
+      }
+      table.gridTable {
+        margin-top: 6px;
+      }
+      table.gridTable th {
+        text-align: left;
+        color: var(--dim);
+        font-weight: normal;
+      }
+      table.gridTable th:nth-child(n + 2),
+      table.gridTable td:nth-child(n + 2) {
+        text-align: right;
+      }
+      table.gridTable tr.best td {
+        color: var(--accent);
+      }
       /* The unfinished column exists to expose games cut off by the move cap. When a
          run has none, a wall of zeros is noise, so the whole column is hidden. */
       table.gridTable.hideUnfinished th:last-child,
-      table.gridTable.hideUnfinished td:last-child { display: none; }
-      table.resultsTable th:nth-child(7) { width: 8ch; }
-      table.resultsTable td:first-child { overflow: hidden; text-overflow: ellipsis; }
-      .capped { text-decoration: underline dotted; text-underline-offset: 2px; }
-      #history { list-style: none; margin: 0; padding: 0; }
-      #history li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--line-soft); }
-      #history li span:first-child { color: var(--dim); }
+      table.gridTable.hideUnfinished td:last-child {
+        display: none;
+      }
+      table.resultsTable th:nth-child(7) {
+        width: 8ch;
+      }
+      table.resultsTable td:first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .capped {
+        text-decoration: underline dotted;
+        text-underline-offset: 2px;
+      }
+      #history {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      #history li {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 3px 0;
+        border-bottom: 1px solid var(--line-soft);
+      }
+      #history li span:first-child {
+        color: var(--dim);
+      }
       /* Expandable game records: the header is the summary, the body the moves. */
-      #history li.open { display: block; }
-      .gameHead { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 3px 0; }
-      .gameHead:hover { background: var(--selected-bg); }
-      .gameHead .caret { color: var(--dim); width: 10px; }
-      .gameHead .dim { color: var(--dim); }
-      .gameHead span:last-child { margin-left: auto; }
-      .gameBody { padding: 4px 0 8px 18px; }
-      table.moves { width: 100%; font-size: 12px; }
-      table.moves th { text-align: left; }
-      table.moves td { white-space: nowrap; }
-      table.moves tr.hasBoard { cursor: pointer; }
-      table.moves tr.hasBoard:hover td { background: var(--selected-bg); }
-      .gameOptions { display: flex; align-items: center; gap: 14px; font-size: 12px; margin: 2px 0 6px; }
-      .gameOptions .check { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
-      .gameOptions button { flex: 0 0 auto; margin-left: auto; }
-      .lockBar { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 0 0 6px; }
+      #history li.open {
+        display: block;
+      }
+      .gameHead {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        padding: 3px 0;
+      }
+      .gameHead:hover {
+        background: var(--selected-bg);
+      }
+      .gameHead .caret {
+        color: var(--dim);
+        width: 10px;
+      }
+      .gameHead .dim {
+        color: var(--dim);
+      }
+      .gameHead span:last-child {
+        margin-left: auto;
+      }
+      .gameBody {
+        padding: 4px 0 8px 18px;
+      }
+      table.moves {
+        width: 100%;
+        font-size: 12px;
+      }
+      table.moves th {
+        text-align: left;
+      }
+      table.moves td {
+        white-space: nowrap;
+      }
+      table.moves tr.hasBoard {
+        cursor: pointer;
+      }
+      table.moves tr.hasBoard:hover td {
+        background: var(--selected-bg);
+      }
+      .gameOptions {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-size: 12px;
+        margin: 2px 0 6px;
+      }
+      .gameOptions .check {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        user-select: none;
+      }
+      .gameOptions button {
+        flex: 0 0 auto;
+        margin-left: auto;
+      }
+      .lockBar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        margin: 0 0 6px;
+      }
       /* The tuning form is a grid of short numbers, so each field keeps its label and
          a narrow input on one line. Items fill down a column and then start the next
          one, which keeps the related pair (faction, board size) together at the top of
@@ -238,20 +465,58 @@
         gap: 4px 22px;
         margin: 8px 0 12px;
       }
-      .tuneFields label.field { margin-bottom: 0; }
-      .tuneFields input { width: 64px; flex: 0 0 64px; }
+      .tuneFields label.field {
+        margin-bottom: 0;
+      }
+      .tuneFields input {
+        width: 64px;
+        flex: 0 0 64px;
+      }
       /* .dd is the element drawn in place of a <select>; it carries its own
          flex-basis, so it is sized here instead of being left at the 150px default. */
-      .tuneFields .dd { width: 104px; flex: 0 0 104px; }
-      #tuneFaction + .dd { width: 130px; flex: 0 0 130px; }
-      .tuneFields label.field span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .rangeCell { display: flex; align-items: center; gap: 6px; }
-      .rangeCell input { width: 58px; flex: 0 0 58px; text-align: right; }
-      .rangeCell span { color: var(--dim); font-size: 11px; }
-      .lockBar .small { color: var(--dim); margin-right: auto; }
-      .lockBar button { flex: 0 0 auto; }
-      .gameTools { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
-      .gameTools button { flex: 0 0 auto; }
+      .tuneFields .dd {
+        width: 104px;
+        flex: 0 0 104px;
+      }
+      #tuneFaction + .dd {
+        width: 130px;
+        flex: 0 0 130px;
+      }
+      .tuneFields label.field span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .rangeCell {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .rangeCell input {
+        width: 58px;
+        flex: 0 0 58px;
+        text-align: right;
+      }
+      .rangeCell span {
+        color: var(--dim);
+        font-size: 11px;
+      }
+      .lockBar .small {
+        color: var(--dim);
+        margin-right: auto;
+      }
+      .lockBar button {
+        flex: 0 0 auto;
+      }
+      .gameTools {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        margin: 6px 0;
+      }
+      .gameTools button {
+        flex: 0 0 auto;
+      }
       /* Coloured by what the roll did, not by what was attempted: green kept the stone,
          red lost the attempt (and maybe the game). Amber is "outcome not recorded". */
       .cheatTag {
@@ -266,8 +531,14 @@
         letter-spacing: 0.4px;
         white-space: nowrap;
       }
-      .cheatTag.ok { background: #14361a; color: #7fdc8b; }
-      .cheatTag.fail { background: #3d1717; color: #ff8f8f; }
+      .cheatTag.ok {
+        background: #14361a;
+        color: #7fdc8b;
+      }
+      .cheatTag.fail {
+        background: #3d1717;
+        color: #ff8f8f;
+      }
       pre.explain {
         font-family: monospace;
         font-size: 12px;
@@ -281,12 +552,20 @@
         overflow-y: auto;
       }
       @media (max-width: 1440px) {
-        main { grid-template-columns: 340px minmax(0, 1fr); }
-        main > section:last-child { grid-column: 1 / -1; }
+        main {
+          grid-template-columns: 340px minmax(0, 1fr);
+        }
+        main > section:last-child {
+          grid-column: 1 / -1;
+        }
       }
       @media (max-width: 860px) {
-        main { grid-template-columns: minmax(0, 1fr); }
-        main > section:last-child { grid-column: auto; }
+        main {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        main > section:last-child {
+          grid-column: auto;
+        }
       }
     </style>
   </head>
@@ -301,66 +580,191 @@
         </select>
       </label>
       <span id="status" class="pill">idle</span>
-      <span class="small dim" id="pageVersion" title="Bumped whenever this page's request logic changes. If this does not match the version in the README, the browser is running a cached copy - hard-reload with Ctrl+Shift+R."></span>
-      <button id="restartServer" class="ghost" title="Restart the engine server (needs pnpm run server:dev)">Restart server</button>
+      <span
+        class="small dim"
+        id="pageVersion"
+        title="Bumped whenever this page's request logic changes. If this does not match the version in the README, the browser is running a cached copy - hard-reload with Ctrl+Shift+R."
+      ></span>
+      <button id="restartServer" class="ghost" title="Restart the engine server (needs pnpm run server:dev)">
+        Restart server
+      </button>
     </header>
 
     <main>
       <section>
         <h2>Run</h2>
         <div class="chips" id="factions"></div>
-        <label class="field"><span>Board size</span>
+        <label class="field"
+          ><span>Board size</span>
           <select id="size">
-            <option>5</option><option>7</option><option>9</option><option>13</option><option>19</option>
+            <option>5</option>
+            <option>7</option>
+            <option>9</option>
+            <option>13</option>
+            <option>19</option>
           </select>
         </label>
-        <label class="field"><span>Budget type</span>
+        <label class="field"
+          ><span>Budget type</span>
           <select id="budgetMode">
             <option value="time">Time</option>
             <option value="iterations">Nodes</option>
             <option value="depth">Depth</option>
           </select>
         </label>
-        <label class="field"><span id="budgetLabel">Think budget (ms)</span><input id="budget" type="number" min="1" step="50" placeholder="200" /></label>
-        <label class="field" id="depthField" style="display: none"><span title="Black moves deep; each Black move also expands White's replies">Depth</span><input id="depth" type="number" min="1" max="24" placeholder="2" /></label>
-        <label class="field" id="nodeCapField" style="display: none"><span title="Optional cap. The search runs iterative deepening up to Depth and stops at this many nodes, so a deep run cannot balloon.">Node cap (0 = none)</span><input id="nodeCap" type="number" min="0" step="10000" placeholder="0" /></label>
-        <label class="field"><span>Games per faction</span><input id="games" type="number" min="1" placeholder="20" /></label>
+        <label class="field"
+          ><span id="budgetLabel">Think budget (ms)</span
+          ><input id="budget" type="number" min="1" step="50" placeholder="200"
+        /></label>
+        <label class="field" id="depthField" style="display: none"
+          ><span title="Black moves deep; each Black move also expands White's replies">Depth</span
+          ><input id="depth" type="number" min="1" max="24" placeholder="2"
+        /></label>
+        <label class="field" id="nodeCapField" style="display: none"
+          ><span
+            title="Optional cap. The search runs iterative deepening up to Depth and stops at this many nodes, so a deep run cannot balloon."
+            >Node cap (0 = none)</span
+          ><input id="nodeCap" type="number" min="0" step="10000" placeholder="0"
+        /></label>
+        <label class="field"
+          ><span>Games per faction</span><input id="games" type="number" min="1" placeholder="20"
+        /></label>
         <label class="field"><span>Seed</span><input id="seed" type="number" min="1" placeholder="1" /></label>
         <details id="tuning">
           <summary>Search tuning</summary>
           <div class="playTuneGrid" id="playTuningRows"></div>
           <div class="tuneTools">
-            <button id="tuneImport" class="ghost" title="Replace the whole per-faction tuning store from a file">Import file...</button>
-            <button id="tuneExport" class="ghost" title="Save the whole per-faction tuning store to a dated file">Export file</button>
+            <button id="tuneImport" class="ghost" title="Replace the whole per-faction tuning store from a file">
+              Import file...
+            </button>
+            <button id="tuneExport" class="ghost" title="Save the whole per-faction tuning store to a dated file">
+              Export file
+            </button>
             <button id="tuneReset" class="ghost" title="Clear the tuning stored for every faction">Reset all</button>
             <span id="tuneFileNote" class="small dim"></span>
             <input type="file" id="tuneImportFile" accept=".json,application/json" style="display: none" />
           </div>
-          <label class="field"><span title="Empty points at which the endgame is solved exactly">Endgame empties</span><input id="endgameEmpties" type="number" min="0" max="20" placeholder="6" /></label>
-          <label class="field"><span title="Node cap for the endgame solve">Endgame node cap</span><input id="nodeBudget" type="number" min="1000" step="1000" placeholder="30000" /></label>
-          <label class="field"><span title="Ceiling for iterative deepening. Blank or 0 uses the default of 10. With Auto depth on this only caps the derived ceiling.">Max depth (0 = default)</span><input id="maxDepth" type="number" min="0" max="64" placeholder="10" /></label>
-          <label class="field"><span title="Search threads (0 = all cores)">Threads</span><input id="threads" type="number" min="0" max="64" placeholder="0" /></label>
-          <label class="field"><span title="Play several games at once, one search thread each, instead of one game with many threads. Independent games scale with the core count where parallel search inside one game does not, and every game is seeded from (seed, faction, game number) - so the results are identical either way; only the wall clock changes.">Parallel games (1 thread each)</span><span class="fieldToggle"><input id="parallelGames" type="checkbox" /></span></label>
-          <label class="field"><span title="Reuse exact search results across the moves of a game. Same answers as a fresh search, with less work.">Carry memo</span><span class="fieldToggle"><input id="carry" type="checkbox" /></span></label>
-          <label class="field"><span title="Run the playout engine instead of the policy exploiter. It reads the budget the other way round: iterations becomes playouts per move, and the time budget stays a wall-clock cap. It is a Monte Carlo graph search: every move plays games out to a finished board and keeps what it counted. 5x5 boards only.">Playout engine</span><span class="fieldToggle"><input id="playoutEngine" type="checkbox" /></span></label>
-          <div class="small dim" id="runEngine" title="The search engine the current or last run was started with, as the server recorded it. A playout run reports depth 0 on every move; the exploiter reports the depth it reached.">search: -</div>
-          <label class="field"><span title="Off: every worker gets a fixed slice of the node budget (repeatable, but a ply is discarded the moment one root move outgrows its slice). On: workers claim the next root move as they finish and split what is left, which is what play uses - stronger at high thread counts, but a run does not repeat exactly.">Dynamic scheduler</span><span class="fieldToggle"><input id="dynamicRoot" type="checkbox" /></span></label>
-          <label class="field"><span title="Evaluate the ns.go.cheat moves too, and play one when it beats the best legal move by the margin, every legal move makes the position worse and the game is being lost (best move still under 50%), at most twice per game. The search prices it as an expectation over the success roll (0.6*(0.7-0.02n)^n*crimeSuccess, +0.25 at Source-File 14.3); the game rolls once, so a failed attempt skips our turn and, after a prior attempt, ejects us 10% of the time. Off by default.">Cheats (ns.go.cheat)</span><span class="fieldToggle"><input id="cheats" type="checkbox" /></span></label>
-          <label class="field"><span title="Adds a flat +25 percentage points to every cheat attempt: the game's Source-File 14 bonus, which only applies at level 3. Only affects anything with Cheats on.">SF14.3 cheat bonus</span><span class="fieldToggle"><input id="sf14Bonus" type="checkbox" /></span></label>
-          <label class="field"><span title="How many cheat attempts one game may spend. Each attempt after the first also rolls a 10% ejection on a miss, so a cap bounds what a lost game can cost: 0 never cheats, 99 is effectively uncapped. Measured on 1000 5x5 games: 2 attempts 966 wins, 3 attempts 973, uncapped 979.">Cheat attempts per game</span><input id="cheatAttempts" type="number" min="0" max="99" step="1" placeholder="2" /></label>
-          <label class="field"><span title="How much better than the best legal move a cheat has to be, in search-value units (roughly win probability). Higher means fewer, better-timed attempts: 0.1 is the default, 0.3 measured the same win rate with 30% fewer attempts.">Cheat margin</span><input id="cheatMargin" type="number" min="0" max="1" step="0.05" placeholder="0.1" /></label>
-          <label class="field"><span title="On: an attempt also requires the game to be lost on the numbers (the best legal move under 50%), so a cheat is never spent while a move holds the game. Off: the old rule, which will spend attempts in won positions - it cheated in 208 of 1000 games instead of 87 for the same score, and a lost ejection on a winning position is how a 4.5-point lead becomes a loss.">Cheat only when losing</span><span class="fieldToggle"><input id="cheatLosing" type="checkbox" /></span></label>
+          <label class="field"
+            ><span title="Empty points at which the endgame is solved exactly">Endgame empties</span
+            ><input id="endgameEmpties" type="number" min="0" max="20" placeholder="6"
+          /></label>
+          <label class="field"
+            ><span title="Node cap for the endgame solve">Endgame node cap</span
+            ><input id="nodeBudget" type="number" min="1000" step="1000" placeholder="30000"
+          /></label>
+          <label class="field"
+            ><span
+              title="Ceiling for iterative deepening. Blank or 0 uses the default of 10. With Auto depth on this only caps the derived ceiling."
+              >Max depth (0 = default)</span
+            ><input id="maxDepth" type="number" min="0" max="64" placeholder="10"
+          /></label>
+          <label class="field"
+            ><span title="Search threads (0 = all cores)">Threads</span
+            ><input id="threads" type="number" min="0" max="64" placeholder="0"
+          /></label>
+          <label class="field"
+            ><span
+              title="Play several games at once, one search thread each, instead of one game with many threads. Independent games scale with the core count where parallel search inside one game does not, and every game is seeded from (seed, faction, game number) - so the results are identical either way; only the wall clock changes."
+              >Parallel games (1 thread each)</span
+            ><span class="fieldToggle"><input id="parallelGames" type="checkbox" /></span
+          ></label>
+          <label class="field"
+            ><span
+              title="Reuse exact search results across the moves of a game. Same answers as a fresh search, with less work."
+              >Carry memo</span
+            ><span class="fieldToggle"><input id="carry" type="checkbox" /></span
+          ></label>
+          <label class="field"
+            ><span
+              title="Run the playout engine instead of the policy exploiter. It reads the budget the other way round: iterations becomes playouts per move, and the time budget stays a wall-clock cap. It is a Monte Carlo graph search: every move plays games out to a finished board and keeps what it counted. 5x5 boards only."
+              >Playout engine</span
+            ><span class="fieldToggle"><input id="playoutEngine" type="checkbox" /></span
+          ></label>
+          <div
+            class="small dim"
+            id="runEngine"
+            title="The search engine the current or last run was started with, as the server recorded it. A playout run reports depth 0 on every move; the exploiter reports the depth it reached."
+          >
+            search: -
+          </div>
+          <label class="field"
+            ><span
+              title="Off: every worker gets a fixed slice of the node budget (repeatable, but a ply is discarded the moment one root move outgrows its slice). On: workers claim the next root move as they finish and split what is left, which is what play uses - stronger at high thread counts, but a run does not repeat exactly."
+              >Dynamic scheduler</span
+            ><span class="fieldToggle"><input id="dynamicRoot" type="checkbox" /></span
+          ></label>
+          <label class="field"
+            ><span
+              title="Evaluate the ns.go.cheat moves too, and play one when it beats the best legal move by the margin, every legal move makes the position worse and the game is being lost (best move still under 50%), at most twice per game. The search prices it as an expectation over the success roll (0.6*(0.7-0.02n)^n*crimeSuccess, +0.25 at Source-File 14.3); the game rolls once, so a failed attempt skips our turn and, after a prior attempt, ejects us 10% of the time. Off by default."
+              >Cheats (ns.go.cheat)</span
+            ><span class="fieldToggle"><input id="cheats" type="checkbox" /></span
+          ></label>
+          <label class="field"
+            ><span
+              title="Adds a flat +25 percentage points to every cheat attempt: the game's Source-File 14 bonus, which only applies at level 3. Only affects anything with Cheats on."
+              >SF14.3 cheat bonus</span
+            ><span class="fieldToggle"><input id="sf14Bonus" type="checkbox" /></span
+          ></label>
+          <label class="field"
+            ><span
+              title="How many cheat attempts one game may spend. Each attempt after the first also rolls a 10% ejection on a miss, so a cap bounds what a lost game can cost: 0 never cheats, 99 is effectively uncapped. Measured on 1000 5x5 games: 2 attempts 966 wins, 3 attempts 973, uncapped 979."
+              >Cheat attempts per game</span
+            ><input id="cheatAttempts" type="number" min="0" max="99" step="1" placeholder="2"
+          /></label>
+          <label class="field"
+            ><span
+              title="How much better than the best legal move a cheat has to be, in search-value units (roughly win probability). Higher means fewer, better-timed attempts: 0.1 is the default, 0.3 measured the same win rate with 30% fewer attempts."
+              >Cheat margin</span
+            ><input id="cheatMargin" type="number" min="0" max="1" step="0.05" placeholder="0.1"
+          /></label>
+          <label class="field"
+            ><span
+              title="On: an attempt also requires the game to be lost on the numbers (the best legal move under 50%), so a cheat is never spent while a move holds the game. Off: the old rule, which will spend attempts in won positions - it cheated in 208 of 1000 games instead of 87 for the same score, and a lost ejection on a winning position is how a 4.5-point lead becomes a loss."
+              >Cheat only when losing</span
+            ><span class="fieldToggle"><input id="cheatLosing" type="checkbox" /></span
+          ></label>
           <div class="switchGroup">
-            <div class="switchHead" title="Changes to the deepening loop that arrived on 11-12 Nov. All off, because they measured slightly worse than what they replaced: 1 080 games on 5x5 at a 1 000-node budget came out 2.3 points behind, spending 14% fewer nodes per move. Turn one on to measure it.">Deepening switches (off = pre-11-Nov behaviour)</div>
-            <label class="field"><span title="Derive the depth ceiling from the position (two half-moves per empty point) instead of using Max depth. With it off, Max depth is the ceiling and 0 means 10.">Auto depth</span><span class="fieldToggle"><input id="autoDepth" type="checkbox" /></span></label>
-            <label class="field"><span title="Enforce the node and time budget per move instead of per depth iteration, and stop before starting an iteration the remaining budget cannot afford. Note that this makes the same Iterations value mean less search.">Per-move budget</span><span class="fieldToggle"><input id="perMoveBudget" type="checkbox" /></span></label>
-            <label class="field"><span title="After deepening ends, retry the completed depth with a wider beam and more replies while budget remains, keeping the better answer.">Widen at the root</span><span class="fieldToggle"><input id="widen" type="checkbox" /></span></label>
-            <label class="field"><span title="At the first White ply, keep every reply in the model instead of the top `Replies kept` covering `Reply mass cap`, so a move cannot be chosen because the reply that refutes it fell outside the mass. Deeper plies are unchanged. Costs roughly (replies kept -> all) more nodes at that ply, which is what depth then loses.">Verify all replies at the root</span><span class="fieldToggle"><input id="verifyRootReplies" type="checkbox" /></span></label>
+            <div
+              class="switchHead"
+              title="Changes to the deepening loop that arrived on 11-12 Nov. All off, because they measured slightly worse than what they replaced: 1 080 games on 5x5 at a 1 000-node budget came out 2.3 points behind, spending 14% fewer nodes per move. Turn one on to measure it."
+            >
+              Deepening switches (off = pre-11-Nov behaviour)
+            </div>
+            <label class="field"
+              ><span
+                title="Derive the depth ceiling from the position (two half-moves per empty point) instead of using Max depth. With it off, Max depth is the ceiling and 0 means 10."
+                >Auto depth</span
+              ><span class="fieldToggle"><input id="autoDepth" type="checkbox" /></span
+            ></label>
+            <label class="field"
+              ><span
+                title="Enforce the node and time budget per move instead of per depth iteration, and stop before starting an iteration the remaining budget cannot afford. Note that this makes the same Iterations value mean less search."
+                >Per-move budget</span
+              ><span class="fieldToggle"><input id="perMoveBudget" type="checkbox" /></span
+            ></label>
+            <label class="field"
+              ><span
+                title="After deepening ends, retry the completed depth with a wider beam and more replies while budget remains, keeping the better answer."
+                >Widen at the root</span
+              ><span class="fieldToggle"><input id="widen" type="checkbox" /></span
+            ></label>
+            <label class="field"
+              ><span
+                title="At the first White ply, keep every reply in the model instead of the top `Replies kept` covering `Reply mass cap`, so a move cannot be chosen because the reply that refutes it fell outside the mass. Deeper plies are unchanged. Costs roughly (replies kept -> all) more nodes at that ply, which is what depth then loses."
+                >Verify all replies at the root</span
+              ><span class="fieldToggle"><input id="verifyRootReplies" type="checkbox" /></span
+            ></label>
           </div>
         </details>
         <div class="buttons fill">
           <button id="start" class="primary">Start</button>
-          <div class="small dim" id="startHint" title="Exactly what the Start button will ask the server for, read the same way the request reads it.">Start will ask for: -</div>
+          <div
+            class="small dim"
+            id="startHint"
+            title="Exactly what the Start button will ask the server for, read the same way the request reads it."
+          >
+            Start will ask for: -
+          </div>
           <button id="stop">Stop</button>
         </div>
         <div class="tuneTiming" id="runEta"></div>
@@ -379,15 +783,16 @@
         </div>
         <div id="tunePane" style="display: none">
           <p class="dim small">
-            Genetic search over beam, replies kept and the reply mass cap for one faction. Every genome in a
-            generation plays the same games, games run in parallel, and the winner is re-measured against the
-            defaults on seeds the search never saw. Starting again continues from the best genome found so far.
-            The search itself - carry memo, endgame, max depth and the deepening switches - is whatever the
-            Run pane holds, so a genome is measured with the search that will play with it. Each game searches
-            on one thread, so Run's Threads and Dynamic scheduler do not apply here.
+            Genetic search over beam, replies kept and the reply mass cap for one faction. Every genome in a generation
+            plays the same games, games run in parallel, and the winner is re-measured against the defaults on seeds the
+            search never saw. Starting again continues from the best genome found so far. The search itself - carry
+            memo, endgame, max depth and the deepening switches - is whatever the Run pane holds, so a genome is
+            measured with the search that will play with it. Each game searches on one thread, so Run's Threads and
+            Dynamic scheduler do not apply here.
           </p>
           <div class="tuneFields">
-            <label class="field"><span>Faction</span>
+            <label class="field"
+              ><span>Faction</span>
               <select id="tuneFaction">
                 <option>Netburners</option>
                 <option>Slum Snakes</option>
@@ -397,31 +802,65 @@
                 <option selected>Illuminati</option>
               </select>
             </label>
-            <label class="field"><span>Board size</span>
-              <select id="tuneSize"><option>5</option><option>7</option><option>9</option></select>
+            <label class="field"
+              ><span>Board size</span>
+              <select id="tuneSize">
+                <option>5</option>
+                <option>7</option>
+                <option>9</option>
+              </select>
             </label>
-            <label class="field"><span>Generations</span><input id="tuneGenerations" type="number" min="1" max="60" value="6" /></label>
-            <label class="field"><span>Population</span><input id="tunePopulation" type="number" min="2" max="40" value="10" /></label>
-            <label class="field"><span title="Games each genome plays on the shared training seeds">Games per genome</span><input id="tuneGames" type="number" min="4" max="100000" value="24" /></label>
-            <label class="field"><span title="Per-move node budget for the tuning games. Max depth and the endgame node cap come from the Run pane.">Node limit</span><input id="tuneNodeLimit" type="number" min="100" max="5000000" step="100" value="1000" /></label>
-            <label class="field"><span title="Games in flight at once. Each one searches on a single thread.">Parallel games</span><input id="tuneThreads" type="number" min="1" max="64" value="8" /></label>
+            <label class="field"
+              ><span>Generations</span><input id="tuneGenerations" type="number" min="1" max="60" value="6"
+            /></label>
+            <label class="field"
+              ><span>Population</span><input id="tunePopulation" type="number" min="2" max="40" value="10"
+            /></label>
+            <label class="field"
+              ><span title="Games each genome plays on the shared training seeds">Games per genome</span
+              ><input id="tuneGames" type="number" min="4" max="100000" value="24"
+            /></label>
+            <label class="field"
+              ><span
+                title="Per-move node budget for the tuning games. Max depth and the endgame node cap come from the Run pane."
+                >Node limit</span
+              ><input id="tuneNodeLimit" type="number" min="100" max="5000000" step="100" value="1000"
+            /></label>
+            <label class="field"
+              ><span title="Games in flight at once. Each one searches on a single thread.">Parallel games</span
+              ><input id="tuneThreads" type="number" min="1" max="64" value="8"
+            /></label>
             <label class="field"><span>Seed</span><input id="tuneSeed" type="number" min="1" value="1" /></label>
           </div>
           <div class="small dim" id="tuneInherited"></div>
           <div class="buttons fill">
             <button id="tuneStart" class="primary">Start tuning</button>
-            <button id="tuneRestart" class="ghost" title="Ignore the stored best and search from the shipped defaults again.">
+            <button
+              id="tuneRestart"
+              class="ghost"
+              title="Ignore the stored best and search from the shipped defaults again."
+            >
               Start from defaults
             </button>
-            <button id="tuneAll" class="ghost" title="Run every faction in turn with these settings and store each winner for play. Runs on the server, so the page can be closed.">
+            <button
+              id="tuneAll"
+              class="ghost"
+              title="Run every faction in turn with these settings and store each winner for play. Runs on the server, so the page can be closed."
+            >
               Tune all factions
             </button>
             <button id="tuneStop">Stop</button>
           </div>
-          <label class="check tuneAllOption" title="Store each faction's winner as its play setting when its run finishes.">
+          <label
+            class="check tuneAllOption"
+            title="Store each faction's winner as its play setting when its run finishes."
+          >
             <input id="tuneAllApply" type="checkbox" checked /> store each result for play when it finishes
           </label>
-          <label class="check tuneAllOption" title="Each faction continues from its own stored best. Uncheck to search every faction from a fresh random population instead.">
+          <label
+            class="check tuneAllOption"
+            title="Each faction continues from its own stored best. Uncheck to search every faction from a fresh random population instead."
+          >
             <input id="tuneAllResume" type="checkbox" checked /> continue from each faction's best
           </label>
           <div class="tuneTiming" id="tuneTiming"></div>
@@ -433,7 +872,12 @@
 
           <table class="gridTable" id="tuneGeneTable">
             <thead>
-              <tr><th>gene</th><th>range</th><th>best found</th><th>stored for play</th></tr>
+              <tr>
+                <th>gene</th>
+                <th>range</th>
+                <th>best found</th>
+                <th>stored for play</th>
+              </tr>
             </thead>
             <tbody>
               <tr>
@@ -473,7 +917,15 @@
           <div class="tuneCaption" id="tuneRowsCaption" style="display: none">newest generation</div>
           <table class="gridTable">
             <thead>
-              <tr><th>#</th><th>beam</th><th>replies</th><th>mass</th><th>win %</th><th>margin</th><th>unfinished</th></tr>
+              <tr>
+                <th>#</th>
+                <th>beam</th>
+                <th>replies</th>
+                <th>mass</th>
+                <th>win %</th>
+                <th>margin</th>
+                <th>unfinished</th>
+              </tr>
             </thead>
             <tbody id="tuneRows"></tbody>
           </table>
@@ -481,11 +933,21 @@
           <div class="tuneCaption" id="tuneValidationCaption" style="display: none">held-back validation</div>
           <table class="gridTable">
             <thead>
-              <tr><th>set</th><th>beam</th><th>replies</th><th>mass</th><th>win %</th><th>margin</th><th>unfinished</th></tr>
+              <tr>
+                <th>set</th>
+                <th>beam</th>
+                <th>replies</th>
+                <th>mass</th>
+                <th>win %</th>
+                <th>margin</th>
+                <th>unfinished</th>
+              </tr>
             </thead>
             <tbody id="tuneValidation"></tbody>
           </table>
-          <button id="tuneApply" class="ghost" style="margin-top: 10px" disabled>Store as current setting for play</button>
+          <button id="tuneApply" class="ghost" style="margin-top: 10px" disabled>
+            Store as current setting for play
+          </button>
           <button id="tuneClear" class="ghost" style="margin-top: 10px">Clear stored setting</button>
 
           <div class="tuneCaption">stored for play, one column per faction</div>
@@ -507,14 +969,24 @@
         <div class="tableScroll">
           <table class="resultsTable">
             <thead>
-              <tr><th>faction</th><th>games</th><th>W</th><th>L</th><th>win %</th><th>margin</th><th>ms</th></tr>
+              <tr>
+                <th>faction</th>
+                <th>games</th>
+                <th>W</th>
+                <th>L</th>
+                <th>win %</th>
+                <th>margin</th>
+                <th>ms</th>
+              </tr>
             </thead>
             <tbody id="rows"></tbody>
           </table>
         </div>
         <h2 style="margin-top: 14px">Games</h2>
         <div class="gameOptions">
-          <label class="check" title="Hide games Black won."><input id="onlyLosses" type="checkbox" /> only losses</label>
+          <label class="check" title="Hide games Black won."
+            ><input id="onlyLosses" type="checkbox" /> only losses</label
+          >
           <label class="check" title="Write a text explanation of every loss to ipvgo-engine/temp/lost-games/.">
             <input id="writeLosses" type="checkbox" /> write loss files
           </label>
@@ -581,8 +1053,7 @@
 
       // The page is served by the engine server, but it still works when opened
       // straight from disk as long as the server runs on its default port.
-      const API_BASE =
-        location.protocol === "file:" ? "http://localhost:3010" : ""
+      const API_BASE = location.protocol === "file:" ? "http://localhost:3010" : ""
 
       const STORAGE_KEY = "ipvgo-bench-form-v1"
       // What a playout run gets when the form's budget is not a playout count. Kept in step with
@@ -593,12 +1064,7 @@
       // otherwise indistinguishable from a control that does not work, because both look
       // like "I set it and the server did something else".
       const PAGE_VERSION = "2026-11-14-playout-4"
-      const TUNING_IDS = [
-        "endgameEmpties",
-        "nodeBudget",
-        "maxDepth",
-        "threads",
-      ]
+      const TUNING_IDS = ["endgameEmpties", "nodeBudget", "maxDepth", "threads"]
       // The three width settings are per faction, so they live in their own inputs
       // rather than in the shared tuning fields above.
       const PLAY_TUNING_DEFAULTS = { beam: 12, whiteChildren: 6, whiteMass: 0.9 }
@@ -954,7 +1420,12 @@
 
       function boardCellSvg(board, x, y, highlight) {
         const n = board.length
-        const at = (cx, cy) => (cx >= 0 && cy >= 0 && cx < n && cy < n ? (board[cx][cy] === "X" || board[cx][cy] === "O" || board[cx][cy] === "#" ? board[cx][cy] : ".") : null)
+        const at = (cx, cy) =>
+          cx >= 0 && cy >= 0 && cx < n && cy < n
+            ? board[cx][cy] === "X" || board[cx][cy] === "O" || board[cx][cy] === "#"
+              ? board[cx][cy]
+              : "."
+            : null
         // north = y + 1, south = y - 1, as in the game's findNeighbors.
         const north = at(x, y + 1)
         const east = at(x + 1, y)
@@ -986,7 +1457,9 @@
           layers.push(`<circle cx="${CENTER}" cy="${CENTER}" r="${STONE_R}" fill="#1c1c1c" />`)
           layers.push(`<circle cx="${CENTER - 2.8}" cy="${CENTER - 2.8}" r="1.5" fill="rgba(255,255,255,0.12)" />`)
         } else if (raw === "O") {
-          layers.push(`<circle cx="${CENTER}" cy="${CENTER}" r="${STONE_R}" fill="#D1D1D1" stroke="#555555" stroke-width="1.2" />`)
+          layers.push(
+            `<circle cx="${CENTER}" cy="${CENTER}" r="${STONE_R}" fill="#D1D1D1" stroke="#555555" stroke-width="1.2" />`
+          )
           layers.push(`<circle cx="${CENTER - 2.8}" cy="${CENTER - 2.8}" r="1.5" fill="#E8E8E8" />`)
         } else if (raw === "#") {
           layers.push(`<rect x="5" y="5" width="14" height="14" fill="#2a2a2a" rx="1.5" />`)
@@ -995,7 +1468,9 @@
         }
         if (highlight && (raw === "X" || raw === "O")) {
           const stroke = highlight === "our" ? "#ffffff" : "#bbbbbb"
-          layers.push(`<circle cx="${CENTER}" cy="${CENTER}" r="${STONE_R + 2.5}" fill="none" stroke="${stroke}" stroke-width="1" />`)
+          layers.push(
+            `<circle cx="${CENTER}" cy="${CENTER}" r="${STONE_R + 2.5}" fill="none" stroke="${stroke}" stroke-width="1" />`
+          )
         }
         return cellSvg(layers)
       }
@@ -1016,7 +1491,9 @@
             : lastWhite && lastWhite[0] === x && lastWhite[1] === y
               ? "opp"
               : null
-        const rows = [`<div class="boardRow">${cellSvg([])}${Array.from({ length: n }, (_, x) => coordCell(COLUMN_LETTERS[x] ?? String(x))).join("")}</div>`]
+        const rows = [
+          `<div class="boardRow">${cellSvg([])}${Array.from({ length: n }, (_, x) => coordCell(COLUMN_LETTERS[x] ?? String(x))).join("")}</div>`,
+        ]
         // y = 0 is the bottom row, so the top row is y = n - 1 (A.5 top-left on 5x5).
         for (let row = 0; row < n; row++) {
           const y = n - 1 - row
@@ -1097,7 +1574,7 @@
           s.serverId ?? "",
           s.startedAt ?? 0,
           el("onlyLosses").checked ? "losses" : "all",
-          locked ? locked.seed ?? "locked" : "-",
+          locked ? (locked.seed ?? "locked") : "-",
           first,
         ].join("|")
       }
@@ -1296,7 +1773,11 @@
       function cheatTag(cheat) {
         if (!cheat || !cheat.kind) return ""
         const cls =
-          cheat.outcome === 1 ? "cheatTag ok" : cheat.outcome === 2 || cheat.outcome === 3 ? "cheatTag fail" : "cheatTag"
+          cheat.outcome === 1
+            ? "cheatTag ok"
+            : cheat.outcome === 2 || cheat.outcome === 3
+              ? "cheatTag fail"
+              : "cheatTag"
         return ` <span class="${cls}">${cheatName(cheat.kind)}</span>`
       }
 
@@ -1363,7 +1844,7 @@
             title.push(
               `cheat ${cheatName(mv.cheat.kind)}: value ${Number(mv.cheat.value).toFixed(3)} at ` +
                 `p(success) ${(100 * Number(mv.cheat.successChance)).toFixed(0)}%, best move ${Number(mv.cheat.bestMoveValue).toFixed(3)}, ` +
-                `position ${Number(mv.cheat.currentValue).toFixed(3)} (${mv.cheat.reason})`,
+                `position ${Number(mv.cheat.currentValue).toFixed(3)} (${mv.cheat.reason})`
             )
             if (CHEAT_OUTCOMES[mv.cheat.outcome]) title.push(`outcome: ${CHEAT_OUTCOMES[mv.cheat.outcome]}`)
           }
@@ -1564,7 +2045,8 @@
             const asked = Number(data.options.iterations || 0)
             const ms = Number(data.options.budgetMs || 0)
             if (ms > 0) budgetText = `, ${ms} ms/move`
-            else if (asked > 0 && asked < 100) budgetText = `, ${PLAYOUT_DEFAULT_PLAYOUTS} playouts/move (asked ${asked})`
+            else if (asked > 0 && asked < 100)
+              budgetText = `, ${PLAYOUT_DEFAULT_PLAYOUTS} playouts/move (asked ${asked})`
             else if (asked > 0) budgetText = `, ${asked} playouts/move`
             else budgetText = `, ${PLAYOUT_DEFAULT_PLAYOUTS} playouts/move (default)`
           }
@@ -1717,7 +2199,8 @@
           seed: numberOf("seed"),
           budgetMode: mode,
           budgetMs: mode === "time" ? budget : 0,
-          iterations: mode === "depth" ? Math.max(0, Math.floor(numberOf("nodeCap") || 0)) : mode === "iterations" ? budget : 0,
+          iterations:
+            mode === "depth" ? Math.max(0, Math.floor(numberOf("nodeCap") || 0)) : mode === "iterations" ? budget : 0,
           depth: mode === "depth" ? Math.max(1, Math.floor(numberOf("depth") || 2)) : undefined,
           factions: size === 19 ? ["WorldDaemon"] : inListOrder(Array.from(selected)),
         }
@@ -1893,7 +2376,8 @@
           button.textContent = "Restart server"
           el("status").textContent = "server down"
           el("status").className = "pill failed"
-          state.error = "The server did not come back. Start it with `pnpm run server:dev` so it restarts automatically."
+          state.error =
+            "The server did not come back. Start it with `pnpm run server:dev` so it restarts automatically."
           markDirty("status")
           startPolling()
         }, 8000)
@@ -1908,13 +2392,38 @@
       el("carry").addEventListener("change", saveForm)
       el("playoutEngine").addEventListener("change", saveForm)
       el("dynamicRoot").addEventListener("change", saveForm)
-      for (const id of ["autoDepth", "perMoveBudget", "widen", "verifyRootReplies", "cheats", "sf14Bonus", "parallelGames", "cheatAttempts", "cheatMargin", "cheatLosing"]) {
+      for (const id of [
+        "autoDepth",
+        "perMoveBudget",
+        "widen",
+        "verifyRootReplies",
+        "cheats",
+        "sf14Bonus",
+        "parallelGames",
+        "cheatAttempts",
+        "cheatMargin",
+        "cheatLosing",
+      ]) {
         el(id).addEventListener("change", saveForm)
         if (el(id).type !== "checkbox") el(id).addEventListener("input", saveForm)
       }
 
       // The tuning pane shows these, so it has to be redrawn when one of them moves.
-      for (const id of [...TUNING_IDS, "carry", "playoutEngine", "dynamicRoot", "autoDepth", "perMoveBudget", "widen", "verifyRootReplies", "cheats", "sf14Bonus", "cheatAttempts", "cheatMargin", "cheatLosing"]) {
+      for (const id of [
+        ...TUNING_IDS,
+        "carry",
+        "playoutEngine",
+        "dynamicRoot",
+        "autoDepth",
+        "perMoveBudget",
+        "widen",
+        "verifyRootReplies",
+        "cheats",
+        "sf14Bonus",
+        "cheatAttempts",
+        "cheatMargin",
+        "cheatLosing",
+      ]) {
         el(id).addEventListener("change", renderTuneInherited)
         el(id).addEventListener("input", renderTuneInherited)
       }
@@ -2029,7 +2538,16 @@
       // The engine owns the search; the page submits a job and renders what comes
       // back. Stored settings live on the server (temp/tuning.json) so the CLI, the
       // play path and this page all read the same numbers.
-      const TUNE_FIELDS = ["tuneFaction", "tuneSize", "tuneGenerations", "tunePopulation", "tuneGames", "tuneNodeLimit", "tuneThreads", "tuneSeed"]
+      const TUNE_FIELDS = [
+        "tuneFaction",
+        "tuneSize",
+        "tuneGenerations",
+        "tunePopulation",
+        "tuneGames",
+        "tuneNodeLimit",
+        "tuneThreads",
+        "tuneSeed",
+      ]
       const TUNE_STORAGE_KEY = "ipvgo-tune-form-v1"
       // The server clamps every tuner number to the range it accepts. Clamping here too
       // means the fields show what will actually run. The bounds are wide on purpose -
@@ -2199,7 +2717,7 @@
         host.append(
           "reference: ",
           strong,
-          ` per Black move, averaged over the last ${games} games at node limit ${event?.nodeLimit ?? el("tuneNodeLimit").value}`,
+          ` per Black move, averaged over the last ${games} games at node limit ${event?.nodeLimit ?? el("tuneNodeLimit").value}`
         )
       }
 
@@ -2211,7 +2729,8 @@
         if (!latest) return
         if (latest.ranges) tuneRanges = latest.ranges
         renderTuneTiming(latest)
-        el("tuneRowsCaption").textContent = `generation ${latest.gen}/${latest.generations} - ranked by training win rate on the shared seeds`
+        el("tuneRowsCaption").textContent =
+          `generation ${latest.gen}/${latest.generations} - ranked by training win rate on the shared seeds`
         for (const row of latest.rows ?? []) {
           body.appendChild(
             tableRow(
@@ -2222,13 +2741,13 @@
                 tuneSigned(row.avgMargin),
                 String(row.unfinished ?? 0),
               ],
-              row.rank === 1 ? "best" : "",
-            ),
+              row.rank === 1 ? "best" : ""
+            )
           )
         }
         setUnfinishedVisible(
           "tuneRows",
-          (latest.rows ?? []).some((row) => (row.unfinished ?? 0) > 0),
+          (latest.rows ?? []).some((row) => (row.unfinished ?? 0) > 0)
         )
         renderTuneGenes()
       }
@@ -2257,13 +2776,13 @@
                 tuneSigned(entry.avgMargin),
                 String(entry.unfinished ?? 0),
               ],
-              entry.label === "tuned" ? "best" : "",
-            ),
+              entry.label === "tuned" ? "best" : ""
+            )
           )
         }
         setUnfinishedVisible(
           "tuneValidation",
-          (done?.validation ?? []).some((entry) => (entry.unfinished ?? 0) > 0),
+          (done?.validation ?? []).some((entry) => (entry.unfinished ?? 0) > 0)
         )
         refreshTuneApply()
         renderTuneGenes()
@@ -2639,7 +3158,9 @@
           saveTuneForm()
           showPane("tune")
           setTuneRunning(true)
-          el("tuneStatus").textContent = resume ? "starting from the best found so far..." : "starting from the defaults..."
+          el("tuneStatus").textContent = resume
+            ? "starting from the best found so far..."
+            : "starting from the defaults..."
           try {
             await postTune("/api/tune/start", body)
           } catch (err) {
@@ -2856,7 +3377,12 @@
         if (!grid) return
         grid.innerHTML = ""
         // Header cells and data cells share this one grid, so they cannot misalign.
-        for (const [label, align] of [["faction", ""], ["beam", "num"], ["replies", "num"], ["mass", "num"]]) {
+        for (const [label, align] of [
+          ["faction", ""],
+          ["beam", "num"],
+          ["replies", "num"],
+          ["mass", "num"],
+        ]) {
           const cell = document.createElement("span")
           cell.className = `head ${align}`.trim()
           cell.textContent = label
@@ -2905,7 +3431,8 @@
                 .then((res) => (res.ok ? res.json() : null))
                 .then((payload) => {
                   if (payload) tuneStore = payload.store ?? tuneStore
-                  renderFactionTablesSafe()                })
+                  renderFactionTablesSafe()
+                })
                 .catch(() => {})
             })
             grid.appendChild(input)

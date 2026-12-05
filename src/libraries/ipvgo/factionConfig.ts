@@ -68,15 +68,7 @@ export function calculateIpvgoEffect(
   sourceFileBonus: number
 ): number {
   const power = IPVGO_BONUS_POWER[faction] ?? 1
-  return (
-    1 +
-    Math.log(nodePower + 1) *
-      Math.pow(nodePower + 1, 0.3) *
-      0.002 *
-      power *
-      goPower *
-      sourceFileBonus
-  )
+  return 1 + Math.log(nodePower + 1) * Math.pow(nodePower + 1, 0.3) * 0.002 * power * goPower * sourceFileBonus
 }
 
 /** Invert bonusPercent from getStats() into approximate node power for ranking factions. */
@@ -109,12 +101,7 @@ export function estimateNodePowerByFaction(
   const out: Partial<Record<GoOpponent, number>> = {}
   for (const faction of IPVGO_OPPONENTS) {
     const stats = opponentStats[faction]
-    out[faction] = estimateNodePowerFromBonus(
-      stats?.bonusPercent ?? 0,
-      faction,
-      goPower,
-      sourceFileBonus
-    )
+    out[faction] = estimateNodePowerFromBonus(stats?.bonusPercent ?? 0, faction, goPower, sourceFileBonus)
   }
   return out
 }
@@ -123,10 +110,7 @@ export function isFactionEnabled(config: IpvgoFactionConfig, faction: GoOpponent
   return config.factionEnabled[faction] !== false
 }
 
-export function toggleFactionEnabled(
-  config: IpvgoFactionConfig,
-  faction: GoOpponent
-): IpvgoFactionConfig {
+export function toggleFactionEnabled(config: IpvgoFactionConfig, faction: GoOpponent): IpvgoFactionConfig {
   return {
     ...config,
     factionEnabled: {
@@ -147,9 +131,7 @@ export function getDifficultyMultiplier(komi: number, boardSize: number): number
  * that has not happened yet: the multiplier of the next win given the current streak.
  */
 export function getNextWinStreakMultiplier(winStreak: number): number {
-  return winStreak < 0
-    ? 1 + 0.5 * Math.min(-winStreak, 8)
-    : 1 + 0.25 * Math.min(winStreak + 1, 8)
+  return winStreak < 0 ? 1 + 0.5 * Math.min(-winStreak, 8) : 1 + 0.25 * Math.min(winStreak + 1, 8)
 }
 
 export type IpvgoFactionGain = {
@@ -204,9 +186,7 @@ export function estimateFactionGain(
  */
 export function pickHighestGainFaction(
   nodePowerByFaction: Partial<Record<GoOpponent, number>>,
-  opponentStats: Partial<
-    Record<GoOpponent, { wins?: number; losses?: number; winStreak?: number }>
-  >,
+  opponentStats: Partial<Record<GoOpponent, { wins?: number; losses?: number; winStreak?: number }>>,
   config: IpvgoFactionConfig,
   boardSize: number
 ): GoOpponent {
@@ -219,12 +199,7 @@ export function pickHighestGainFaction(
   let best = candidates[0]
   let bestScore = -Infinity
   for (const faction of candidates) {
-    const gain = estimateFactionGain(
-      faction,
-      nodePowerByFaction[faction] ?? 0,
-      opponentStats[faction],
-      boardSize
-    )
+    const gain = estimateFactionGain(faction, nodePowerByFaction[faction] ?? 0, opponentStats[faction], boardSize)
     if (gain.score > bestScore) {
       best = faction
       bestScore = gain.score
@@ -236,19 +211,12 @@ export function pickHighestGainFaction(
 /** The expected-gain score of each rotation candidate, for the dashboard. */
 export function estimateFactionGains(
   nodePowerByFaction: Partial<Record<GoOpponent, number>>,
-  opponentStats: Partial<
-    Record<GoOpponent, { wins?: number; losses?: number; winStreak?: number }>
-  >,
+  opponentStats: Partial<Record<GoOpponent, { wins?: number; losses?: number; winStreak?: number }>>,
   boardSize: number
 ): Partial<Record<GoOpponent, IpvgoFactionGain>> {
   const out: Partial<Record<GoOpponent, IpvgoFactionGain>> = {}
   for (const faction of IPVGO_OPPONENTS) {
-    out[faction] = estimateFactionGain(
-      faction,
-      nodePowerByFaction[faction] ?? 0,
-      opponentStats[faction],
-      boardSize
-    )
+    out[faction] = estimateFactionGain(faction, nodePowerByFaction[faction] ?? 0, opponentStats[faction], boardSize)
   }
   return out
 }
@@ -302,4 +270,3 @@ export function saveFactionConfig(ns: NS, config: IpvgoFactionConfig): void {
 export function getFactionSims(config: IpvgoFactionConfig, faction: GoOpponent): number {
   return clampSims(config.factionSims[faction] ?? IPVGO_DEFAULT_SIMS)
 }
-

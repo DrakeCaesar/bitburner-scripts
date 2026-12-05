@@ -1,11 +1,5 @@
 import { CrimeType, NS } from "@ns"
-import {
-  col,
-  createTailLog,
-  openTailLog,
-  W,
-  type ReactTableConfig,
-} from "./libraries/scriptLogUiLayout.js"
+import { col, createTailLog, openTailLog, W, type ReactTableConfig } from "./libraries/scriptLogUiLayout.js"
 
 type CrimeMode = "money" | "karma" | "xp"
 
@@ -72,7 +66,12 @@ function formatXpRate(ns: NS, ratePerMs: number): string {
   return `${ns.format.number(ratePerMs * 1000)}/s`
 }
 
-function buildCrimeTableConfig(ns: NS, crimeInfos: CrimeInfo[], mode: CrimeMode, selected: CrimeInfo): ReactTableConfig {
+function buildCrimeTableConfig(
+  ns: NS,
+  crimeInfos: CrimeInfo[],
+  mode: CrimeMode,
+  selected: CrimeInfo
+): ReactTableConfig {
   const bestByColumn = getBestCrimesByColumn(crimeInfos)
   const rows = [...crimeInfos].sort((a, b) => compareCrimesByMode(a, b, mode))
   const highlightCells = new Set<string>()
@@ -128,7 +127,9 @@ export async function main(ns: NS): Promise<void> {
     const crimeInfos = getCrimeInfos(ns)
     const bestCrime = pickBestCrime(crimeInfos, mode)
 
-    await createTailLog().table(buildCrimeTableConfig(ns, crimeInfos, mode, bestCrime)).render(ns)
+    await createTailLog()
+      .table(buildCrimeTableConfig(ns, crimeInfos, mode, bestCrime))
+      .render(ns)
 
     const crimeTime = ns.singularity.commitCrime(bestCrime.name, false)
     await ns.sleep(crimeTime + 10)

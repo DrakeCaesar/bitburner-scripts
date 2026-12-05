@@ -46,14 +46,7 @@ export async function validateCorpStage(
   perf?.add("sim simulate stage", perfNow() - simStart)
 
   const compareStart = perfNow()
-  const result = compareStageSnapshots(
-    stage,
-    FARMLAND_DIVISION,
-    FARMLAND_SIM_CITY,
-    before,
-    predicted,
-    after
-  )
+  const result = compareStageSnapshots(stage, FARMLAND_DIVISION, FARMLAND_SIM_CITY, before, predicted, after)
   perf?.add("sim compare snapshots", perfNow() - compareStart)
 
   return { stage, before, after, predicted, result }

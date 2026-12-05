@@ -56,7 +56,7 @@
     const raw = String(input.value ?? "").trim()
     if (raw !== "") return Number(raw.replace(SPACES, ""))
     const fallback = input.dataset ? input.dataset.default : undefined
-    const text = String(fallback !== undefined && fallback !== "" ? fallback : input.placeholder ?? "")
+    const text = String(fallback !== undefined && fallback !== "" ? fallback : (input.placeholder ?? ""))
     return Number(text.replace(SPACES, ""))
   }
 

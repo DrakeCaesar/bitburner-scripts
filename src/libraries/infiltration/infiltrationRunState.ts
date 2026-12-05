@@ -20,9 +20,7 @@ export function setInfiltrationRunOutcome(outcome: InfiltrationRunOutcome): void
   getOutcomeWindow()[OUTCOME_KEY] = { outcome, at: Date.now() }
 }
 
-export function peekInfiltrationRunOutcome(
-  maxAgeMs = DEFAULT_OUTCOME_MAX_AGE_MS
-): InfiltrationRunOutcome | null {
+export function peekInfiltrationRunOutcome(maxAgeMs = DEFAULT_OUTCOME_MAX_AGE_MS): InfiltrationRunOutcome | null {
   const stored = getOutcomeWindow()[OUTCOME_KEY]
   if (!stored) return null
   if (Date.now() - stored.at > maxAgeMs) return null

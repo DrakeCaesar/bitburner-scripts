@@ -11,19 +11,12 @@ export function clearAuthDispatch(target: AuthTarget): void {
   target.awaitProbeWorker = null
 }
 
-export function knownPassword(
-  target: AuthTarget,
-  passwords: Map<string, string>,
-): string | null {
+export function knownPassword(target: AuthTarget, passwords: Map<string, string>): string | null {
   return target.password ?? passwords.get(target.host) ?? null
 }
 
 /** Game truth: host has an active session or we know the password. */
-export function isTargetAuthed(
-  target: AuthTarget,
-  dnet: DnetApi,
-  passwords: Map<string, string>,
-): boolean {
+export function isTargetAuthed(target: AuthTarget, dnet: DnetApi, passwords: Map<string, string>): boolean {
   if (knownPassword(target, passwords) != null) return true
   const details = getServerDetails(dnet, target.host)
   return details?.isOnline === true && details.hasSession
@@ -39,17 +32,11 @@ export interface MarkAuthedOptions {
  * Single write path for a cracked host. Sets solved, stores password when known,
  * and clears any in-flight auth work.
  */
-export function markTargetAuthed(
-  target: AuthTarget,
-  dnet: DnetApi,
-  options: MarkAuthedOptions = {},
-): boolean {
+export function markTargetAuthed(target: AuthTarget, dnet: DnetApi, options: MarkAuthedOptions = {}): boolean {
   if (target.status === "unsupported" || target.status === "offline") return false
 
   const password =
-    options.password ??
-    (options.passwords ? knownPassword(target, options.passwords) : null) ??
-    target.password
+    options.password ?? (options.passwords ? knownPassword(target, options.passwords) : null) ?? target.password
   if (password != null) {
     tryConnect(dnet, target.host, password)
     target.password = password
@@ -85,7 +72,7 @@ export function markBlockedOnWorker(
   dnet: DnetApi,
   passwords: Map<string, string>,
   error: string,
-  sessionArchive?: SessionArchive,
+  sessionArchive?: SessionArchive
 ): boolean {
   if (isTargetAuthed(target, dnet, passwords)) {
     markTargetAuthed(target, dnet, { passwords, sessionArchive })
@@ -104,7 +91,7 @@ export function syncTargetAuthState(
   target: AuthTarget,
   dnet: DnetApi,
   passwords: Map<string, string>,
-  sessionArchive?: SessionArchive,
+  sessionArchive?: SessionArchive
 ): void {
   if (target.status === "unsupported" || target.status === "offline") return
 
@@ -116,11 +103,7 @@ export function syncTargetAuthState(
   if (target.status !== "solved" || knownPassword(target, passwords) != null) return
 
   const details = getServerDetails(dnet, target.host)
-  if (
-    details?.isOnline &&
-    details.isConnectedToCurrentServer &&
-    !details.hasSession
-  ) {
+  if (details?.isOnline && details.isConnectedToCurrentServer && !details.hasSession) {
     markTargetSessionLost(target)
   }
 }
@@ -129,7 +112,7 @@ export function syncAllTargetAuthState(
   targets: Map<string, AuthTarget>,
   dnet: DnetApi,
   passwords: Map<string, string>,
-  sessionArchive: SessionArchive,
+  sessionArchive: SessionArchive
 ): void {
   for (const target of targets.values()) {
     syncTargetAuthState(target, dnet, passwords, sessionArchive)
@@ -137,10 +120,6 @@ export function syncAllTargetAuthState(
 }
 
 /** Host is ready for worker spawn / stasis (authed per game truth). */
-export function isTargetReadyForWorker(
-  target: AuthTarget,
-  dnet: DnetApi,
-  passwords: Map<string, string>,
-): boolean {
+export function isTargetReadyForWorker(target: AuthTarget, dnet: DnetApi, passwords: Map<string, string>): boolean {
   return isTargetAuthed(target, dnet, passwords)
 }

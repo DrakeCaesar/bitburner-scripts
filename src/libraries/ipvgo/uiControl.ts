@@ -70,10 +70,7 @@ export function consumeImmediateSetup(): IpvgoSetupSelection | null {
 }
 
 export function hasIpvgoSetupPending(): boolean {
-  return (
-    pendingImmediate != null ||
-    pendingFactionEnabledToggle != null
-  )
+  return pendingImmediate != null || pendingFactionEnabledToggle != null
 }
 
 export function consumeDeferUiWake(): boolean {

@@ -24,11 +24,11 @@ export interface DnetApi {
   authenticate(
     host: string,
     password: string,
-    additionalMsec?: number,
+    additionalMsec?: number
   ): Promise<{ success: boolean; code?: number; message?: string; data?: unknown }>
   heartbleed(
     host: string,
-    options?: { peek?: boolean },
+    options?: { peek?: boolean }
   ): Promise<{ success: boolean; logs: string[]; message?: string; code?: number }>
   connectToSession?(host: string, password: string): { success: boolean }
   getServerDetails(host?: string): ServerDetails
@@ -153,11 +153,7 @@ export interface FailedAuthSession {
   events: readonly SessionEvent[]
 }
 
-export type DeadlineEventKind =
-  | "dispatched"
-  | "worker_deadline"
-  | "timeout_extend"
-  | "timed_out"
+export type DeadlineEventKind = "dispatched" | "worker_deadline" | "timeout_extend" | "timed_out"
 
 export interface DeadlineTimelineEvent {
   at: number

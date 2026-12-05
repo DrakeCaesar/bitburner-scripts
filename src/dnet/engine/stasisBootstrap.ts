@@ -1,6 +1,6 @@
 import type { NS } from "@ns"
 import { getServerDetails, stasisLinkedHosts, tryConnect } from "../api/server.js"
-import { DARKWEB, WORKER_SCRIPT } from "../constants.js"
+import { WORKER_SCRIPT } from "../constants.js"
 import { clearWorkerPortPair } from "./ports.js"
 import { canSpawnWorker, readHostRam } from "./memoryPlan.js"
 import { markTargetAuthed } from "./targetState.js"
@@ -10,22 +10,14 @@ import type { PortPool, WorkerPool } from "../pool/workers.js"
 import type { MasterActionLog } from "../history/masterActionLog.js"
 import { copyWorkerFiles } from "../worker/deploy.js"
 
-function lookupPassword(
-  host: string,
-  passwords: Map<string, string>,
-  registry: DarknetRegistry,
-): string | null {
+function lookupPassword(host: string, passwords: Map<string, string>, registry: DarknetRegistry): string | null {
   const fromMap = passwords.get(host)
   if (fromMap != null) return fromMap
   const fromRegistry = registry.servers[host]?.password
   return fromRegistry ?? null
 }
 
-async function ensureCoordinatorSession(
-  dnet: DnetApi,
-  host: string,
-  password: string,
-): Promise<boolean> {
+async function ensureCoordinatorSession(dnet: DnetApi, host: string, password: string): Promise<boolean> {
   if (getServerDetails(dnet, host)?.hasSession) return true
   if (tryConnect(dnet, host, password) && getServerDetails(dnet, host)?.hasSession) {
     return true
@@ -55,7 +47,7 @@ export async function bootstrapStasisLinkedWorkers(
   targets: Map<string, AuthTarget>,
   workerPool: WorkerPool,
   portPool: PortPool,
-  masterLog: MasterActionLog,
+  masterLog: MasterActionLog
 ): Promise<void> {
   if (!dnet.getStasisLinkedServers) return
 
@@ -109,14 +101,7 @@ export async function bootstrapStasisLinkedWorkers(
     }
     clearWorkerPortPair(ns, port)
 
-    const pid = ns.exec(
-      WORKER_SCRIPT,
-      host,
-      1,
-      sessionId,
-      port,
-      password ?? "",
-    )
+    const pid = ns.exec(WORKER_SCRIPT, host, 1, sessionId, port, password ?? "")
     if (pid <= 0) {
       portPool.release(port)
       clearWorkerPortPair(ns, port)

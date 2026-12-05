@@ -9,8 +9,8 @@ type ContractTypeMap = Map<
       server: string
       name: string
       type: string
-      data: any
-      answer?: any
+      data: unknown
+      answer?: unknown
       reward?: string
     }>
     totalTime: number
@@ -68,7 +68,7 @@ export async function main(ns: NS): Promise<void> {
     for (let i = 0; i < list.contracts.length; i++) {
       const current = list.contracts[i]
       const worker = workers[i % numWorkers]
-      const { server, name, data } = current
+      const { data } = current
 
       // Send the contract data to the worker
       const promise = new Promise<string | null>((resolve) => {

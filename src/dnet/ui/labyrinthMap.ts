@@ -15,16 +15,7 @@ import type { LabyrinthMapSnapshot, WorkerSnapshot } from "../types.js"
 
 const WORKER_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
-const WORKER_COLORS = [
-  "#4fc3f7",
-  "#81c784",
-  "#ffb74d",
-  "#e57373",
-  "#ba68c8",
-  "#4db6ac",
-  "#fff176",
-  "#90a4ae",
-] as const
+const WORKER_COLORS = ["#4fc3f7", "#81c784", "#ffb74d", "#e57373", "#ba68c8", "#4db6ac", "#fff176", "#90a4ae"] as const
 
 const CELL_STYLES: Record<MapGridChar, { bg: string; fg: string; char: string }> = {
   wall: { bg: "#1a1a1a", fg: "#555", char: "#" },
@@ -90,7 +81,7 @@ function workerAvailability(
   snap: WorkerSnapshot | undefined,
   labHost: string,
   pending: string,
-  inSession: boolean,
+  inSession: boolean
 ): Pick<WorkerRow, "availability" | "availabilityLabel" | "poolState" | "labAdjacent"> {
   const labAdjacent = isLabAdjacent(snap?.host ?? "", labHost, snap)
   if (!snap) {
@@ -174,17 +165,10 @@ function logicalCellAt(grid: MapGrid, gx: number, gy: number): string | null {
 const MAP_CELL_PX = 12
 
 /** Shorten a route by half a grid cell at each end so lines stop at cell edges. */
-function trimRouteEnds(
-  points: readonly [number, number][],
-  halfCell: number,
-): [number, number][] {
+function trimRouteEnds(points: readonly [number, number][], halfCell: number): [number, number][] {
   if (points.length < 2) return [...points]
 
-  const stepToward = (
-    from: [number, number],
-    toward: [number, number],
-    dist: number,
-  ): [number, number] => {
+  const stepToward = (from: [number, number], toward: [number, number], dist: number): [number, number] => {
     const dx = toward[0] - from[0]
     const dy = toward[1] - from[1]
     const len = Math.hypot(dx, dy)
@@ -204,11 +188,7 @@ function gridPointToPx(gx: number, gy: number): string {
   return `${gx * MAP_CELL_PX + MAP_CELL_PX / 2},${gy * MAP_CELL_PX + MAP_CELL_PX / 2}`
 }
 
-function renderMapGrid(
-  React: ReturnType<typeof getReact>,
-  grid: MapGrid,
-  workerRows: WorkerRow[],
-): ReactNode {
+function renderMapGrid(React: ReturnType<typeof getReact>, grid: MapGrid, workerRows: WorkerRow[]): ReactNode {
   const letterToColor = new Map(workerRows.map((w) => [w.letter, w.color]))
   const mapW = grid.width * MAP_CELL_PX
   const mapH = grid.height * MAP_CELL_PX
@@ -218,7 +198,7 @@ function renderMapGrid(
       "div",
       { key: `r-${gy}`, style: { display: "flex", flexDirection: "row", lineHeight: 1 } },
       row.map((kind, gx) => {
-        let displayKind = kind
+        const displayKind = kind
         let letter: string | undefined
         let bg = CELL_STYLES[displayKind].bg
         let fg = CELL_STYLES[displayKind].fg
@@ -258,10 +238,10 @@ function renderMapGrid(
             },
             title: logicalKey ?? undefined,
           },
-          letter ?? style.char,
+          letter ?? style.char
         )
-      }),
-    ),
+      })
+    )
   )
 
   const routeLines = grid.routePaths.map((route, index) => {
@@ -301,11 +281,7 @@ function renderMapGrid(
         },
       },
       [
-        React.createElement(
-          "div",
-          { key: "cells", style: { position: "relative", zIndex: 1 } },
-          rows,
-        ),
+        React.createElement("div", { key: "cells", style: { position: "relative", zIndex: 1 } }, rows),
         React.createElement(
           "svg",
           {
@@ -321,10 +297,10 @@ function renderMapGrid(
               overflow: "visible",
             },
           },
-          routeLines,
+          routeLines
         ),
-      ],
-    ),
+      ]
+    )
   )
 }
 
@@ -346,7 +322,7 @@ function renderWorkerPanel(rows: WorkerRow[]): ReactNode {
     return React.createElement(
       "div",
       { style: { fontFamily: "monospace", opacity: 0.7, fontSize: "11px" } },
-      "No explorers assigned",
+      "No explorers assigned"
     )
   }
 
@@ -371,7 +347,7 @@ function renderStats(
   React: ReturnType<typeof getReact>,
   snapshot: LabyrinthMapSnapshot,
   state: LabyrinthState,
-  frontierCount: number,
+  frontierCount: number
 ): ReactNode {
   const explored = exploredCellCount(state.map)
   const pendingCount = Object.keys(state.pending ?? {}).length
@@ -400,7 +376,7 @@ function renderStats(
         lineHeight: 1.4,
       },
     },
-    parts.join("  |  "),
+    parts.join("  |  ")
   )
 }
 
@@ -465,72 +441,68 @@ function renderLegend(React: ReturnType<typeof getReact>, workerRows: WorkerRow[
                       borderRadius: 2,
                     },
                   },
-                  row.letter,
+                  row.letter
                 ),
                 React.createElement(
                   "span",
                   { key: "host", style: { minWidth: 140 }, title: row.host },
-                  shortenHost(row.host, 24),
+                  shortenHost(row.host, 24)
                 ),
                 React.createElement(
                   "span",
                   { key: "stasis", style: { width: 52, opacity: 0.85 } },
-                  row.stasis ? "stasis" : "",
+                  row.stasis ? "stasis" : ""
                 ),
                 React.createElement("span", { key: "status" }, row.availabilityLabel),
-              ],
-            ),
-          ),
+              ]
+            )
+          )
         )
 
   const poolLegend =
     poolRows.length === 0
       ? null
-      : React.createElement(
-          "div",
-          { key: "pool-legend", style: { marginTop: 6 } },
-          [
+      : React.createElement("div", { key: "pool-legend", style: { marginTop: 6 } }, [
+          React.createElement(
+            "div",
+            { key: "pool-hdr", style: { opacity: 0.75, marginBottom: 3 } },
+            "Adjacent pool workers (no position yet):"
+          ),
+          ...poolRows.map((row) =>
             React.createElement(
               "div",
-              { key: "pool-hdr", style: { opacity: 0.75, marginBottom: 3 } },
-              "Adjacent pool workers (no position yet):",
-            ),
-            ...poolRows.map((row) =>
-              React.createElement(
-                "div",
-                { key: row.host, style: { display: "flex", flexDirection: "row", gap: 8, marginBottom: 2 } },
-                [
-                  React.createElement(
-                    "span",
-                    {
-                      key: "badge",
-                      style: {
-                        backgroundColor: row.color,
-                        color: "#000",
-                        fontWeight: "bold",
-                        width: 18,
-                        textAlign: "center",
-                        borderRadius: 2,
-                      },
+              { key: row.host, style: { display: "flex", flexDirection: "row", gap: 8, marginBottom: 2 } },
+              [
+                React.createElement(
+                  "span",
+                  {
+                    key: "badge",
+                    style: {
+                      backgroundColor: row.color,
+                      color: "#000",
+                      fontWeight: "bold",
+                      width: 18,
+                      textAlign: "center",
+                      borderRadius: 2,
                     },
-                    row.letter,
-                  ),
-                  React.createElement(
-                    "span",
-                    { key: "host", style: { minWidth: 140 }, title: row.host },
-                    shortenHost(row.host, 24),
-                  ),
-                  React.createElement(
-                    "span",
-                    { key: "stasis", style: { width: 52, opacity: 0.85 } },
-                    row.stasis ? "stasis" : "",
-                  ),
-                  React.createElement("span", { key: "status" }, row.availabilityLabel),
-                ],
-              ),
-            ),
-          ],
-        )
+                  },
+                  row.letter
+                ),
+                React.createElement(
+                  "span",
+                  { key: "host", style: { minWidth: 140 }, title: row.host },
+                  shortenHost(row.host, 24)
+                ),
+                React.createElement(
+                  "span",
+                  { key: "stasis", style: { width: 52, opacity: 0.85 } },
+                  row.stasis ? "stasis" : ""
+                ),
+                React.createElement("span", { key: "status" }, row.availabilityLabel),
+              ]
+            )
+          ),
+        ])
 
   return React.createElement(
     "div",
@@ -546,24 +518,25 @@ function renderLegend(React: ReturnType<typeof getReact>, workerRows: WorkerRow[
     },
     [
       React.createElement("div", { key: "hdr", style: { fontWeight: "bold", marginBottom: 4 } }, "Legend"),
-      React.createElement("div", { key: "symbols", style: { opacity: 0.85, marginBottom: 6 } }, mapSymbols.join("  |  ")),
+      React.createElement(
+        "div",
+        { key: "symbols", style: { opacity: 0.85, marginBottom: 6 } },
+        mapSymbols.join("  |  ")
+      ),
       React.createElement(
         "div",
         { key: "summary", style: { marginBottom: 6, opacity: 0.9 } },
-        availabilitySummary(workerRows),
+        availabilitySummary(workerRows)
       ),
       React.createElement("div", { key: "workers-hdr", style: { opacity: 0.75, marginBottom: 3 } }, "Map workers:"),
       sessionLegend,
       poolLegend,
-    ].filter(Boolean),
+    ].filter(Boolean)
   )
 }
 
 /** One labyrinth: stats line, map, explorer table and legend. Also drawn by the bench page (bench/dnet). */
-export function buildLabyrinthMapReact(
-  snapshot: LabyrinthMapSnapshot,
-  ctx: LabyrinthOverviewContext,
-): ReactNode {
+export function buildLabyrinthMapReact(snapshot: LabyrinthMapSnapshot, ctx: LabyrinthOverviewContext): ReactNode {
   const React = getReact()
   const state = snapshot.state as LabyrinthState | null
   if (!state || state.type !== "labyrinth") {
@@ -581,48 +554,39 @@ export function buildLabyrinthMapReact(
   })
 
   if (!grid) {
-    return React.createElement(
-      "div",
-      { style: { fontFamily: "monospace", fontSize: "11px", marginBottom: 8 } },
-      [
-        renderStats(React, snapshot, state, frontier.length),
-        React.createElement("div", { key: "empty" }, "No cells mapped yet -- waiting for labreport"),
-        renderWorkerPanel(workerRows),
-        renderLegend(React, workerRows),
-      ],
-    )
+    return React.createElement("div", { style: { fontFamily: "monospace", fontSize: "11px", marginBottom: 8 } }, [
+      renderStats(React, snapshot, state, frontier.length),
+      React.createElement("div", { key: "empty" }, "No cells mapped yet -- waiting for labreport"),
+      renderWorkerPanel(workerRows),
+      renderLegend(React, workerRows),
+    ])
   }
 
-  return React.createElement(
-    "div",
-    { style: { fontFamily: "monospace", marginBottom: 12 } },
-    [
-      renderStats(React, snapshot, state, frontier.length),
-      React.createElement(
-        "div",
-        {
-          key: "body",
-          style: { display: "flex", flexDirection: "row", gap: 12, alignItems: "flex-start", flexWrap: "wrap" },
-        },
-        [renderMapGrid(React, grid, workerRows), renderWorkerPanel(workerRows)],
-      ),
-      renderLegend(React, workerRows),
-    ],
-  )
+  return React.createElement("div", { style: { fontFamily: "monospace", marginBottom: 12 } }, [
+    renderStats(React, snapshot, state, frontier.length),
+    React.createElement(
+      "div",
+      {
+        key: "body",
+        style: { display: "flex", flexDirection: "row", gap: 12, alignItems: "flex-start", flexWrap: "wrap" },
+      },
+      [renderMapGrid(React, grid, workerRows), renderWorkerPanel(workerRows)]
+    ),
+    renderLegend(React, workerRows),
+  ])
 }
 
 export function renderLabyrinthOverview(
   tab: { react(node: ReactNode, size?: { widthPx?: number; heightPx?: number }): void },
   labyrinths: readonly LabyrinthMapSnapshot[],
-  ctx: LabyrinthOverviewContext = {},
+  ctx: LabyrinthOverviewContext = {}
 ): void {
   if (labyrinths.length === 0) return
   const sorted = [...labyrinths].sort((a, b) => a.hostname.localeCompare(b.hostname))
   for (const snap of sorted) {
     const state = snap.state as LabyrinthState | null
     const frontierList = state?.type === "labyrinth" ? frontierCells(state.map) : []
-    const workerRows =
-      state?.type === "labyrinth" ? buildWorkerRows(state, ctx, snap.hostname) : []
+    const workerRows = state?.type === "labyrinth" ? buildWorkerRows(state, ctx, snap.hostname) : []
     const workerHostOrder = workerRows.map((r) => r.host)
     const grid =
       state?.type === "labyrinth"

@@ -57,7 +57,7 @@ export function enqueueSelfSessionRestoreFromProbe(
   workerHost: string,
   selfHasSession: boolean,
   targets: Map<string, AuthTarget>,
-  passwords: Map<string, string>,
+  passwords: Map<string, string>
 ): void {
   if (selfHasSession) return
   const target = targets.get(workerHost)

@@ -661,7 +661,8 @@ export function resolveGrindPlan(
   if (comparisons.length === 0) return null
 
   if (options.target) {
-    const comparison = comparisons.find((row) => row.hostname === options.target) ?? compareGrindTarget(ns, options.target, nodes, cores)
+    const comparison =
+      comparisons.find((row) => row.hostname === options.target) ?? compareGrindTarget(ns, options.target, nodes, cores)
     if (!comparison) return null
 
     if (options.mode === "auto") {
@@ -751,14 +752,7 @@ export function killGrindScripts(ns: NS, hosts: string[]): void {
   }
 }
 
-function execGrindLoop(
-  ns: NS,
-  host: string,
-  threads: number,
-  target: string,
-  op: GrindOp,
-  staggerMs = 0
-): number {
+function execGrindLoop(ns: NS, host: string, threads: number, target: string, op: GrindOp, staggerMs = 0): number {
   if (threads <= 0) return 0
   const ramPerThread = ns.getScriptRam(GRIND_LOOP_SCRIPT)
   const maxThreads = Math.floor(getAvailableRam(ns, host) / ramPerThread)
@@ -781,8 +775,7 @@ export async function ensureTargetPrepared(
 
   const needsMoney = mode === "grow" ? currentMoney < moneyMax * MONEY_TOLERANCE : false
   const needsSecurity =
-    currentSecurity > minSecurity + SECURITY_EPSILON ||
-    (mode === "hack" && currentMoney > moneyMax * 0.01)
+    currentSecurity > minSecurity + SECURITY_EPSILON || (mode === "hack" && currentMoney > moneyMax * 0.01)
 
   if (!needsMoney && !needsSecurity) return
 
@@ -873,7 +866,11 @@ export function deployHackGrind(ns: NS, nodes: string[], target: string, cores: 
   return deployFromPlan(ns, nodes, target, "hack", cores)
 }
 
-export function countActiveGrindThreads(ns: NS, nodes: string[], target: string): {
+export function countActiveGrindThreads(
+  ns: NS,
+  nodes: string[],
+  target: string
+): {
   hack: number
   grow: number
   weaken: number
@@ -895,12 +892,7 @@ export function countActiveGrindThreads(ns: NS, nodes: string[], target: string)
   return { hack, grow, weaken }
 }
 
-export function grindNeedsRedeploy(
-  ns: NS,
-  nodes: string[],
-  plan: ActiveGrindPlan,
-  cores: number
-): boolean {
+export function grindNeedsRedeploy(ns: NS, nodes: string[], plan: ActiveGrindPlan, cores: number): boolean {
   const active = countActiveGrindThreads(ns, nodes, plan.target)
   const total = active.hack + active.grow + active.weaken
   if (total === 0) return true
@@ -910,11 +902,7 @@ export function grindNeedsRedeploy(
   if (plan.mode === "weaken") return active.weaken < expected.weaken
   if (plan.mode === "grow") return active.grow < expected.grow
 
-  return (
-    active.hack < expected.hack ||
-    active.grow < expected.grow ||
-    active.weaken < expected.weaken
-  )
+  return active.hack < expected.hack || active.grow < expected.grow || active.weaken < expected.weaken
 }
 
 export function totalWorkerRamGb(ns: NS, nodes: string[]): number {

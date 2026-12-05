@@ -47,7 +47,8 @@ function evalLine(label, report) {
   )
 }
 
-function asciiBoard(board) {  if (!board || board.length === 0) return ["(no board)"]
+function asciiBoard(board) {
+  if (!board || board.length === 0) return ["(no board)"]
   const n = board.length
   const rows = ["      " + Array.from({ length: n }, (_, x) => COLUMN_LETTERS[x] ?? "?").join(" ")]
   for (let y = n - 1; y >= 0; y--) {

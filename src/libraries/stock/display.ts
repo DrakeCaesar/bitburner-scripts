@@ -1,5 +1,11 @@
 import { NS } from "@ns"
-import { col, renderTabbedTailLog, TabbedScriptLogBuilder, W, type TabDefinition } from "@/libraries/scriptLogUiLayout.js"
+import {
+  col,
+  renderTabbedTailLog,
+  TabbedScriptLogBuilder,
+  W,
+  type TabDefinition,
+} from "@/libraries/scriptLogUiLayout.js"
 import { buildStockChartNode, CHART_HEIGHT_PX, CHART_WIDTH_PX } from "@/libraries/stock/chart.js"
 import { formatSnapshotMoney } from "@/libraries/stock/trader.js"
 import type { StockSymbolSnapshot, StockTraderSnapshot } from "@/libraries/stock/types.js"
@@ -112,7 +118,7 @@ function populateChartTab(tabbedLog: TabbedScriptLogBuilder, snapshot: StockTrad
     band
       ? `Backdrop: ${band.seeds} simulated runs x ${band.ticks} updates, ${(band.winRate * 100).toFixed(0)}% finished up. ` +
           `Live: ${chart.netWorth.length} update${chart.netWorth.length === 1 ? "" : "s"} so far. ${chart.status}`
-      : `Backdrop simulation: ${chart.status}`,
+      : `Backdrop simulation: ${chart.status}`
   )
 }
 

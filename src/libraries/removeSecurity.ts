@@ -1,6 +1,6 @@
 import { NS } from "@ns"
 import { crawl, isHackableNetworkServer } from "./crawl.js"
-import { col, createTailLog, type ReactTableConfig, type ScriptLogBuilder } from "./scriptLogUiLayout.js"
+import { col, createTailLog, type ScriptLogBuilder } from "./scriptLogUiLayout.js"
 
 export const WEAKEN_SCRIPT = "/hacking/weaken.js"
 

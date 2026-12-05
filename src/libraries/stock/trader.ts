@@ -24,7 +24,11 @@
  */
 
 import { NS } from "@ns"
-import { DEFAULT_STOCK_TRADER_CONFIG, mergeStockTraderConfig, type StockTraderConfig } from "@/libraries/stock/config.js"
+import {
+  DEFAULT_STOCK_TRADER_CONFIG,
+  mergeStockTraderConfig,
+  type StockTraderConfig,
+} from "@/libraries/stock/config.js"
 import { createBlindCycleState, observeBlindCycle, type BlindCycleState } from "@/libraries/stock/blindCycle.js"
 import { createDerivedState, observeDerived, type DerivedState } from "@/libraries/stock/derived.js"
 import type { StockPositionSide, StockSymbolSnapshot, StockTraderSnapshot } from "@/libraries/stock/types.js"
@@ -48,11 +52,39 @@ const IMPACT_FLOOR = 5
  * Keep in sync with ../bitburner-src/src/StockMarket/data/InitStockMetadata.ts.
  */
 const SHARES_PER_MOVEMENT: Record<string, number> = {
-  ECP: 60e3, MGCP: 60e3, BLD: 60e3, CLRK: 60e3, OMTK: 60e3, FSIG: 60e3, KGI: 60e3, FLCM: 60e3,
-  STM: 72e3, DCOMM: 72e3, HLS: 72e3, VITA: 72e3, ICRS: 72e3, UNV: 72e3,
-  AERO: 84e3, OMN: 84e3, SLRS: 84e3, GPH: 84e3, NVMD: 84e3,
-  WDS: 33e3, LXO: 72e3, RHOC: 93e3, APHE: 60e3, SYSC: 52.5e3, CTK: 93e3, NTLK: 36e3, OMGA: 60e3,
-  FNS: 120e3, JGN: 33.5e3, SGC: 45e3, CTYS: 48e3, MDYN: 153e3, TITN: 153e3,
+  ECP: 60e3,
+  MGCP: 60e3,
+  BLD: 60e3,
+  CLRK: 60e3,
+  OMTK: 60e3,
+  FSIG: 60e3,
+  KGI: 60e3,
+  FLCM: 60e3,
+  STM: 72e3,
+  DCOMM: 72e3,
+  HLS: 72e3,
+  VITA: 72e3,
+  ICRS: 72e3,
+  UNV: 72e3,
+  AERO: 84e3,
+  OMN: 84e3,
+  SLRS: 84e3,
+  GPH: 84e3,
+  NVMD: 84e3,
+  WDS: 33e3,
+  LXO: 72e3,
+  RHOC: 93e3,
+  APHE: 60e3,
+  SYSC: 52.5e3,
+  CTK: 93e3,
+  NTLK: 36e3,
+  OMGA: 60e3,
+  FNS: 120e3,
+  JGN: 33.5e3,
+  SGC: 45e3,
+  CTYS: 48e3,
+  MDYN: 153e3,
+  TITN: 153e3,
 }
 const DEFAULT_SHARES_PER_MOVEMENT = 60e3
 
@@ -209,7 +241,10 @@ export function estimateEdges(
   if (!marketData && (config.no4sCycleAware || config.outlookFilter)) {
     if (record) {
       state.blindCycle ??= createBlindCycleState()
-      state.blindEdges = observeBlindCycle(state.blindCycle, new Map(symbols.map((sym) => [sym, ns.stock.getPrice(sym)])))
+      state.blindEdges = observeBlindCycle(
+        state.blindCycle,
+        new Map(symbols.map((sym) => [sym, ns.stock.getPrice(sym)]))
+      )
     }
     for (const [sym, edge] of state.blindEdges ?? []) edges.set(sym, edge)
   }
@@ -542,12 +577,7 @@ export function runStockTradingTick(
         sell(ns, sym, longShares, POS_LONG, actions, "STOP")
         continue
       }
-      if (
-        allowShorts &&
-        shortShares > 0 &&
-        avgShortPrice > 0 &&
-        price >= avgShortPrice * (1 + cfg.stopLossPct)
-      ) {
+      if (allowShorts && shortShares > 0 && avgShortPrice > 0 && price >= avgShortPrice * (1 + cfg.stopLossPct)) {
         sell(ns, sym, shortShares, POS_SHORT, actions, "STOP")
         continue
       }
@@ -602,7 +632,8 @@ export function runStockTradingTick(
   }
 
   const held = symbols.filter(isHeld)
-  const eligible = (p: ImpactProfile): boolean => edgeOf(p) >= thresholds.entryEdge && (p.side === POS_LONG || allowShorts)
+  const eligible = (p: ImpactProfile): boolean =>
+    edgeOf(p) >= thresholds.entryEdge && (p.side === POS_LONG || allowShorts)
   const fresh = symbols
     .filter((sym) => !isHeld(sym))
     .map(profile)
@@ -652,7 +683,8 @@ export function runStockTradingTick(
   const plan = allocateWithImpact(pool, cash / netWorth, {
     slices: cfg.slices,
     maxWeight: cfg.maxWeight,
-    openSlots: Math.max(0, cfg.maxOpenPositions - holdingsNow.length), varianceScale: cfg.varianceScale,
+    openSlots: Math.max(0, cfg.maxOpenPositions - holdingsNow.length),
+    varianceScale: cfg.varianceScale,
   })
 
   // Cash the entry bar leaves idle (every eligible company is at its cap) may go to weaker edges.
@@ -669,12 +701,13 @@ export function runStockTradingTick(
           edgeOf(p) >= idleEntryEdge &&
           edgeOf(p) < thresholds.entryEdge &&
           p.outlook >= cfg.idleMinOutlook &&
-          (p.side === POS_LONG || allowShorts),
+          (p.side === POS_LONG || allowShorts)
       )
     const idlePlan = allocateWithImpact(idlePool, leftover, {
       slices: cfg.slices,
       maxWeight: cfg.maxWeight,
-      openSlots: cfg.idleExtraPositions, varianceScale: cfg.varianceScale,
+      openSlots: cfg.idleExtraPositions,
+      varianceScale: cfg.varianceScale,
     })
     for (const p of idlePool) {
       const add = idlePlan.get(p.symbol)

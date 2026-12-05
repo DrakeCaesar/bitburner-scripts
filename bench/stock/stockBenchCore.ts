@@ -174,10 +174,7 @@ function unrealizedAtMark(sim: StockMarketSim): number {
 }
 
 /** Runs one strategy against a fresh market and collects performance metrics. */
-export function runScenario(
-  options: BenchOptions,
-  createHooks: (sim: StockMarketSim) => StrategyHooks,
-): BenchResult {
+export function runScenario(options: BenchOptions, createHooks: (sim: StockMarketSim) => StrategyHooks): BenchResult {
   const sim = new StockMarketSim({ seed: options.seed, cash: options.capital })
   const hooks = createHooks(sim)
   const equityCurve: number[] = []
@@ -313,7 +310,10 @@ export function runHoldBaseline(options: BenchOptions, filtered: boolean): Bench
       for (const symbol of picks) {
         const stock = sim.getStock(symbol)
         const maxShares = Math.floor(stock.maxShares * config.maxShareFraction)
-        const shares = Math.min(maxShares, Math.floor((budgetPerSymbol - STOCK_MARKET_COMMISSION) / stock.getAskPrice()))
+        const shares = Math.min(
+          maxShares,
+          Math.floor((budgetPerSymbol - STOCK_MARKET_COMMISSION) / stock.getAskPrice())
+        )
         if (shares >= 1) sim.buyLong(symbol, shares)
       }
     },
@@ -350,7 +350,7 @@ export interface HeadroomReport {
 
 export function measureHeadroom(
   options: Pick<BenchOptions, "seed" | "ticks" | "capital" | "bitNode" | "ownedSf8">,
-  positions = 4,
+  positions = 4
 ): HeadroomReport {
   const sim = new StockMarketSim({ seed: options.seed, cash: options.capital })
   const slots = Math.max(1, Math.floor(positions))
@@ -370,7 +370,11 @@ export function measureHeadroom(
       .map((symbol) => {
         const stock = sim.getStock(symbol)
         const volatility = stock.getVolatility()
-        return { symbol, spreadPerc: stock.spreadPerc, edge: volatility > 0 ? (2 * stock.getForecast() - 1) * volatility : 0 }
+        return {
+          symbol,
+          spreadPerc: stock.spreadPerc,
+          edge: volatility > 0 ? (2 * stock.getForecast() - 1) * volatility : 0,
+        }
       })
       .sort((a, b) => Math.abs(b.edge) - Math.abs(a.edge))
     if (ranked.length === 0) continue
@@ -583,7 +587,7 @@ export const NUMERIC_CONFIG_KEYS = [
 /** Every combination of the numeric overrides, base config included. */
 export function cartesianConfigs(
   base: Partial<StockTraderConfig>,
-  grid: Partial<Record<(typeof NUMERIC_CONFIG_KEYS)[number], readonly number[]>>,
+  grid: Partial<Record<(typeof NUMERIC_CONFIG_KEYS)[number], readonly number[]>>
 ): Partial<StockTraderConfig>[] {
   let combinations: Partial<StockTraderConfig>[] = [{ ...base }]
   for (const key of NUMERIC_CONFIG_KEYS) {
@@ -610,7 +614,8 @@ export function runSelfTest(): string[] {
   const check = (condition: boolean, message: string): void => {
     if (!condition) failures.push(message)
   }
-  const close = (a: number, b: number, tolerance = 1e-6): boolean => Math.abs(a - b) <= tolerance * Math.max(1, Math.abs(a), Math.abs(b))
+  const close = (a: number, b: number, tolerance = 1e-6): boolean =>
+    Math.abs(a - b) <= tolerance * Math.max(1, Math.abs(a), Math.abs(b))
 
   // Long round trip: buy pays ask + commission, sell returns bid - commission.
   {
@@ -647,7 +652,10 @@ export function runSelfTest(): string[] {
     check(close(stock.playerAvgShortPx, bid, 1e-9), "self-test: short average price should equal bid")
     sim.closeShort("FSIG", 100)
     const expectedLoss = 100 * (ask - bid) + 2 * STOCK_MARKET_COMMISSION
-    check(close(before - sim.cash, expectedLoss, 1e-6), "self-test: short round trip loss should be spread + 2 commissions")
+    check(
+      close(before - sim.cash, expectedLoss, 1e-6),
+      "self-test: short round trip loss should be spread + 2 commissions"
+    )
   }
 
   // maxShares caps long + short combined.
@@ -681,7 +689,7 @@ export function runSelfTest(): string[] {
       check(stock.otlkMag >= 0 && stock.otlkMag <= 50, `self-test: ${stock.symbol} otlkMag out of [0, 50]`)
       check(
         stock.otlkMagForecast >= 0 && stock.otlkMagForecast <= 100,
-        `self-test: ${stock.symbol} otlkMagForecast out of [0, 100]`,
+        `self-test: ${stock.symbol} otlkMagForecast out of [0, 100]`
       )
       const forecast = stock.getForecast()
       check(forecast > 0 && forecast < 1, `self-test: ${stock.symbol} forecast out of (0, 1)`)
@@ -724,14 +732,17 @@ export function runSelfTest(): string[] {
     const rms = (values: number[]): number =>
       Math.sqrt(values.reduce((sum, value) => sum + value * value, 0) / Math.max(1, values.length))
     check(decisive > 0, "self-test: v6 produced no estimates")
-    check(rms(volatilityError) < 0.1, `self-test: v6 volatility off by ${(100 * rms(volatilityError)).toFixed(1)}% (max 10%)`)
+    check(
+      rms(volatilityError) < 0.1,
+      `self-test: v6 volatility off by ${(100 * rms(volatilityError)).toFixed(1)}% (max 10%)`
+    )
     check(
       rms(derivedError) < 0.7 * rms(averageError),
-      `self-test: v6 edge rms ${rms(derivedError).toFixed(3)} should beat the moving average's ${rms(averageError).toFixed(3)} by 30%`,
+      `self-test: v6 edge rms ${rms(derivedError).toFixed(3)} should beat the moving average's ${rms(averageError).toFixed(3)} by 30%`
     )
     check(
       right / Math.max(1, decisive) > 0.85,
-      `self-test: v6 edge sign right on ${((100 * right) / Math.max(1, decisive)).toFixed(1)}% of decisive updates (min 85%)`,
+      `self-test: v6 edge sign right on ${((100 * right) / Math.max(1, decisive)).toFixed(1)}% of decisive updates (min 85%)`
     )
   }
 
@@ -742,7 +753,10 @@ export function runSelfTest(): string[] {
     const off = parseStockTraderArgs({ args: [0, 1, 0] } as unknown as NS).config
     check(!plain.outlookFilter && !plain.pooledVolatility && plain.edgeConfidence === 0, "self-test: v5 must ship")
     check(v6.outlookFilter && v6.pooledVolatility && v6.edgeConfidence > 0, "self-test: third arg 1 should turn v6 on")
-    check(!off.outlookFilter && !off.pooledVolatility && off.edgeConfidence === 0, "self-test: third arg 0 should stay on v5")
+    check(
+      !off.outlookFilter && !off.pooledVolatility && off.edgeConfidence === 0,
+      "self-test: third arg 0 should stay on v5"
+    )
   }
 
   // Determinism: identical seed -> identical result.
@@ -782,7 +796,7 @@ export function runSelfTest(): string[] {
     const avgForecast = forecastSum / updates
     check(
       Math.abs(upRate - avgForecast) < 0.03,
-      `self-test: up-move rate ${upRate.toFixed(3)} should track average forecast ${avgForecast.toFixed(3)}`,
+      `self-test: up-move rate ${upRate.toFixed(3)} should track average forecast ${avgForecast.toFixed(3)}`
     )
   }
 
@@ -827,7 +841,7 @@ export function runSelfTest(): string[] {
     check(result.trades > 0, "self-test: the strategy should trade at $10b")
     check(
       maxOpen <= config.maxOpenPositions,
-      `self-test: strategy held ${maxOpen} symbols, above maxOpenPositions ${config.maxOpenPositions}`,
+      `self-test: strategy held ${maxOpen} symbols, above maxOpenPositions ${config.maxOpenPositions}`
     )
 
     const blocked = runTraderScenario({
@@ -874,8 +888,14 @@ export function runSelfTest(): string[] {
       maxWeight: 1,
       openSlots: 2,
     })
-    check(close(plan.get("BEST") ?? 0, 0.3, 1e-9), "self-test: allocation should fill the best company up to its share cap")
-    check(close(plan.get("NEXT") ?? 0, 0.7, 1e-9), "self-test: allocation should spill what a capped company cannot hold")
+    check(
+      close(plan.get("BEST") ?? 0, 0.3, 1e-9),
+      "self-test: allocation should fill the best company up to its share cap"
+    )
+    check(
+      close(plan.get("NEXT") ?? 0, 0.7, 1e-9),
+      "self-test: allocation should spill what a capped company cannot hold"
+    )
   }
 
   // Without 4S the cycle phase is found from prices alone: within 2 updates after 900 updates.
@@ -908,19 +928,19 @@ export function runSelfTest(): string[] {
     for (const stock of a.stocks) {
       check(
         stock.maxShares > 0 && stock.maxShares % 1e5 === 0,
-        `self-test: ${stock.symbol} maxShares should be a positive multiple of 1e5`,
+        `self-test: ${stock.symbol} maxShares should be a positive multiple of 1e5`
       )
       check(
         stock.cap >= stock.price * 1e3 && stock.cap <= stock.price * 25e3,
-        `self-test: ${stock.symbol} cap should be 1e3x-25e3x the initial price`,
+        `self-test: ${stock.symbol} cap should be 1e3x-25e3x the initial price`
       )
       check(
         stock.mv >= 0.3 && stock.mv <= 4.5 && stock.spreadPerc > 0 && stock.spreadPerc <= 2,
-        `self-test: ${stock.symbol} volatility/spread out of metadata range`,
+        `self-test: ${stock.symbol} volatility/spread out of metadata range`
       )
       check(
         stock.totalShares >= stock.maxShares && stock.maxShares > 0,
-        `self-test: ${stock.symbol} maxShares should not exceed totalShares`,
+        `self-test: ${stock.symbol} maxShares should not exceed totalShares`
       )
     }
   }

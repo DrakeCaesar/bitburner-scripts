@@ -91,11 +91,7 @@ async function spendHashes(ns: NS): Promise<void> {
   }
 }
 
-async function handleCacheUpgrades(
-  ns: NS,
-  config: HacknetConfig,
-  limits: HacknetLimits
-): Promise<void> {
+async function handleCacheUpgrades(ns: NS, config: HacknetConfig, limits: HacknetLimits): Promise<void> {
   if (ns.hacknet.hashCapacity() === 0) return
 
   const availableMoney = Math.max(0, ns.getServerMoneyAvailable("home") - config.moneyReserve)
@@ -125,11 +121,7 @@ async function handleCacheUpgrades(
   }
 }
 
-async function handlePurchasing(
-  ns: NS,
-  config: HacknetConfig,
-  limits: HacknetLimits
-): Promise<void> {
+async function handlePurchasing(ns: NS, config: HacknetConfig, limits: HacknetLimits): Promise<void> {
   interface UpgradeOption {
     nodeIndex: number
     type: string
@@ -218,8 +210,7 @@ async function handlePurchasing(
   affordableOptions.sort((a, b) => b.efficiency - a.efficiency)
   const bestOption = affordableOptions[0]
 
-  const targetLabel =
-    bestOption.type === "NODE" ? "new hacknet node" : `hacknet-server-${bestOption.nodeIndex}`
+  const targetLabel = bestOption.type === "NODE" ? "new hacknet node" : `hacknet-server-${bestOption.nodeIndex}`
   ns.print(
     `Best efficiency option: ${targetLabel} ${bestOption.type} (cost: $${ns.format.number(bestOption.cost)}, cap: $${ns.format.number(spendCap)}, efficiency: ${bestOption.efficiency.toFixed(6)})`
   )
@@ -303,4 +294,3 @@ function calculateCoreUpgradeProfit(ns: NS, nodeIndex: number): number {
   const upgradedProduction = ns.formulas.hacknetServers.hashGainRate(node.level, 0, node.ram, node.cores + 1, mult)
   return upgradedProduction - currentProduction
 }
-

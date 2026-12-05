@@ -68,10 +68,10 @@ This section documents a real failure mode: RAM calculation (and runtime imports
 
 **Two different roots**
 
-| Context | Root | Example |
-|---------|------|---------|
+| Context                  | Root                  | Example                                 |
+| ------------------------ | --------------------- | --------------------------------------- |
 | Repo / Vite / TypeScript | `src/` folder on disk | `src/libraries/corporation/farmland.ts` |
-| Bitburner `home` server | No `src/` prefix | `/libraries/corporation/farmland.js` |
+| Bitburner `home` server  | No `src/` prefix      | `/libraries/corporation/farmland.js`    |
 
 `src/` exists only in the repository. viteburner uploads `src/foo.ts` to `@home:/foo.js` (strips the `src/` prefix and `.ts` → `.js`). Anything still pointing at `/src/...` or `*.ts` in **synced** script text is wrong for the game.
 
@@ -158,12 +158,12 @@ export async function main(ns: NS): Promise<void> {
 
 Use the right source depending on what you need:
 
-| Source | When to use |
-|--------|-------------|
-| [`NetscriptDefinitions.d.ts`](NetscriptDefinitions.d.ts) | API signatures, JSDoc, RAM costs, return types while writing or editing scripts |
-| [Bitburner docs (oddiz fork)](https://bitburner-fork-oddiz.readthedocs.io/en/latest/) | Gameplay mechanics, NS2 rules, migrations, and non-API topics |
-| Cursor **@Docs** | Add the ReadTheDocs URL above in **Settings → Features → Docs** for semantic search over the full doc site in chat |
-| Local game source (`../bitburner-src`) | Game client internals: UI routing, `Player` methods, infiltration flow, React components |
+| Source                                                                                | When to use                                                                                                        |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| [`NetscriptDefinitions.d.ts`](NetscriptDefinitions.d.ts)                              | API signatures, JSDoc, RAM costs, return types while writing or editing scripts                                    |
+| [Bitburner docs (oddiz fork)](https://bitburner-fork-oddiz.readthedocs.io/en/latest/) | Gameplay mechanics, NS2 rules, migrations, and non-API topics                                                      |
+| Cursor **@Docs**                                                                      | Add the ReadTheDocs URL above in **Settings → Features → Docs** for semantic search over the full doc site in chat |
+| Local game source (`../bitburner-src`)                                                | Game client internals: UI routing, `Player` methods, infiltration flow, React components                           |
 
 For Netscript API work, prefer `NetscriptDefinitions.d.ts` first — it matches this repo and is faster than fetching individual doc pages.
 
@@ -177,15 +177,15 @@ A clone of [bitburner-official/bitburner-src](https://github.com/bitburner-offic
 
 Useful paths for infiltration automation in this repo:
 
-| Topic | Path in `../bitburner-src` |
-|-------|----------------------------|
-| `Player.initInfiltration` | `src/PersonObjects/Player/PlayerObjectGeneralMethods.ts` |
-| `Infiltration.startInfiltration` / `cancel` | `src/Infiltration/Infiltration.ts` |
-| Infiltrate Company button | `src/Locations/ui/CompanyLocation.tsx` |
-| City map navigation | `src/Locations/ui/City.tsx` |
-| `Locations` map keys | `src/Locations/Locations.ts`, `src/Locations/data/LocationsMetadata.ts` |
-| `ns.infiltration` API | `src/NetscriptFunctions/Infiltration.ts` |
-| Page routing | `src/ui/GameRoot.tsx`, `src/ui/Router.ts` |
+| Topic                                       | Path in `../bitburner-src`                                              |
+| ------------------------------------------- | ----------------------------------------------------------------------- |
+| `Player.initInfiltration`                   | `src/PersonObjects/Player/PlayerObjectGeneralMethods.ts`                |
+| `Infiltration.startInfiltration` / `cancel` | `src/Infiltration/Infiltration.ts`                                      |
+| Infiltrate Company button                   | `src/Locations/ui/CompanyLocation.tsx`                                  |
+| City map navigation                         | `src/Locations/ui/City.tsx`                                             |
+| `Locations` map keys                        | `src/Locations/Locations.ts`, `src/Locations/data/LocationsMetadata.ts` |
+| `ns.infiltration` API                       | `src/NetscriptFunctions/Infiltration.ts`                                |
+| Page routing                                | `src/ui/GameRoot.tsx`, `src/ui/Router.ts`                               |
 
 **`window` globals:** Production builds do **not** expose `Locations` or `Router` on `window`. The dev build only exposes `globalThis.Bitburner` (with `Player`, `Factions`, `Companies`, etc.) when `NODE_ENV === "development"` — see `src/engine.tsx`. Scripts that call `eval("window").Player` or `window.Locations` are relying on hooks that may be absent in release; DOM/React fallbacks exist for that reason.
 
@@ -205,14 +205,14 @@ Useful paths for infiltration automation in this repo:
 
 `index.html` at the repo root is the landing page for every browser tool. **`pnpm run tools` is the
 one command that serves them all** — it starts the Vite dev server (`http://localhost:5173/`,
-`HTML_TOOLS_PORT` overrides) *and* the IPvGO backend, and stops both on ctrl-c:
+`HTML_TOOLS_PORT` overrides) _and_ the IPvGO backend, and stops both on ctrl-c:
 
-| Tool | Path | Notes |
-|------|------|-------|
-| Stock trader benchmark | `bench/stock/stockTraderViz.html` | imports `stockBenchCore.ts`, module workers |
-| Darknet solver benches | `bench/koth/kingOfTheHillViz.html` | two tabs: KingOfTheHill profiles (`kingOfTheHillCore.ts`) and All solvers (`bench/dnet/allSolversTab.ts`); module workers |
-| Batch simulator | `bench/batch/batchSimViz.html` | imports `batchSimCore.ts`, module workers, A/B of both batch shapes x both thread placements |
-| IPvGO engine bench | `ipvgo-engine/web/bench.html` (also `/bench`) | `/api` + `/health` proxied to the backend it starts |
+| Tool                   | Path                                          | Notes                                                                                                                     |
+| ---------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Stock trader benchmark | `bench/stock/stockTraderViz.html`             | imports `stockBenchCore.ts`, module workers                                                                               |
+| Darknet solver benches | `bench/koth/kingOfTheHillViz.html`            | two tabs: KingOfTheHill profiles (`kingOfTheHillCore.ts`) and All solvers (`bench/dnet/allSolversTab.ts`); module workers |
+| Batch simulator        | `bench/batch/batchSimViz.html`                | imports `batchSimCore.ts`, module workers, A/B of both batch shapes x both thread placements                              |
+| IPvGO engine bench     | `ipvgo-engine/web/bench.html` (also `/bench`) | `/api` + `/health` proxied to the backend it starts                                                                       |
 
 How the pages stay current while you edit them: every page is served through Vite, so the injected
 client reloads the tab when the HTML changes **and when any module it imports changes** — the `.ts`
@@ -245,7 +245,7 @@ What actually permits them to run is `"task.allowAutomaticTasks": "on"` in **use
 setting `scope: APPLICATION`, so a workspace or folder file cannot set it — putting it in
 `bitburner-scripts.code-workspace` or `.vscode/settings.json` is silently ignored. Without it, VS Code
 prompts once per workspace and stores `task.hasPromptedForAutomaticTasks.v2`; answering anything but
-*Allow*, or dismissing the notification, declines for good and it never asks again. The same choice is
+_Allow_, or dismissing the notification, declines for good and it never asks again. The same choice is
 reachable from `Tasks: Manage Automatic Tasks`, which writes that user setting. A running window does
 not pick the change up, so reload the window after setting it.
 
@@ -262,7 +262,7 @@ Conventions both bench pages follow:
 
 - **Defaults are grey, overrides are white.** An input starts empty and shows its default as its grey `placeholder`; `ToolUi.numberOf` reads the typed value or falls back to `data-default`/the placeholder. Nothing else tracks "is this default?".
 - **Settings survive reloads.** `ToolUi.persist("toolui.<tool>.v1", document)` on load, and it saves on every `input`/`change`.
-- **Seeds come from a deterministic pseudo-random stream, not a range.** `randomSeeds(stream, count)` in `stockBenchCore.ts` (mulberry32) is the single source: the *Seed* field picks the sequence, *Seeds* is the count, and a shorter run is a prefix of a longer one. Contiguous `1..n` was the old behaviour and shared market structure across seeds; keep explicit ranges on the CLI (`--seed-range`) where they are asked for by name.
+- **Seeds come from a deterministic pseudo-random stream, not a range.** `randomSeeds(stream, count)` in `stockBenchCore.ts` (mulberry32) is the single source: the _Seed_ field picks the sequence, _Seeds_ is the count, and a shorter run is a prefix of a longer one. Contiguous `1..n` was the old behaviour and shared market structure across seeds; keep explicit ranges on the CLI (`--seed-range`) where they are asked for by name.
 - **Workers are modules loaded from the page's own sources.** A page that needs threads writes `new Worker(new URL("./xWorker.ts", import.meta.url), { type: "module" })`, and the worker imports the same model the page does — one copy of the code on disk. Vite rewrites the URL in dev and bundles it for a build; a plain static server cannot serve it, which is why the pages require `pnpm run tools`. `ToolUi.poolFrom` wraps a set of them into a job pool; `ToolUi.pool(source, size)` remains for anything that still builds a worker from script text. The stock page caps at 12 workers (measured on a 12-thread CPU: 1 worker 960 ms, 6 → 310 ms, 8 → 285 ms, 12 → 335 ms for 25 seeds × 3000 updates, so mid single digits is the sweet spot).
 - The shared colours replace the older ad-hoc palettes; the KingOfTheHill plot colours are remapped to the same accent/red/warn tokens.
 - Chart series get one hue each, never a positional colour, and the stock page's comparison view is fixed: **tuned** (green `#3ddc84`, the stored genome), **v5 (shipped)** (blue `#4c9df0`), **v6** (violet `#b388ff`: the same code with the derived no-4S estimator on), **v4** (coral `#ff8a65`: the same code with the v5 additions off too — `V4_RULES` spreads `STOCK_TRADER_V5` and adds no variance drag, no idle-cash pass, a moving-average estimate without 4S), an **edited config** (cyan `#22d3ee`, drawn only when its results differ from every other line), **hold (filtered)** (yellow `#f2e85c`) and **hold (all)** (grey `#808080`). v5, v6 and v4 all run with no checkbox to tick; with 4S the three v6 fields are inert, so v6 and v5 are bit-identical and the later line is dropped rather than drawn on top. Rules learned the hard way: never give two series the same hue (an early palette had `#43bf43` and `#4f8f4f`, distinguishable only by brightness), and avoid red for a positive-return curve because `.neg` already means loss in the UI. Each line is drawn with a dark 4px casing under a 2px colour stroke so overlapping bands stay readable.
@@ -272,15 +272,15 @@ Conventions both bench pages follow:
 
 Everything lives in `bench/stock/`:
 
-| File | Purpose |
-|------|---------|
-| `stockMarketModel.ts` | Local port of the game's market (`../bitburner-src` `stable`: `Stock.ts`, `processStockPrices`/`stockMarketCycle`, `BuyingAndSelling.tsx`, `StockMarketHelpers.ts`, `InitStockMetadata.ts`) |
-| `stockBenchCore.ts` | Shared, environment-free benchmark logic (pure; no CLI/DOM) |
-| `stockTuner.ts` | Genetic search over the strategy config, ported from the ipvgo tuner (`ipvgo-engine/cpp/game/game_cli.cpp`, `runTune`): common random numbers, cached pure fitness, elitism + tournament + uniform crossover, held-back validation, resumable |
-| `stockTraderBench.ts` | CLI front end |
-| `stockTraderViz.html` | GUI front end (imports `stockBenchCore.ts` directly) |
-| `stockVizWorker.ts` | GUI worker (imports the same core) |
-| `stockTraderBench.mjs` | Generated CLI bundle (gitignored; do not edit) |
+| File                   | Purpose                                                                                                                                                                                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stockMarketModel.ts`  | Local port of the game's market (`../bitburner-src` `stable`: `Stock.ts`, `processStockPrices`/`stockMarketCycle`, `BuyingAndSelling.tsx`, `StockMarketHelpers.ts`, `InitStockMetadata.ts`)                                                   |
+| `stockBenchCore.ts`    | Shared, environment-free benchmark logic (pure; no CLI/DOM)                                                                                                                                                                                   |
+| `stockTuner.ts`        | Genetic search over the strategy config, ported from the ipvgo tuner (`ipvgo-engine/cpp/game/game_cli.cpp`, `runTune`): common random numbers, cached pure fitness, elitism + tournament + uniform crossover, held-back validation, resumable |
+| `stockTraderBench.ts`  | CLI front end                                                                                                                                                                                                                                 |
+| `stockTraderViz.html`  | GUI front end (imports `stockBenchCore.ts` directly)                                                                                                                                                                                          |
+| `stockVizWorker.ts`    | GUI worker (imports the same core)                                                                                                                                                                                                            |
+| `stockTraderBench.mjs` | Generated CLI bundle (gitignored; do not edit)                                                                                                                                                                                                |
 
 The model uses a seeded RNG, so a seed fully determines the market. Both front ends run the real strategy from `src/libraries/stock/trader.ts` via a fake `NS`, one `runStockTradingTick` per 6s stock update. There is one strategy; earlier versions were removed once it beat them (history and measurements in [stock-trader.md](./stock-trader.md)).
 
@@ -291,7 +291,7 @@ How the strategy works, in the terms the code uses:
 - **The 75-update cycle is observable with 4S.** A strong forecast cannot cross 50% in an ordinary update, so one that does marks the cycle exactly (`observeCycle`; the self-test checks it against the model). The rotation test uses the updates left until the next cycle as part of its horizon: a swap must earn back `rotationCostFactor` round trips.
 - **Never trim.** Only the exit rule and rotation sell; a per-update sell back to target pays the impact twice.
 - **Variance drag and idle cash.** `impactedGrowth` subtracts `varianceScale × w² × volatility² / 6` (log-growth drag), which keeps a jumpy, weak-lean company from taking most of the account. When every eligible company is capped, a second allocation pass admits edges ≥ `idleEntryFraction` × entry with outlook ≥ `idleMinOutlook` (10). A company sold by rotation is excluded from that pass for the same update: without that, the pass bought back what rotation had just sold, every update. Low outlook (< ~5–10) is dangerous because the game moves such forecasts ten times faster, so they flip across 50% repeatedly.
-- **Without 4S** `getForecast`/`getVolatility` throw, so both are estimated from prices (`estimateEdge`: twice the mean log return; `estimateVolatility`: twice the mean absolute log return) and the same rules run with `no4sEntryEdge` and the much higher `no4sRotationCostFactor`. With `no4sCycleAware` (default on), `blindCycle.ts` finds the 75-update cycle phase from prices (argmin of a per-phase reversal score — the true boundary is the *lowest* score, not a negative one) and tracks each company's edge sign across cycles; it replaces the moving average once the phase is known (150 updates). Measured 3.58× over the moving average alone. It keeps at most 3000 returns per company, dropping whole cycles. Its state lives in `StockTraderState.blindCycle`; `blindEdges` holds the last result for the dashboard.
+- **Without 4S** `getForecast`/`getVolatility` throw, so both are estimated from prices (`estimateEdge`: twice the mean log return; `estimateVolatility`: twice the mean absolute log return) and the same rules run with `no4sEntryEdge` and the much higher `no4sRotationCostFactor`. With `no4sCycleAware` (default on), `blindCycle.ts` finds the 75-update cycle phase from prices (argmin of a per-phase reversal score — the true boundary is the _lowest_ score, not a negative one) and tracks each company's edge sign across cycles; it replaces the moving average once the phase is known (150 updates). Measured 3.58× over the moving average alone. It keeps at most 3000 returns per company, dropping whole cycles. Its state lives in `StockTraderState.blindCycle`; `blindEdges` holds the last result for the dashboard.
 - **Hacking influence.** `libraries/stock/influence.ts` publishes the held side per company server on port 31 (`STOCK_INFLUENCE_PORT`); `hacking/hack.ts`, `grow.ts` and `grindLoop.ts` peek it and pass `{ stock: true }` only when it helps (grow on a long, hack on a short). The check is inlined in each worker on purpose: workers are `scp`'d to other hosts without their imports, and `peek` costs 0 GB. `stockTrader.ts` publishes every update and clears the message on exit or liquidation. The bench models it with `--influence <events per update>` / the GUI's **Hack influence** field.
 - **The reserve** is the larger of `moneyKeep` (dollars, default 0, the in-game script's first argument) and `reserveFraction` of net worth. `collectTraderSnapshot` reads edges with `estimateEdges(..., record = false)`: the trading tick already recorded this update's prices, and recording twice halves the no-4S window.
 
@@ -302,9 +302,9 @@ Commands and flags:
 - `pnpm run tools` — the stock GUI, and every other HTML tool. One command serves all of them from Vite (`http://localhost:5173/`) and starts the IPvGO backend the bench page needs; editing a page or a model source reloads it. The page imports `stockBenchCore.ts` and runs its seeds in module workers. Seeds come from the **Seed** stream and **Seeds** count (`randomSeeds(stream, count)`: reproducible, and a shorter run is a prefix of a longer one); the chart is `aggregateCurves()`: median seed on a log net-worth axis plus a p10–p90 band, so the mean is not distorted by the long right tail of compounding. Every run charts the shipped config (v5), **v6** and the **v4** rules as their own legend rows, plus the stored tuned genome and the config being edited; a reference line that is bit-identical to the one before it is dropped, which is what happens to v6 with 4S on (the three v6 fields are inert there). The status line reports `v6 <ratio> vs v5` and `v5 <ratio> vs v4`, and **Base = v6** (in the tuning section, because the grid sweep and the tuner both start from the form) fills the form with the v6 fields. With 4S on, the two estimator checkboxes, `edge confidence` and that button are disabled with the note "v6 only applies without 4S data" — the estimator is never built on the 4S path.
 - `--capital <k|m|b|t>`, `--ticks <n>`, `--seed <n>`, `--seeds <n>` (seed `n + i * 9973`).
 - Config overrides mirror `src/libraries/stock/config.ts`: `--entry-edge`, `--exit-edge`, `--max-positions`, `--max-weight`, `--max-share-fraction`, `--rotation`, `--impact`, `--min-new-weight`, `--slices`, `--reserve`, `--money-keep`, `--min-shares`, `--shorts 0|1`, `--no4s-cycle-aware 0|1`, `--stop-loss`, and for no-4S runs `--no4s-entry-edge`, `--no4s-rotation`, `--history-ticks`. **v6 is an option, not the default**: `--v6` (or `STOCK_TRADER_V6`, or the third positional argument `1` to `run stockTrader.js`) sets `pooledVolatility`, `outlookFilter` and `edgeConfidence 0.5`; they stay off in `DEFAULT_STOCK_TRADER_CONFIG`, so every pre-v6 number is reproducible by default, and `--v5` / `STOCK_TRADER_V5` / the `0` argument spell the shipped rules out explicitly. The three are also separately settable (`--pooled-vol 0|1`, `--outlook-filter 0|1`, `--edge-confidence <f>`) for attribution, and the GUI charts v6 on every run without any tick.
-- **`stopLossPct` (default 0 = off) is the one price-based exit**, applied in phase 1 of `runStockTradingTick` from `getPosition`'s average entry price. It is the same trade a `StopSell`/`StopBuy` order makes — both fill at market on the update the level crosses — so it is a rule rather than an order: no order book to resync after a rotation, no stale order if the script dies, and it works outside BitNode 8. Measured (paired, same seeds): 20% with 4S is return-neutral (0.998×, 0.991–1.005) and improves the single worst seed of 100 from 28.7% to 24.9% drawdown; 10% without 4S is 0.994× (0.972–1.017); a 0.5% stop is destructive (+1,347% vs +5,022%, deeper drawdown, from whipsaw). It never fires at all in the no-4S $250m regime, where the tail is every position falling together rather than one loser. Limit/stop *orders* are deliberately unused (section 12).
+- **`stopLossPct` (default 0 = off) is the one price-based exit**, applied in phase 1 of `runStockTradingTick` from `getPosition`'s average entry price. It is the same trade a `StopSell`/`StopBuy` order makes — both fill at market on the update the level crosses — so it is a rule rather than an order: no order book to resync after a rotation, no stale order if the script dies, and it works outside BitNode 8. Measured (paired, same seeds): 20% with 4S is return-neutral (0.998×, 0.991–1.005) and improves the single worst seed of 100 from 28.7% to 24.9% drawdown; 10% without 4S is 0.994× (0.972–1.017); a 0.5% stop is destructive (+1,347% vs +5,022%, deeper drawdown, from whipsaw). It never fires at all in the no-4S $250m regime, where the tail is every position falling together rather than one loser. Limit/stop _orders_ are deliberately unused (section 12).
 - `--no-4s` models a player without the 4S Market Data TIX API. Measured on seeds 201-300: +2,192% median (9.5% mean drawdown) against +10,086% with 4S on seeds 1-100.
-- **The no-4S edge estimate is information-limited, so do not expect a better one to move results much.** Without 4S the market publishes exactly one up/down bit per company per update; `derived.ts` filters `otlkMag` from those bits (plus the known multiplicative walk and the 55/45 cycle flip) and lands at rms 0.128 × volatility against 0.135 for the cycle-aware estimator and 0.213 for the moving average — near the bound. What did pay (1.20× at $250m, 1.14× at $10b; section 11 of [stock-trader.md](./stock-trader.md)) was using the posterior *width*: shrink the traded edge by half a standard deviation of its own error (`edgeConfidence`). That shrink is a trade, not a free win — it helps at small capital and costs ~4% of return at $10b. Volatility, unlike the edge, is exactly derivable — every company moves by the same `v` each update, so the ratio of two moves is exactly the ratio of their volatilities — and that pooled estimate is what the filter's edge scale uses.
+- **The no-4S edge estimate is information-limited, so do not expect a better one to move results much.** Without 4S the market publishes exactly one up/down bit per company per update; `derived.ts` filters `otlkMag` from those bits (plus the known multiplicative walk and the 55/45 cycle flip) and lands at rms 0.128 × volatility against 0.135 for the cycle-aware estimator and 0.213 for the moving average — near the bound. What did pay (1.20× at $250m, 1.14× at $10b; section 11 of [stock-trader.md](./stock-trader.md)) was using the posterior _width_: shrink the traded edge by half a standard deviation of its own error (`edgeConfidence`). That shrink is a trade, not a free win — it helps at small capital and costs ~4% of return at $10b. Volatility, unlike the edge, is exactly derivable — every company moves by the same `v` each update, so the ratio of two moves is exactly the ratio of their volatilities — and that pooled estimate is what the filter's edge scale uses.
 - `--influence <n>` models `n` stock-flagged grow/hack events per update on each held company's server (0.05 roughly doubles the median, 1 multiplies it ~17× at $10b; see section 12 of [stock-trader.md](./stock-trader.md)).
 - `--compare` also runs the shipped defaults on the same seeds and prints the difference plus a **paired** ratio (net worth per seed: geometric mean, 95% interval, seeds won). Pairing removes most of the seed-to-seed noise, so 20–25 seeds is enough to see a real difference.
 - `--seed-stream <n>` draws the seeds from deterministic pseudo-random stream `n` instead of the fixed 9,973 stride: same stream and count always give the same seeds, and a shorter run is a prefix of a longer one, so raising the count only adds markets. This is what the GUI does (its **Seed** field is the stream, **Seeds** the count), so any GUI run can be reproduced exactly with `--seed-stream <seed> --seeds <count>`.
@@ -331,9 +331,9 @@ Commands and flags:
 
 **Left-tail hunt** (`leftTailHunt.ts` + `tailInversion.ts`, runs before the ladder). One reading in the far left tail of the hill cluster is enough to compute the password, so the solver's job is now "land a probe there", not "climb to the peak". At difficulty 60 that took the mean from 5.57 to 2.93 guesses and the worst case in 100 000 from 29 to 4 (table below). It rests on three facts about the game (`../bitburner-src/src/DarkNet/effects/authentication.ts`, `src/Casino/RNG.ts`):
 
-- *Any number is a valid probe.* `getKingOfTheHillAltitude` does `Number(attemptedPassword)` and nothing else — no length or range check — so a guess below the numeric range, or below zero, gets an altitude like any other. The left tail is therefore always reachable, also when it starts below the range's lower end (the clean part of it does in ~19% of layouts).
-- *The tails carry distance, and zero means far.* A Gaussian of width `w` is a normal double out to ~26.6 w and underflows to exactly `0` at ~27.3 w. A tail reading `a` gives the distance to the edge hill as `w * sqrt(ln(h / a))`, and a zero says no hill is within 27 w — so zero / non-zero alone brackets the cluster.
-- *The WHRNG is not random in the password.* It is seeded with `(password / 1000) % 30000` and the seed is never rounded, so draw `n` is `frac(seed * C_n)` with `C_n = 171^n/30269 + 172^n/30307 + 170^n/30323`. The first draws are smooth sawtooths of the password: `r1` (how many hills lie left of the peak, `kL`) has period ~59 063 passwords, `r2` (offset of hill 0, the leftmost) ~345.4, `r3` (height of hill 0) ~2.02. From draw 4 on, float rounding is amplified by 171 per step and the draws are a hash of the password — which is why only the *left* tail (hill 0) can be inverted and the right tail (hill 8) cannot.
+- _Any number is a valid probe._ `getKingOfTheHillAltitude` does `Number(attemptedPassword)` and nothing else — no length or range check — so a guess below the numeric range, or below zero, gets an altitude like any other. The left tail is therefore always reachable, also when it starts below the range's lower end (the clean part of it does in ~19% of layouts).
+- _The tails carry distance, and zero means far._ A Gaussian of width `w` is a normal double out to ~26.6 w and underflows to exactly `0` at ~27.3 w. A tail reading `a` gives the distance to the edge hill as `w * sqrt(ln(h / a))`, and a zero says no hill is within 27 w — so zero / non-zero alone brackets the cluster.
+- _The WHRNG is not random in the password._ It is seeded with `(password / 1000) % 30000` and the seed is never rounded, so draw `n` is `frac(seed * C_n)` with `C_n = 171^n/30269 + 172^n/30307 + 170^n/30323`. The first draws are smooth sawtooths of the password: `r1` (how many hills lie left of the peak, `kL`) has period ~59 063 passwords, `r2` (offset of hill 0, the leftmost) ~345.4, `r3` (height of hill 0) ~2.02. From draw 4 on, float rounding is amplified by 171 per step and the draws are a hash of the password — which is why only the _left_ tail (hill 0) can be inverted and the right tail (hill 8) cannot.
 
 The inversion (`invertLeftTail`): far left of the cluster the altitude is hill 0 alone, `a = h0(p) * exp(-((x - c0(p)) / w)^2)` with `c0 = p - 3w kL (0.9 + 0.2 r2)` and `h0 = 10000 - 2600 kL (0.95 + 0.1 r3)` — one equation in the one unknown `p`. On each tooth of `r2` the hill offset sweeps its whole 0.6 kL w range while `p` moves 345, so only a short run of integers per tooth can satisfy it; each is tested against the height `r3` gives it, and the few dozen survivors go to the exact generator (`reproducesReadings`). `r1` restricts every rank hypothesis to its 1/7 slice of each `r1` period. Passes, cheapest first:
 
@@ -344,7 +344,7 @@ The inversion (`invertLeftTail`): far left of the cluster the altitude is hill 0
 
 A tail that no pass can read (the next hill still leaking in at a shallow depth) is probed once more 10 w deeper, where the leak is `exp(-2 D gap / w^2)` smaller.
 
-The probing policy (`huntLeftTail`) tracks the set of positions the leftmost hill can still have and puts the 21 w "clean" window (hill 0 between 5.5 w and 26.4 w right of the probe) over as much of it as possible. Outcomes: *zero* removes 76 w around the probe; *tail, inverted* is solved (next guess is the password); *tail, not inverted* is the right tail, which pins hill 0 to a 5 w zone one probe further left — or a left tail the light pass skips, retried with the heavy passes once a zero has ruled the right-tail reading out; *anything larger* means the probe is inside the cluster. The typical solve is `probe, password` (23%), `probe, probe, password` (61%) or one probe more (16%). `huntFirstWindowFraction` / `huntPreferLeft` in the tuning are its two knobs (0.75 / rightmost came out of a sweep; 0.5 / leftmost costs 0.14 guesses), and `leftTailHunt: 0` turns the hunt off and runs the ladder alone.
+The probing policy (`huntLeftTail`) tracks the set of positions the leftmost hill can still have and puts the 21 w "clean" window (hill 0 between 5.5 w and 26.4 w right of the probe) over as much of it as possible. Outcomes: _zero_ removes 76 w around the probe; _tail, inverted_ is solved (next guess is the password); _tail, not inverted_ is the right tail, which pins hill 0 to a 5 w zone one probe further left — or a left tail the light pass skips, retried with the heavy passes once a zero has ruled the right-tail reading out; _anything larger_ means the probe is inside the cluster. The typical solve is `probe, password` (23%), `probe, probe, password` (61%) or one probe more (16%). `huntFirstWindowFraction` / `huntPreferLeft` in the tuning are its two knobs (0.75 / rightmost came out of a sweep; 0.5 / leftmost costs 0.14 guesses), and `leftTailHunt: 0` turns the hunt off and runs the ladder alone.
 
 What to know when touching it:
 
@@ -355,34 +355,34 @@ What to know when touching it:
 - **The C++ tuner mirrors the ladder only.** `koth_tune` / `koth_bench` have no hunt, so their numbers are the `leftTailHunt: 0` numbers (5.57 at difficulty 60) and no longer the shipped ones. The ladder's 37 genes now only matter for the fallback.
 - It applies from 3 hills up (difficulty 8+) and for every password length, including the 1-3 digit passwords the generator produces by stripping leading zeros.
 
-**Near-peak check** (`withNearPeakCheck` in `src/dnet/solvers/kingOfTheHill/ladderSnipeSolver.ts`). Within 3% of the password the game returns the main hill alone, so one reading `(x, alt)` taken there puts the password at `x + d` or `x - d` with `d = width * sqrt(ln(10000 / alt))`, whatever the altitude. Both candidates reproduce that reading by construction, so the choice between them comes from the other readings: `hillModel.ts` is a bit-exact port of the game's generator (WHRNG seeded with the password, 9 hills at `p + r*3w*(0.9..1.1)` with heights `10000 - r*2600*(0.95..1.05)`), and a candidate that does not reproduce *every* reading already taken is not the password. That replaces the wrong-side guess (worth ~0.43 guesses per solve) and also rejects candidates derived from a reading outside the true zone. The tolerance is `1e-12` relative on purpose: a candidate derived from one reading agrees with it to ~1e-8 because `d` is rounded to an integer, and re-deriving the *true* password reproduces each reading bit for bit. Candidate guesses count as guesses but are hidden from the ladder and do not move its best point. It needs the full-precision altitude from the response `data`; with only the five-decimal message it practically never fires. The C++ tuner (`koth_tune/src/koth_solver.cpp`) mirrors all of this (`ProbeSession::tryNearPeak`), so `koth_bench` and the shipped solver agree.
+**Near-peak check** (`withNearPeakCheck` in `src/dnet/solvers/kingOfTheHill/ladderSnipeSolver.ts`). Within 3% of the password the game returns the main hill alone, so one reading `(x, alt)` taken there puts the password at `x + d` or `x - d` with `d = width * sqrt(ln(10000 / alt))`, whatever the altitude. Both candidates reproduce that reading by construction, so the choice between them comes from the other readings: `hillModel.ts` is a bit-exact port of the game's generator (WHRNG seeded with the password, 9 hills at `p + r*3w*(0.9..1.1)` with heights `10000 - r*2600*(0.95..1.05)`), and a candidate that does not reproduce _every_ reading already taken is not the password. That replaces the wrong-side guess (worth ~0.43 guesses per solve) and also rejects candidates derived from a reading outside the true zone. The tolerance is `1e-12` relative on purpose: a candidate derived from one reading agrees with it to ~1e-8 because `d` is rounded to an integer, and re-deriving the _true_ password reproduces each reading bit for bit. Candidate guesses count as guesses but are hidden from the ladder and do not move its best point. It needs the full-precision altitude from the response `data`; with only the five-decimal message it practically never fires. The C++ tuner (`koth_tune/src/koth_solver.cpp`) mirrors all of this (`ProbeSession::tryNearPeak`), so `koth_bench` and the shipped solver agree.
 
-**Two other changes the same round.** The pair inversion already gives the hill's centre *and* its height (`h = a * exp(dx^2 / w^2)`), so the centre probe is skipped whenever that height lands on the generator's height ladder (`onHeightLadder`, with `|a| >= 1000` and the centre within `0.7w` of the anchor) — one guess less per hop. And the direction test is merged into the jump: the landing is verified by the rank it reads (`round((10000 - a) / 2600)`), so a hop that does not move closer to the peak is flipped instead of climbing on from a tail reading. `pinpoint` no longer scans adjacent integers on a side hill, and after the ladder the generic pipeline restarts from the best positive reading it saw rather than from the coarse anchor.
+**Two other changes the same round.** The pair inversion already gives the hill's centre _and_ its height (`h = a * exp(dx^2 / w^2)`), so the centre probe is skipped whenever that height lands on the generator's height ladder (`onHeightLadder`, with `|a| >= 1000` and the centre within `0.7w` of the anchor) — one guess less per hop. And the direction test is merged into the jump: the landing is verified by the rank it reads (`round((10000 - a) / 2600)`), so a hop that does not move closer to the peak is flipped instead of climbing on from a tail reading. `pinpoint` no longer scans adjacent integers on a side hill, and after the ladder the generic pipeline restarts from the best positive reading it saw rather than from the coarse anchor.
 
 Measured at difficulty 60 (the first row is the viz default seed, `Tests` = 100 000):
 
-| Seed / count | Mean guesses | p95 | p99 | Worst | 15+ | 20+ |
-|---|---:|---:|---:|---:|---:|---:|
-| 1265595496 / 100 000 | 7.194 -> 6.441 -> 5.659 -> 5.636 -> 5.607 -> 5.568 -> **2.926** | 16 -> 11 -> 9 -> 9 -> **4** | 16 -> 13 -> 12 -> 11 -> **4** | 54 -> 31 -> 32 -> 32 -> 30 -> 29 -> **4** | 578 -> 537 -> 389 -> 217 -> **0** | 76 -> 66 -> 16 -> 11 -> **0** |
-| 4242 / 100 000 | 6.459 -> 5.675 -> 5.650 -> 5.623 -> 5.574 -> **2.925** | 11 -> 9 -> 9 -> **4** | 13 -> 12 -> 12 -> **4** | 47 -> 38 -> 38 -> 35 -> 32 -> **4** | 627 -> 557 -> 443 -> 240 -> **0** | 89 -> 76 -> 18 -> 20 -> **0** |
-| 789123 / 100 000 (hunt: 60 000) | 5.611 -> 5.574 -> **2.928** | 9 -> **4** | 12 -> **4** | 31 -> 38 -> **4** | 436 -> 229 -> **0** | 11 -> 14 -> **0** |
+| Seed / count                    |                                                    Mean guesses |                         p95 |                           p99 |                                     Worst |                               15+ |                           20+ |
+| ------------------------------- | --------------------------------------------------------------: | --------------------------: | ----------------------------: | ----------------------------------------: | --------------------------------: | ----------------------------: |
+| 1265595496 / 100 000            | 7.194 -> 6.441 -> 5.659 -> 5.636 -> 5.607 -> 5.568 -> **2.926** | 16 -> 11 -> 9 -> 9 -> **4** | 16 -> 13 -> 12 -> 11 -> **4** | 54 -> 31 -> 32 -> 32 -> 30 -> 29 -> **4** | 578 -> 537 -> 389 -> 217 -> **0** | 76 -> 66 -> 16 -> 11 -> **0** |
+| 4242 / 100 000                  |          6.459 -> 5.675 -> 5.650 -> 5.623 -> 5.574 -> **2.925** |       11 -> 9 -> 9 -> **4** |       13 -> 12 -> 12 -> **4** |       47 -> 38 -> 38 -> 35 -> 32 -> **4** | 627 -> 557 -> 443 -> 240 -> **0** | 89 -> 76 -> 18 -> 20 -> **0** |
+| 789123 / 100 000 (hunt: 60 000) |                                     5.611 -> 5.574 -> **2.928** |                  9 -> **4** |                   12 -> **4** |                         31 -> 38 -> **4** |               436 -> 229 -> **0** |             11 -> 14 -> **0** |
 
 The last value in every cell is with the left-tail hunt; everything before it is the ladder alone, which is still what runs with `leftTailHunt: 0`. With the hunt the histogram is three bars — 2 guesses 23%, 3 guesses 61%, 4 guesses 16% — and over difficulties 1-60 (seed 4242, 2000 each) every difficulty averages 2.43-2.96 with no assignment above 4 guesses (3 below difficulty 12); the mean over all difficulties went from 5.156 to 2.836. The paragraphs below describe the ladder and now apply to the fallback only.
 
-Over difficulties 1-60 (seed 4242, 20 000 each) the mean fell from 5.1634 to 5.1560 (-0.14%) with no difficulty group worse, and the `15+` count fell in every group above d16 (d16-17: 24 -> 0, d18-23: 5 -> 3, d54-60: 60 -> 37). The single worst case moved down sharply where the ladder now enters on a better anchor (d16-17: 35 -> 12, d18-23: 42 -> 15) and mildly down at d54-60 (32 -> 28), but up at d42-53 (33 -> 39, 35 -> 41). Read maxima carefully: 2000 assignments per difficulty is enough for a mean and not for a maximum — the earlier 2000-run rows for exactly these groups (which had d36-47 *worse* by 0.2% and a worst case of 18 at d42-47) were sampling noise, since a 1-in-2000 worst case is one assignment. `--count 20000` is the smallest useful sample for a worst-case claim. Most of the remaining spread is reaching the near zone: a one-hop solve is coarse probe + pair probe + jump + near-peak guess (4-5 guesses), and the histogram now peaks there (58 900 of 100 000 at 5). Where the ladder samples is still the open question, not how it refines.
+Over difficulties 1-60 (seed 4242, 20 000 each) the mean fell from 5.1634 to 5.1560 (-0.14%) with no difficulty group worse, and the `15+` count fell in every group above d16 (d16-17: 24 -> 0, d18-23: 5 -> 3, d54-60: 60 -> 37). The single worst case moved down sharply where the ladder now enters on a better anchor (d16-17: 35 -> 12, d18-23: 42 -> 15) and mildly down at d54-60 (32 -> 28), but up at d42-53 (33 -> 39, 35 -> 41). Read maxima carefully: 2000 assignments per difficulty is enough for a mean and not for a maximum — the earlier 2000-run rows for exactly these groups (which had d36-47 _worse_ by 0.2% and a worst case of 18 at d42-47) were sampling noise, since a 1-in-2000 worst case is one assignment. `--count 20000` is the smallest useful sample for a worst-case claim. Most of the remaining spread is reaching the near zone: a one-hop solve is coarse probe + pair probe + jump + near-peak guess (4-5 guesses), and the histogram now peaks there (58 900 of 100 000 at 5). Where the ladder samples is still the open question, not how it refines.
 
-**Why small peaks are the hard ones** (the worst 24 of 100 000 sit at 10-40% of the range, none above 60%). The near zone is `|x-p| < 0.03p`, i.e. 0.3w wide at `p = 1e9` and 3w at `p = 1e10`, while a jump lands within ~0.3k widths of the peak. For a small password the zone is therefore *narrower than the localisation error*, so the solve cannot end on a jump landing and has to refine — and every refinement outside the zone works on a reading that its neighbours have contaminated (15-25% at 1-1.5 widths), which biases a two-point inversion by up to half a width, i.e. by the whole zone. What is left is a comparison-based climb, which is immune to the contamination but costs 2-3x the probes; measured, it takes the single worst case from 32 to 29 guesses while putting ~0.07 on the mean, so it is not in the shipped path. Attempts that all measured worse: climbing on a strong anchor, climbing in place of the `!trusted` half-step, bailing out of the ladder when a centre is untrusted, deriving the centre of a tail-anchored pair without probing it (the inversion is right but the derived height is a fiction that lands on the ladder by luck), offering near-peak candidates from readings outside the zone (the rounded `d` is only right where the reading is pure), and refining instead of jumping between the rank-1 band and `MAIN_TH`.
+**Why small peaks are the hard ones** (the worst 24 of 100 000 sit at 10-40% of the range, none above 60%). The near zone is `|x-p| < 0.03p`, i.e. 0.3w wide at `p = 1e9` and 3w at `p = 1e10`, while a jump lands within ~0.3k widths of the peak. For a small password the zone is therefore _narrower than the localisation error_, so the solve cannot end on a jump landing and has to refine — and every refinement outside the zone works on a reading that its neighbours have contaminated (15-25% at 1-1.5 widths), which biases a two-point inversion by up to half a width, i.e. by the whole zone. What is left is a comparison-based climb, which is immune to the contamination but costs 2-3x the probes; measured, it takes the single worst case from 32 to 29 guesses while putting ~0.07 on the mean, so it is not in the shipped path. Attempts that all measured worse: climbing on a strong anchor, climbing in place of the `!trusted` half-step, bailing out of the ladder when a centre is untrusted, deriving the centre of a tail-anchored pair without probing it (the inversion is right but the derived height is a fiction that lands on the ladder by luck), offering near-peak candidates from readings outside the zone (the rounded `d` is only right where the reading is pure), and refining instead of jumping between the rank-1 band and `MAIN_TH`.
 
 The constants live in `TUNED_LADDER_SNIPE_DIFF60` (`src/dnet/solvers/kingOfTheHill/tuning.ts`) and `bench/koth/koth_tune/ladder_snipe.diff60.best.json` is kept as a mirror of it, so `koth_bench --variants ladder_snipe_tuned` reports the ladder's numbers (5.57 at difficulty 60, matching the TS path with `leftTailHunt: 0` to the last guess; the C++ side has no hunt). A quick way to try a ladder constant: pass `tuning` overrides together with `leftTailHunt: 0` to `runSolver` in a scratch script (about 2 s per 100 000 assignments) — without the `0` the hunt solves the assignment before the ladder ever runs and every constant looks neutral. `kingOfTheHillBench.mjs --count 100000 --diff-min 60 --diff-max 60` measures the shipped solver, hunt included (about 4 minutes).
 
 **What is tunable and what is not.** The 34 genes are the solver's heuristics only; everything the generator fixes stays a literal (`10000` peak height, `2600` rung, `3w` hill spacing, the `0.03` near zone, `MAIN_TH`, `STEP_W`). For `MAIN_TH` that is deliberate: legal heights are `10000 - k*2600*v`, so every value between the k=1 band (7530) and 10000 behaves identically. The promoted constants, and what they do:
 
-- `scanPitchScale` multiplies the coarse-grid pitch `(hills-1) * 3w * 0.9 * 0.98`. Because the grid size is `ceil(span / pitch)`, this gene really selects *how many* points the scan takes (6 at difficulty 60 for `1.0`, 5 for `>= 1.09`) — it is the single most valuable new gene: reverting it to 1.0 costs 0.04 guesses and a third of the tail.
+- `scanPitchScale` multiplies the coarse-grid pitch `(hills-1) * 3w * 0.9 * 0.98`. Because the grid size is `ceil(span / pitch)`, this gene really selects _how many_ points the scan takes (6 at difficulty 60 for `1.0`, 5 for `>= 1.09`) — it is the single most valuable new gene: reverting it to 1.0 costs 0.04 guesses and a third of the tail.
 - `crestPairOffsetW` / `crestRerunScale` / `crestRerunMargin`: the pair offset `crest()` inverts on (it used to be hardcoded `0.5w`, unlike the `pairProbeOffsetW` the ladder uses), the offset of its confirmation pair, and how much the move must clear to earn it.
 - `pinpointPairOffsetCapW` / `pinpointOffsetShrink`: the offset cap after a successful pinpoint inversion and the divisor used when an inversion does not move the centre.
 - `walkMaxHops` / `walkImproveEps`: the hop budget of the generic walk and the altitude gain that counts as progress.
 - `backstopStepW` / `backstopFinalRadius`: the pitch and final integer radius of the last-resort sweep.
-- `pairMaxDistW` / `pairMinReading`: the gates on accepting a *derived* height instead of probing the inverted centre (`0.7w` and `|a| >= 1000`).
+- `pairMaxDistW` / `pairMinReading`: the gates on accepting a _derived_ height instead of probing the inverted centre (`0.7w` and `|a| >= 1000`).
 
 **Tuning with `koth_tune`.** The search anneals instead of jumping the whole range forever:
 
@@ -404,17 +404,17 @@ The game itself runs `src/dnet/solvers/solverWorker.js`, a gitignored bundle tha
 
 What the bench found and what changed (guesses at difficulty 60 unless noted, mean / worst):
 
-| Model | Before | After | Why |
-|---|---:|---:|---|
-| PHP 5.4 (sorted digits) | 470 / cap, 90% unsolved | 3.6 / 4 | From 5 digits up the game returns the RMS deviation between guess and password digits. That is `sum((g_i - p_i)^2)`, hence the dot product `sum(g_i p_i)`, and the guess may be any digit string: two spread-weight guesses cut 9! arrangements to a handful. The old solver walked the permutations and ignored the feedback. |
-| BigMo%od | unsolved from 12 digits | 12.2 / 13 | Moduli 32, 31, 29, 27, 25, ... (pairwise coprime, product lcm(1..32) = 1.44e14) instead of the primes 2, 3, 5, ... (product 2e11); the last few candidates are split by one probe *below* the password. Difficulty 30: 10.9 -> 7.3. |
-| Factori-Os | 119 / 124 | 72 / 116 | Password length bounds the large-prime part once the small part is known; a single missing large prime is guessed as the finished password; with two missing, the prime in the most surviving pairs is asked first. The pointless first probe "0" is gone. Difficulty 20: 117 -> 53. |
-| 2G_cellular (timing) | 108 / 320 | 97 / 330 | Every position keeps its own next untried character, so the reply "mismatch at m" always rules one character out; nothing is re-tested and there is no separate final guess. Numeric passwords: ~52 -> ~36. |
-| AccountsManager_4.2 | 7.2 / 10 | 5.6 / 7 | The draw is `floor(rand * 10 * (difficulty + 3) / 3)` and the length fixes the decade: at difficulty 60 the range is 100..209, not 0..999. |
-| BellaCuore (range) | 9.4 / 13 | 7.7 / 10 | The bounds are derived from the password (`max - 10 d - 9 <= p <= max - 10`, `min / 0.8 <= p <= (min + 1) / 0.6`). |
-| RateMyPix.Auth | 132 / 139 | 114 / 122 | Frequency phase stops when every position is accounted for; placement probes two characters per guess. |
-| NIL | 61.5 / 63 | 60.6 / 62 | Known positions ride along, so the guess that settles the last position is the password. This one is at its floor: ~half the alphabet per position, in parallel. |
-| 110100100 | no solver for numeric passwords (difficulty <= 8) | 1 / 1 | Missing registry key. |
+| Model                   |                                            Before |     After | Why                                                                                                                                                                                                                                                                                                                            |
+| ----------------------- | ------------------------------------------------: | --------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| PHP 5.4 (sorted digits) |                           470 / cap, 90% unsolved |   3.6 / 4 | From 5 digits up the game returns the RMS deviation between guess and password digits. That is `sum((g_i - p_i)^2)`, hence the dot product `sum(g_i p_i)`, and the guess may be any digit string: two spread-weight guesses cut 9! arrangements to a handful. The old solver walked the permutations and ignored the feedback. |
+| BigMo%od                |                           unsolved from 12 digits | 12.2 / 13 | Moduli 32, 31, 29, 27, 25, ... (pairwise coprime, product lcm(1..32) = 1.44e14) instead of the primes 2, 3, 5, ... (product 2e11); the last few candidates are split by one probe _below_ the password. Difficulty 30: 10.9 -> 7.3.                                                                                            |
+| Factori-Os              |                                         119 / 124 |  72 / 116 | Password length bounds the large-prime part once the small part is known; a single missing large prime is guessed as the finished password; with two missing, the prime in the most surviving pairs is asked first. The pointless first probe "0" is gone. Difficulty 20: 117 -> 53.                                           |
+| 2G_cellular (timing)    |                                         108 / 320 |  97 / 330 | Every position keeps its own next untried character, so the reply "mismatch at m" always rules one character out; nothing is re-tested and there is no separate final guess. Numeric passwords: ~52 -> ~36.                                                                                                                    |
+| AccountsManager_4.2     |                                          7.2 / 10 |   5.6 / 7 | The draw is `floor(rand * 10 * (difficulty + 3) / 3)` and the length fixes the decade: at difficulty 60 the range is 100..209, not 0..999.                                                                                                                                                                                     |
+| BellaCuore (range)      |                                          9.4 / 13 |  7.7 / 10 | The bounds are derived from the password (`max - 10 d - 9 <= p <= max - 10`, `min / 0.8 <= p <= (min + 1) / 0.6`).                                                                                                                                                                                                             |
+| RateMyPix.Auth          |                                         132 / 139 | 114 / 122 | Frequency phase stops when every position is accounted for; placement probes two characters per guess.                                                                                                                                                                                                                         |
+| NIL                     |                                         61.5 / 63 | 60.6 / 62 | Known positions ride along, so the guess that settles the last position is the password. This one is at its floor: ~half the alphabet per position, in parallel.                                                                                                                                                               |
+| 110100100               | no solver for numeric passwords (difficulty <= 8) |     1 / 1 | Missing registry key.                                                                                                                                                                                                                                                                                                          |
 
 **A timed-out guess is not a wrong guess.** The coordinator passes every failed result to `applyResult`, including the game's random request timeouts, where the guess never reached the password check. All single-shot and dictionary solvers treated that as "tried and wrong" and gave up until the coordinator's retry timer; with `--loss 0.2` they failed on 15-25% of the servers. `guessWasEvaluated` (`impl/shared.ts`) now decides: the response code when present (`GuessResult.code`, 401 = judged wrong), otherwise the message. Feedback cannot be the test — models without hint data report a judged guess with no feedback at all.
 
@@ -430,16 +430,16 @@ The second tab of `bench/koth/kingOfTheHillViz.html` runs the two CLI benches ab
 
 #### Labyrinth benchmark
 
-`pnpm run test:labyrinth` (`bench/dnet/labyrinthBench.mjs`, core in `labyrinthBenchCore.ts`) runs the labyrinth solver (`src/dnet/solvers/labyrinth/`) against a seeded port of the game's maze generator and of what `authenticate` / `labreport` / `labradar` answer (`../bitburner-src/src/DarkNet/effects/labyrinth.ts`). Every one of those calls takes the same time in the game, so the bench counts actions: *ticks* is wall clock (each connected worker acts once per tick), the number in brackets the total over all workers. `--workers 1,4,8`, `--count`, `--seed`; `--disconnect 0.005` (chance per tick that a worker loses the labyrinth; half of the returning ones are new scripts, which the game puts back at the start), `--loss 0.1` (answers that never arrive), `--stagger 10` (workers join one by one), `--unknown-host` (solver not told which labyrinth it is), `--rebuildAt 30` (the game swaps the maze mid-run). An unsolved run makes it exit non-zero.
+`pnpm run test:labyrinth` (`bench/dnet/labyrinthBench.mjs`, core in `labyrinthBenchCore.ts`) runs the labyrinth solver (`src/dnet/solvers/labyrinth/`) against a seeded port of the game's maze generator and of what `authenticate` / `labreport` / `labradar` answer (`../bitburner-src/src/DarkNet/effects/labyrinth.ts`). Every one of those calls takes the same time in the game, so the bench counts actions: _ticks_ is wall clock (each connected worker acts once per tick), the number in brackets the total over all workers. `--workers 1,4,8`, `--count`, `--seed`; `--disconnect 0.005` (chance per tick that a worker loses the labyrinth; half of the returning ones are new scripts, which the game puts back at the start), `--loss 0.1` (answers that never arrive), `--stagger 10` (workers join one by one), `--unknown-host` (solver not told which labyrinth it is), `--rebuildAt 30` (the game swaps the maze mid-run). An unsolved run makes it exit non-zero.
 
 Ticks until some worker reaches the end, mean / worst:
 
-| Labyrinth | Shortest route | 1 worker, before | 1 worker | 4 workers, before | 4 workers | 8 workers |
-|---|---:|---:|---:|---:|---:|---:|
-| `th3_l4byr1nth` 20x14 | 17 | 98 / 160 | 21.7 / 33 | 50 / 71 | 19.4 / 29 | 19.1 / 29 |
-| `cru3l_l4byr1nth` 30x20 | 34 | 177 / 380 | 45.4 / 77 | 104 / 167 | 38.0 / 65 | 37.3 / 65 |
-| `m3rc1l3ss_l4byr1nth` 40x26 | 53 | 384 / 756 | 70.3 / 145 | 213 / 313 | 60.9 / 97 | 59.3 / 97 |
-| `ub3r_l4byr1nth` 60x40 (and the four after it) | 112 | ~800 / 1436 | 174 / 361 | ~420 / 638 | 135 / 226 | 125 / 207 |
+| Labyrinth                                      | Shortest route | 1 worker, before |   1 worker | 4 workers, before | 4 workers | 8 workers |
+| ---------------------------------------------- | -------------: | ---------------: | ---------: | ----------------: | --------: | --------: |
+| `th3_l4byr1nth` 20x14                          |             17 |         98 / 160 |  21.7 / 33 |           50 / 71 | 19.4 / 29 | 19.1 / 29 |
+| `cru3l_l4byr1nth` 30x20                        |             34 |        177 / 380 |  45.4 / 77 |         104 / 167 | 38.0 / 65 | 37.3 / 65 |
+| `m3rc1l3ss_l4byr1nth` 40x26                    |             53 |        384 / 756 | 70.3 / 145 |         213 / 313 | 60.9 / 97 | 59.3 / 97 |
+| `ub3r_l4byr1nth` 60x40 (and the four after it) |            112 |      ~800 / 1436 |  174 / 361 |        ~420 / 638 | 135 / 226 | 125 / 207 |
 
 ("Before" was measured on 40 mazes, 6 for the 60x40 one, because the old solver was slow to simulate.) Every worker starts at the start, so the shortest route is the floor for wall clock no matter how many workers there are.
 
@@ -461,7 +461,7 @@ Under churn (`--disconnect 0.005 --loss 0.1 --stagger 10`) the 60x40 labyrinth t
 
 `bench/batch/` runs the shipped batch pipeline against simulated servers. `batchSimCore.ts` is the model
 and the driver; the CLI (`pnpm run test:batch`, `batchSim.mjs`) prints, per target, the numbers
-`batch.ts` shows in its *Results* tab — predicted vs simulated cycle time, hack income, and the target's
+`batch.ts` shows in its _Results_ tab — predicted vs simulated cycle time, hack income, and the target's
 money/security when the cycle ends — and the page (`batchSimViz.html`, served by `pnpm run tools`) draws
 the same run as money and security over time. The section below records what the bench found and fixed;
 it is also the regression test for those fixes (`--strict`).
@@ -496,7 +496,7 @@ cores = `random(ceil(layer / 2), layer)`, independent of each other. `--farm bot
 together; `--farm-min-ram <GB>` (default 64) drops hosts too small to be useful.
 
 The floor is not cosmetic. `calculateBatchThreads` refuses a threshold unless the whole batch's four
-operations fit inside the *smallest* node's free RAM, so a pool that still contains n00dles (4 GB)
+operations fit inside the _smallest_ node's free RAM, so a pool that still contains n00dles (4 GB)
 throws "cannot find a hack threshold" — the honest outcome of nuking everything, and the reason the
 script's `workers: "auto"` only picks the nuked pool when it beats the purchased one. On a nuked farm the
 smallest node therefore caps the batch size, so the batches come out thin (a few hack threads) and the
@@ -513,24 +513,24 @@ port), **model** checks say a prediction did not hold and are informational unle
 question: does `batch.ts`'s prediction survive the game's formulas? It did not, in three places, and all
 three are now simply how the pipeline works — no option, no legacy branch:
 
-| Fix | Where | What was wrong |
-|---|---|---|
-| Size for the weakest worker | `getThreadMathCores` (`ramUtils.ts`) | The thread math used `nodes[0]`'s cores (home, usually the strongest), but the game scales weaken and grow by the cores of the host that *runs* the op, and batches are placed by RAM alone. On a 1-core cloud server a weaken thread removes 0.05 instead of 0.0719 and a grow thread gets 1/1.4375 of the growth log the count assumed, so every batch leaked a little security and money and the leak compounded with the batch count. The math now uses `min(cores)`, which holds on every host; stronger hosts then over-deliver. |
-| Price each batch by its own hack threads | `calculateBatchSteal` (`batchCalculations.ts`), `executeBatches` | `moneyPerBatch = moneyMax x (1 - threshold)` ignores that `calculateHackThreads` floors, so a batch claimed up to one thread's worth more than it steals — 10% at high thresholds, and a threshold that floors to zero hack threads claimed money it could not take at all. Worse, the cycle's income was priced at the *first* batch's thread count, while `executeBatches` recomputes each batch against predicted XP growth and later batches need fewer threads. `executeBatches` now returns `predictedHackIncome`: the sum of `calculateBatchSteal` over the batches it placed, each with its own count. |
-| Ramp the prep grow | `prepareServerMultiNode` dry run | It applied every grow at the iteration's *starting* security with one multiplier; in the game the grows land one after another and each fortifies the server before the next (`processSingleServerGrowth`), so later threads grow against higher security and against their own host's cores. |
+| Fix                                      | Where                                                            | What was wrong                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Size for the weakest worker              | `getThreadMathCores` (`ramUtils.ts`)                             | The thread math used `nodes[0]`'s cores (home, usually the strongest), but the game scales weaken and grow by the cores of the host that _runs_ the op, and batches are placed by RAM alone. On a 1-core cloud server a weaken thread removes 0.05 instead of 0.0719 and a grow thread gets 1/1.4375 of the growth log the count assumed, so every batch leaked a little security and money and the leak compounded with the batch count. The math now uses `min(cores)`, which holds on every host; stronger hosts then over-deliver.                                                                         |
+| Price each batch by its own hack threads | `calculateBatchSteal` (`batchCalculations.ts`), `executeBatches` | `moneyPerBatch = moneyMax x (1 - threshold)` ignores that `calculateHackThreads` floors, so a batch claimed up to one thread's worth more than it steals — 10% at high thresholds, and a threshold that floors to zero hack threads claimed money it could not take at all. Worse, the cycle's income was priced at the _first_ batch's thread count, while `executeBatches` recomputes each batch against predicted XP growth and later batches need fewer threads. `executeBatches` now returns `predictedHackIncome`: the sum of `calculateBatchSteal` over the batches it placed, each with its own count. |
+| Ramp the prep grow                       | `prepareServerMultiNode` dry run                                 | It applied every grow at the iteration's _starting_ security with one multiplier; in the game the grows land one after another and each fortifies the server before the next (`processSingleServerGrowth`), so later threads grow against higher security and against their own host's cores.                                                                                                                                                                                                                                                                                                                  |
 
 Measured on the default farm (8-core home, 1-core purchased nodes) as model-check deviations, before and
 after:
 
-| | Deviations | What it looked like |
-|---|---:|---|
-| the old pipeline | 32 | every target ended short (88.88% money, +0.4385 security on joesguns) and prep was estimated at 70.0s against 128.8s |
-| now | 0 | 100.000% money, +0.0000 security, prep 70.0s against 70.0s |
+|                  | Deviations | What it looked like                                                                                                  |
+| ---------------- | ---------: | -------------------------------------------------------------------------------------------------------------------- |
+| the old pipeline |         32 | every target ended short (88.88% money, +0.4385 security on joesguns) and prep was estimated at 70.0s against 128.8s |
+| now              |          0 | 100.000% money, +0.0000 security, prep 70.0s against 70.0s                                                           |
 
 The threshold the search picks moved with the fix too (93.40% versus 86.76% on `joesguns --prep`, and
 95.02% once the top-up knobs stopped padding the thread counts), because pricing the batch honestly
 changes which threshold wins: the fixed run runs fewer, cheaper batches, but it starts the next cycle
-prepped instead of re-prepping. Deviations are 0 on all three farms in the *Page* table below, which makes
+prepped instead of re-prepping. Deviations are 0 on all three farms in the _Page_ table below, which makes
 `pnpm run test:batch --strict` a usable regression gate.
 
 **The batch count is a placement, not a division.** `Parallel Batches` used to be `totalRam / batchRam`,
@@ -539,7 +539,7 @@ RAM is fragmented, so the ratio over-promised: one scenario planned 142 batches 
 30 in the default set lost between one and five. `planBatches` now runs the same op planning and the
 same packer as `executeBatches` without touching a node, and the plan and the run share its count — cycle
 time, money/cycle and money/second are predicted from what will run, and `executeBatches` is capped at that
-number. The packer, the "could only fit N of M" log and the bench's *every planned batch ran* check stay:
+number. The packer, the "could only fit N of M" log and the bench's _every planned batch ran_ check stay:
 they now only fire when the farm changes between the plan and the exec (another script taking RAM, a node
 losing root), which is exactly the case an exact plan may not assume away.
 
@@ -549,12 +549,12 @@ The script and the bench now predict `predictedHackIncome x hackChance` — the 
 printed next to it — and keep `landed/total` as the report. Over 8 seeds x 10 scenarios the expected total
 lands within 0.4-1.1% of the actual one (slightly low, because the player levels up during a cycle and the
 live chance with them) where the best case was 15-18% too high; one scenario still swings +-2-10%, which is
-the binomial of the 7-139 hacks it lands. The bench's model checks still compare the *best case* with what
+the binomial of the 7-139 hacks it lands. The bench's model checks still compare the _best case_ with what
 the landed hacks could take, so a thread-math error cannot hide behind a rolled hack.
 
 **Two batch shapes: `batchStrategy`.** HWGW lands hack, weaken, grow, weaken one delay apart, which needs
 four delays per cycle and two weakens per batch. HGW (`batchStrategy: "hgw"`, the default) drops the
-first weaken: hack at `T - 2d`, grow at `T - d`, and a single weaken at `T` that clears *both* operations'
+first weaken: hack at `T - 2d`, grow at `T - d`, and a single weaken at `T` that clears _both_ operations'
 security. It is three delays per cycle and one operation fewer per batch. The catch is the grow: it has to
 run while the hack's security is still up (and before the weaken removes it), so it is sized at
 `minDifficulty + hackSec` instead of at the floor (`wknServerInstance`, `calculateBatchTimings`). Both
@@ -567,11 +567,11 @@ fits in less RAM per batch and can afford more batches per cycle on a RAM-bound 
 money/second over the ten scenarios, all at 0 deviations, averaged over 20 / 12 / 8 seeds (a
 single seed swings 10% either way, because a failed hack skips its batch's income):
 
-| Farm | HWGW / RAM | HWGW / per-host | HGW / RAM | HGW / per-host |
-|---|---:|---:|---:|---:|
-| purchased (20 seeds) | 4.464m/s | 4.624m/s | 4.369m/s | **4.625m/s** |
-| nuked world (12) | 4.087m/s | 4.182m/s | 4.143m/s | **4.250m/s** |
-| both (8) | 7.588m/s | 7.676m/s | 7.631m/s | **7.750m/s** |
+| Farm                 | HWGW / RAM | HWGW / per-host | HGW / RAM | HGW / per-host |
+| -------------------- | ---------: | --------------: | --------: | -------------: |
+| purchased (20 seeds) |   4.464m/s |        4.624m/s |  4.369m/s |   **4.625m/s** |
+| nuked world (12)     |   4.087m/s |        4.182m/s |  4.143m/s |   **4.250m/s** |
+| both (8)             |   7.588m/s |        7.676m/s |  7.631m/s |   **7.750m/s** |
 
 The placement is the part that always pays (+3.3% / +2.3% / +1.2% over RAM placement). The shape is
 close to a wash: HGW and HWGW/per-host tie on the purchased farm, and HGW is 1.6% / 1.0% ahead on the
@@ -602,11 +602,11 @@ runs it (`threadsForHost`, `ceil(threads x coreBonus(ref) / coreBonus(host))`). 
 `threads x coreBonus`, so the rescale reproduces the planned effect up to rounding, and `hack` is never
 touched — `calculatePercentMoneyHacked` has no cores term.
 
-Getting it exact needed one non-obvious piece: grow is only *partly* core-scaled. Its money effect scales
+Getting it exact needed one non-obvious piece: grow is only _partly_ core-scaled. Its money effect scales
 with the runner's cores, but its security cost is per thread — `growthAnalyzeSecurity` is
 `2 x ServerFortifyAmount x threads` with no cores term
 ([NetscriptFunctions.ts](../bitburner-src/src/NetscriptFunctions.ts)) — so a grow rescaled up for a weak
-host adds more security than the plan counted, and a weaken sized from the *planned* count cannot clear
+host adds more security than the plan counted, and a weaken sized from the _planned_ count cannot clear
 it (0.073-0.157 left over on four of ten scenarios). The packer places a batch's ops in order, so it
 records the count each grow was actually given and re-derives the weaken that covers it from that count
 (`BatchPlacement.weakenThreadsForGrow`, which re-runs the same `wknServerInstance` +
@@ -614,19 +614,19 @@ records the count each grow was actually given and re-derives the weaken that co
 only one. Hack needs no such pairing: its fortify and its steal are both per thread.
 
 The strategy stops at batch execution: `prepareServerMultiNode` still sizes and splits prep once, because
-applying the rescale there without the same pairing made the estimate *worse* (`silver-helix --prep`:
+applying the rescale there without the same pairing made the estimate _worse_ (`silver-helix --prep`:
 223.8s predicted / 509s actual, against 223.8/362.1 unscaled), and prep is already exact.
 
 One thing the bench reports rather than fixes: a failed hack (`hackChance` is `(100 - security)/100` at
 best, so it never reaches 1) skips its batch's income. It is normalised out of the income checks and
 shown per scenario.
 
-**Page.** `pnpm run tools` -> *Batch simulator (HWGW / HGW)*. The scenario and farm fields are the CLI's
-flags (including *Farm*, which switches the worker pool between purchased, nuked world and both). Under
-*Strategy* two checkboxes — *HGW batches (one weaken)* and *size each op for its host* — pick what the
+**Page.** `pnpm run tools` -> _Batch simulator (HWGW / HGW)_. The scenario and farm fields are the CLI's
+flags (including _Farm_, which switches the worker pool between purchased, nuked world and both). Under
+_Strategy_ two checkboxes — _HGW batches (one weaken)_ and _size each op for its host_ — pick what the
 shipped pipeline runs, and every run measures all four combinations on the chosen farm in module workers,
 so the charts show the two shapes and the two placements side by side whatever is selected; the selected
-combination is highlighted in the table and named on the *variant* card.
+combination is highlighted in the table and named on the _variant_ card.
 
 The charts are the target's money (share of moneyMax) and security over the cycle with one line per
 variant, drawn as steps because a server only moves when an operation lands; the x axis starts at the
@@ -639,7 +639,7 @@ the last visible line cannot be switched off, and `use` loads that variant into 
 
 Every line returns to the dashed `moneyMax` line every batch and holds the dashed `minDifficulty` — that
 is the whole point of the fixes, and a run where either sawtooth walks downwards is a regression. The
-four lines differ in *how much* they steal per cycle, not in whether they land cleanly.
+four lines differ in _how much_ they steal per cycle, not in whether they land cleanly.
 
 Series colours: RAM placement grey `#5f5f5f`, per-host placement white `#ffffff` (drawn last, so it is
 the line on top). Lines are stacked by a `rank` on the variant rather than by their order in the table.

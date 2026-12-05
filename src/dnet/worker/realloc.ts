@@ -38,11 +38,7 @@ export function priorityMet(ns: NS, dnet: WorkerDnetApi, host: string, priority:
 }
 
 /** Run at most one memoryReallocation call (P3 idle cleanup). */
-export async function runReallocOnce(
-  ns: NS,
-  dnet: WorkerDnetApi,
-  host: string,
-): Promise<HostRamSnapshot> {
+export async function runReallocOnce(ns: NS, dnet: WorkerDnetApi, host: string): Promise<HostRamSnapshot> {
   if (!dnet.memoryReallocation) return measureHostRam(ns, dnet, host)
   const { blockedRam } = measureHostRam(ns, dnet, host)
   if (blockedRam <= 0) return measureHostRam(ns, dnet, host)
@@ -59,7 +55,7 @@ export async function runReallocUntil(
   ns: NS,
   dnet: WorkerDnetApi,
   host: string,
-  priority: ReallocPriority,
+  priority: ReallocPriority
 ): Promise<HostRamSnapshot> {
   if (!dnet.memoryReallocation) return measureHostRam(ns, dnet, host)
 

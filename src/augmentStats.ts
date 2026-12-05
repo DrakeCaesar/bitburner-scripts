@@ -1,9 +1,12 @@
 import { NS } from "@ns"
+import { buildAugmentCatalogTableConfig, buildAugmentStatsTableConfig } from "./libraries/augmentStatsDisplay.js"
 import {
-  buildAugmentCatalogTableConfig,
-  buildAugmentStatsTableConfig,
-} from "./libraries/augmentStatsDisplay.js"
-import { createTabbedTailLog, openTailLog, renderTabbedTailLog, sleepUntilTabLayoutRefresh, type TabDefinition } from "./libraries/scriptLogUiLayout.js"
+  createTabbedTailLog,
+  openTailLog,
+  renderTabbedTailLog,
+  sleepUntilTabLayoutRefresh,
+  type TabDefinition,
+} from "./libraries/scriptLogUiLayout.js"
 
 const AUGMENT_STATS_TABS: TabDefinition[] = [
   { id: "planner", label: "Planner" },

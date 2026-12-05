@@ -1,775 +1,859 @@
-﻿<!DOCTYPE html>
+﻿<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Darknet solver benches</title>
-  <link rel="stylesheet" href="../../webui/toolUi.css" />
-  <style>
-    /* Page-specific layout only; the shared kit (webui/toolUi.css) carries the shell,
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Darknet solver benches</title>
+    <link rel="stylesheet" href="../../webui/toolUi.css" />
+    <style>
+      /* Page-specific layout only; the shared kit (webui/toolUi.css) carries the shell,
        controls, tables and text tones. */
-    :root {
-      --curve: #43bf43;
-      --curve-near: #e05555;
-      --password: #e0b040;
-      --probe: rgba(224, 176, 64, 0.65);
-      --side-hill: rgba(224, 85, 85, 0.55);
-      --main-peak: rgba(67, 191, 67, 0.45);
-    }
+      :root {
+        --curve: #43bf43;
+        --curve-near: #e05555;
+        --password: #e0b040;
+        --probe: rgba(224, 176, 64, 0.65);
+        --side-hill: rgba(224, 85, 85, 0.55);
+        --main-peak: rgba(67, 191, 67, 0.45);
+      }
 
-    .legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px 18px;
-      margin-bottom: 10px;
-      color: var(--dim);
-      font-size: 11px;
-    }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 18px;
+        margin-bottom: 10px;
+        color: var(--dim);
+        font-size: 11px;
+      }
 
-    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
 
-    .swatch {
-      width: 18px;
-      height: 3px;
-      display: inline-block;
-    }
+      .swatch {
+        width: 18px;
+        height: 3px;
+        display: inline-block;
+      }
 
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
-      gap: 8px;
-    }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+        gap: 8px;
+      }
 
-    .plot {
-      border: 1px solid var(--line-soft);
-      background: var(--panel-2);
-      padding: 6px 8px 8px;
-    }
+      .plot {
+        border: 1px solid var(--line-soft);
+        background: var(--panel-2);
+        padding: 6px 8px 8px;
+      }
 
-    .plot h2 {
-      margin: 0 0 4px;
-      font-size: 12px;
-      font-weight: bold;
-    }
+      .plot h2 {
+        margin: 0 0 4px;
+        font-size: 12px;
+        font-weight: bold;
+      }
 
-    .meta {
-      color: var(--dim);
-      margin-bottom: 6px;
-      font-size: 11px;
-    }
+      .meta {
+        color: var(--dim);
+        margin-bottom: 6px;
+        font-size: 11px;
+      }
 
-    canvas {
-      display: block;
-      width: 100%;
-      height: 180px;
-      background: #0f0f0f;
-      border: 1px solid var(--line-soft);
-    }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 180px;
+        background: #0f0f0f;
+        border: 1px solid var(--line-soft);
+      }
 
-    .summary {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 24px;
-      padding: 6px 8px;
-      margin-bottom: 10px;
-      border: 1px solid var(--line-soft);
-      background: var(--panel-2);
-      font-size: 11px;
-    }
+      .summary {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 24px;
+        padding: 6px 8px;
+        margin-bottom: 10px;
+        border: 1px solid var(--line-soft);
+        background: var(--panel-2);
+        font-size: 11px;
+      }
 
-    .summary strong { color: var(--text); font-weight: bold; }
+      .summary strong {
+        color: var(--text);
+        font-weight: bold;
+      }
 
-    .progress-wrap {
-      flex: 1 1 100%;
-      min-width: 240px;
-    }
+      .progress-wrap {
+        flex: 1 1 100%;
+        min-width: 240px;
+      }
 
-    .progress-bar {
-      margin-top: 6px;
-      height: 6px;
-      background: #0f0f0f;
-      border: 1px solid var(--line-soft);
-    }
+      .progress-bar {
+        margin-top: 6px;
+        height: 6px;
+        background: #0f0f0f;
+        border: 1px solid var(--line-soft);
+      }
 
-    .progress-fill {
-      height: 100%;
-      background: var(--password);
-      transition: width 0.08s linear;
-    }
+      .progress-fill {
+        height: 100%;
+        background: var(--password);
+        transition: width 0.08s linear;
+      }
 
-    .progress-meta {
-      color: var(--dim);
-      margin-top: 4px;
-    }
+      .progress-meta {
+        color: var(--dim);
+        margin-top: 4px;
+      }
 
-    .meta-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px 16px;
-      margin-bottom: 4px;
-      font-size: 11px;
-    }
+      .meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        margin-bottom: 4px;
+        font-size: 11px;
+      }
 
-    .meta-row span { color: var(--dim); }
-    .meta-row .label { color: var(--text); min-width: 58px; }
-    code { color: var(--text); }
+      .meta-row span {
+        color: var(--dim);
+      }
+      .meta-row .label {
+        color: var(--text);
+        min-width: 58px;
+      }
+      code {
+        color: var(--text);
+      }
 
-    #asModels, #asLabs { width: auto; min-width: 50%; }
-    #asModels td, #asLabs td { padding: 0 1.5ch; }
-    /* The in-game view brings its own inline styles; keep the kit's table rules out of it. */
-    #labView { margin-top: 8px; overflow-x: auto; }
-    #labView table { width: auto; }
-    #labView th, #labView td { height: auto; border: none; background: none; }
-  </style>
-</head>
-<body>
-  <header>
-    <h1>Darknet solver benches</h1>
-    <span class="sub">The shipped solvers against seeded ports of the game's servers.</span>
-  </header>
+      #asModels,
+      #asLabs {
+        width: auto;
+        min-width: 50%;
+      }
+      #asModels td,
+      #asLabs td {
+        padding: 0 1.5ch;
+      }
+      /* The in-game view brings its own inline styles; keep the kit's table rules out of it. */
+      #labView {
+        margin-top: 8px;
+        overflow-x: auto;
+      }
+      #labView table {
+        width: auto;
+      }
+      #labView th,
+      #labView td {
+        height: auto;
+        border: none;
+        background: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Darknet solver benches</h1>
+      <span class="sub">The shipped solvers against seeded ports of the game's servers.</span>
+    </header>
 
-  <main>
-  <div class="tabs" data-nopersist="1">
-    <button type="button" class="tab on" data-panel="panelKoth">KingOfTheHill profiles</button>
-    <button type="button" class="tab" data-panel="panelAll">All solvers</button>
-  </div>
-
-  <div id="panelKoth">
-  <div class="fields">
-    <label class="field"><span>Seed</span><input id="seed" type="number" /></label>
-    <label class="field"><span>Difficulty</span><input id="difficulty" type="number" min="1" max="60" /></label>
-    <label class="field"><span>Tests</span><input id="count" type="number" min="1" max="1000000" step="1" /></label>
-    <label class="field">
-      <span>Sort</span>
-      <select id="sort" data-value="guesses-desc">
-        <option value="index">assignment #</option>
-        <option value="guesses-desc" selected>guesses worst first</option>
-        <option value="guesses-asc">guesses best first</option>
-        <option value="failed-first">failed first</option>
-      </select>
-    </label>
-    <label class="field"><span>Charts shown</span><input id="chartLimit" type="number" min="0" max="500" step="1" /></label>
-    <label class="field"><span>Sample points</span><input id="points" type="number" min="200" max="4000" step="100" /></label>
-  </div>
-  <div class="buttons">
-    <button id="render" type="button" class="primary">Redraw</button>
-  </div>
-
-  <div id="summary" class="summary"></div>
-
-  <div class="legend">
-    <span><i class="swatch" style="background: var(--curve)"></i> full graph (side hills)</span>
-    <span><i class="swatch" style="background: var(--curve-near)"></i> main gaussian</span>
-    <span><i class="swatch" style="background: var(--password); height: 12px; width: 2px"></i> true password</span>
-    <span><i class="swatch" style="background: var(--probe); height: 8px; width: 8px; border-radius: 50%"></i> solver probes</span>
-    <span><i class="swatch" style="background: var(--side-hill)"></i> 7500 m side-hill ceiling</span>
-    <span><i class="swatch" style="background: var(--main-peak)"></i> 10000 m main peak</span>
-  </div>
-
-  <div id="grid" class="grid"></div>
-
-  <p class="hint" style="margin-top: 10px">
-    Served by <code>pnpm run tools</code>, which reloads this page and its worker when the
-    solver sources change: <code>http://localhost:5173/bench/koth/kingOfTheHillViz.html</code>.
-    The CLI equivalents still bundle their own copies (<code>pnpm run test:koth</code>).
-  </p>
-  </div>
-
-  <div id="panelAll" hidden>
-    <section>
-      <h2>Every solver, by difficulty</h2>
-      <div class="fields">
-        <label class="field"><span>Seed</span><input id="asSeed" type="number" placeholder="20260101" /></label>
-        <label class="field"><span>Tests per cell</span><input id="asCount" type="number" min="1" placeholder="200" /></label>
-        <label class="field" title="DeepGreen and RateMyPix.Auth take seconds per solve at high difficulty"><span>Tests, slow models</span><input id="asSlowCount" type="number" min="1" placeholder="5" /></label>
-        <label class="field"><span>Difficulties</span><input id="asDifficulties" type="text" placeholder="4,10,20,30,45,60" /></label>
-        <label class="field" title="Share of guesses that time out before the server judges them"><span>Lost guesses</span><input id="asLoss" type="number" min="0" max="0.9" step="0.05" placeholder="0" /></label>
+    <main>
+      <div class="tabs" data-nopersist="1">
+        <button type="button" class="tab on" data-panel="panelKoth">KingOfTheHill profiles</button>
+        <button type="button" class="tab" data-panel="panelAll">All solvers</button>
       </div>
-      <div class="buttons">
-        <button id="asRun" type="button" class="primary">Run</button>
-        <button id="asStop" type="button" class="ghost">Stop</button>
-        <span id="asStatus" class="dim">not run yet</span>
+
+      <div id="panelKoth">
+        <div class="fields">
+          <label class="field"><span>Seed</span><input id="seed" type="number" /></label>
+          <label class="field"><span>Difficulty</span><input id="difficulty" type="number" min="1" max="60" /></label>
+          <label class="field"
+            ><span>Tests</span><input id="count" type="number" min="1" max="1000000" step="1"
+          /></label>
+          <label class="field">
+            <span>Sort</span>
+            <select id="sort" data-value="guesses-desc">
+              <option value="index">assignment #</option>
+              <option value="guesses-desc" selected>guesses worst first</option>
+              <option value="guesses-asc">guesses best first</option>
+              <option value="failed-first">failed first</option>
+            </select>
+          </label>
+          <label class="field"
+            ><span>Charts shown</span><input id="chartLimit" type="number" min="0" max="500" step="1"
+          /></label>
+          <label class="field"
+            ><span>Sample points</span><input id="points" type="number" min="200" max="4000" step="100"
+          /></label>
+        </div>
+        <div class="buttons">
+          <button id="render" type="button" class="primary">Redraw</button>
+        </div>
+
+        <div id="summary" class="summary"></div>
+
+        <div class="legend">
+          <span><i class="swatch" style="background: var(--curve)"></i> full graph (side hills)</span>
+          <span><i class="swatch" style="background: var(--curve-near)"></i> main gaussian</span>
+          <span
+            ><i class="swatch" style="background: var(--password); height: 12px; width: 2px"></i> true password</span
+          >
+          <span
+            ><i class="swatch" style="background: var(--probe); height: 8px; width: 8px; border-radius: 50%"></i> solver
+            probes</span
+          >
+          <span><i class="swatch" style="background: var(--side-hill)"></i> 7500 m side-hill ceiling</span>
+          <span><i class="swatch" style="background: var(--main-peak)"></i> 10000 m main peak</span>
+        </div>
+
+        <div id="grid" class="grid"></div>
+
+        <p class="hint" style="margin-top: 10px">
+          Served by <code>pnpm run tools</code>, which reloads this page and its worker when the solver sources change:
+          <code>http://localhost:5173/bench/koth/kingOfTheHillViz.html</code>. The CLI equivalents still bundle their
+          own copies (<code>pnpm run test:koth</code>).
+        </p>
       </div>
-      <p class="hint">Guesses until solved, mean / worst. A red <span class="neg">!n</span> counts unsolved servers; hover a cell for details.</p>
-      <table id="asModels"></table>
-    </section>
 
-    <section>
-      <h2>Labyrinth</h2>
-      <div class="fields">
-        <label class="field"><span>Mazes per cell</span><input id="labCount" type="number" min="1" placeholder="100" /></label>
-        <label class="field"><span>Worker counts</span><input id="labWorkers" type="text" placeholder="1,4,8" /></label>
-        <label class="field" title="Chance per tick that a worker loses the labyrinth for 20 ticks; half come back as new scripts at the start"><span>Disconnect</span><input id="labDisconnect" type="number" min="0" max="1" step="0.005" placeholder="0" /></label>
-        <label class="field" title="Share of answers that never arrive"><span>Lost answers</span><input id="labLoss" type="number" min="0" max="0.9" step="0.05" placeholder="0" /></label>
-        <label class="field" title="Workers join one by one, this many ticks apart"><span>Stagger</span><input id="labStagger" type="number" min="0" placeholder="0" /></label>
-        <label class="field" title="The solver is not told which labyrinth it is, so it knows neither its size nor where the end is"><span>Unknown host</span><input id="labUnknownHost" type="checkbox" /></label>
+      <div id="panelAll" hidden>
+        <section>
+          <h2>Every solver, by difficulty</h2>
+          <div class="fields">
+            <label class="field"><span>Seed</span><input id="asSeed" type="number" placeholder="20260101" /></label>
+            <label class="field"
+              ><span>Tests per cell</span><input id="asCount" type="number" min="1" placeholder="200"
+            /></label>
+            <label class="field" title="DeepGreen and RateMyPix.Auth take seconds per solve at high difficulty"
+              ><span>Tests, slow models</span><input id="asSlowCount" type="number" min="1" placeholder="5"
+            /></label>
+            <label class="field"
+              ><span>Difficulties</span><input id="asDifficulties" type="text" placeholder="4,10,20,30,45,60"
+            /></label>
+            <label class="field" title="Share of guesses that time out before the server judges them"
+              ><span>Lost guesses</span><input id="asLoss" type="number" min="0" max="0.9" step="0.05" placeholder="0"
+            /></label>
+          </div>
+          <div class="buttons">
+            <button id="asRun" type="button" class="primary">Run</button>
+            <button id="asStop" type="button" class="ghost">Stop</button>
+            <span id="asStatus" class="dim">not run yet</span>
+          </div>
+          <p class="hint">
+            Guesses until solved, mean / worst. A red <span class="neg">!n</span> counts unsolved servers; hover a cell
+            for details.
+          </p>
+          <table id="asModels"></table>
+        </section>
+
+        <section>
+          <h2>Labyrinth</h2>
+          <div class="fields">
+            <label class="field"
+              ><span>Mazes per cell</span><input id="labCount" type="number" min="1" placeholder="100"
+            /></label>
+            <label class="field"
+              ><span>Worker counts</span><input id="labWorkers" type="text" placeholder="1,4,8"
+            /></label>
+            <label
+              class="field"
+              title="Chance per tick that a worker loses the labyrinth for 20 ticks; half come back as new scripts at the start"
+              ><span>Disconnect</span
+              ><input id="labDisconnect" type="number" min="0" max="1" step="0.005" placeholder="0"
+            /></label>
+            <label class="field" title="Share of answers that never arrive"
+              ><span>Lost answers</span><input id="labLoss" type="number" min="0" max="0.9" step="0.05" placeholder="0"
+            /></label>
+            <label class="field" title="Workers join one by one, this many ticks apart"
+              ><span>Stagger</span><input id="labStagger" type="number" min="0" placeholder="0"
+            /></label>
+            <label
+              class="field"
+              title="The solver is not told which labyrinth it is, so it knows neither its size nor where the end is"
+              ><span>Unknown host</span><input id="labUnknownHost" type="checkbox"
+            /></label>
+          </div>
+          <p class="hint">
+            Ticks until some worker reaches the end, mean / worst (every action takes one tick; all connected workers
+            act each tick). Runs with the table above.
+          </p>
+          <table id="asLabs"></table>
+        </section>
+
+        <section>
+          <h2>Labyrinth replay</h2>
+          <div class="fields">
+            <label class="field">
+              <span>Labyrinth</span>
+              <select id="labPick">
+                <option value="0">th3_l4byr1nth 20x14</option>
+                <option value="1">cru3l_l4byr1nth 30x20</option>
+                <option value="2">m3rc1l3ss_l4byr1nth 40x26</option>
+                <option value="3" selected>ub3r_l4byr1nth 60x40</option>
+              </select>
+            </label>
+            <label class="field" title="Which maze of the bench's seed stream (1 = the first one the table runs)"
+              ><span>Maze #</span><input id="labMaze" type="number" min="1" placeholder="1"
+            /></label>
+            <label class="field"
+              ><span>Workers</span><input id="labReplayWorkers" type="number" min="1" max="26" placeholder="4"
+            /></label>
+            <label class="field"
+              ><span>Ticks per second</span><input id="labSpeed" type="number" min="1" max="60" placeholder="10"
+            /></label>
+          </div>
+          <div class="buttons">
+            <button id="labPlay" type="button" class="primary">Play</button>
+            <button id="labStep" type="button" class="ghost">Step</button>
+            <button id="labReset" type="button" class="ghost">Restart</button>
+            <span id="labReplayStatus" class="dim"></span>
+          </div>
+          <p class="hint">
+            What the solver knows, drawn by the view the game's dnet dashboard uses
+            (<code>src/dnet/ui/labyrinthMap.ts</code>). Disconnect, lost answers, stagger and unknown host above apply
+            here too.
+          </p>
+          <div id="labView"></div>
+        </section>
       </div>
-      <p class="hint">Ticks until some worker reaches the end, mean / worst (every action takes one tick; all connected workers act each tick). Runs with the table above.</p>
-      <table id="asLabs"></table>
-    </section>
+    </main>
 
-    <section>
-      <h2>Labyrinth replay</h2>
-      <div class="fields">
-        <label class="field">
-          <span>Labyrinth</span>
-          <select id="labPick">
-            <option value="0">th3_l4byr1nth 20x14</option>
-            <option value="1">cru3l_l4byr1nth 30x20</option>
-            <option value="2">m3rc1l3ss_l4byr1nth 40x26</option>
-            <option value="3" selected>ub3r_l4byr1nth 60x40</option>
-          </select>
-        </label>
-        <label class="field" title="Which maze of the bench's seed stream (1 = the first one the table runs)"><span>Maze #</span><input id="labMaze" type="number" min="1" placeholder="1" /></label>
-        <label class="field"><span>Workers</span><input id="labReplayWorkers" type="number" min="1" max="26" placeholder="4" /></label>
-        <label class="field"><span>Ticks per second</span><input id="labSpeed" type="number" min="1" max="60" placeholder="10" /></label>
-      </div>
-      <div class="buttons">
-        <button id="labPlay" type="button" class="primary">Play</button>
-        <button id="labStep" type="button" class="ghost">Step</button>
-        <button id="labReset" type="button" class="ghost">Restart</button>
-        <span id="labReplayStatus" class="dim"></span>
-      </div>
-      <p class="hint">What the solver knows, drawn by the view the game's dnet dashboard uses (<code>src/dnet/ui/labyrinthMap.ts</code>). Disconnect, lost answers, stagger and unknown host above apply here too.</p>
-      <div id="labView"></div>
-    </section>
-  </div>
-  </main>
+    <script type="module" src="../../webui/toolUi.js"></script>
+    <script type="module">
+      import {
+        DEFAULT_SEED,
+        DEFAULT_DIFFICULTY,
+        KING_MAIN_PEAK_ALTITUDE,
+        generateAssignmentAt,
+        runSolver,
+        sampleAltitudeProfile,
+      } from "./kingOfTheHillCore"
+      import { initAllSolversTab } from "../dnet/allSolversTab.ts"
 
-  <script type="module" src="../../webui/toolUi.js"></script>
-  <script type="module">
-    import {
-      DEFAULT_SEED,
-      DEFAULT_DIFFICULTY,
-      KING_MAIN_PEAK_ALTITUDE,
-      generateAssignmentAt,
-      runSolver,
-      sampleAltitudeProfile,
-    } from "./kingOfTheHillCore"
-    import { initAllSolversTab } from "../dnet/allSolversTab.ts"
+      const grid = document.getElementById("grid")
+      const summaryEl = document.getElementById("summary")
+      const seedInput = document.getElementById("seed")
+      const difficultyInput = document.getElementById("difficulty")
+      const countInput = document.getElementById("count")
+      const sortInput = document.getElementById("sort")
+      const chartLimitInput = document.getElementById("chartLimit")
+      const pointsInput = document.getElementById("points")
+      const renderBtn = document.getElementById("render")
 
-    const grid = document.getElementById("grid")
-    const summaryEl = document.getElementById("summary")
-    const seedInput = document.getElementById("seed")
-    const difficultyInput = document.getElementById("difficulty")
-    const countInput = document.getElementById("count")
-    const sortInput = document.getElementById("sort")
-    const chartLimitInput = document.getElementById("chartLimit")
-    const pointsInput = document.getElementById("points")
-    const renderBtn = document.getElementById("render")
+      const STORAGE_KEY = "toolui.kothViz.v1"
+      const MAX_TEST_COUNT = 1_000_000
 
-    const STORAGE_KEY = "toolui.kothViz.v1"
-    const MAX_TEST_COUNT = 1_000_000
+      // Defaults are shown grey as placeholders, so a white value means "changed".
+      seedInput.placeholder = String(DEFAULT_SEED)
+      difficultyInput.placeholder = String(DEFAULT_DIFFICULTY)
+      countInput.placeholder = "1000"
+      chartLimitInput.placeholder = "24"
+      pointsInput.placeholder = "1200"
 
-    // Defaults are shown grey as placeholders, so a white value means "changed".
-    seedInput.placeholder = String(DEFAULT_SEED)
-    difficultyInput.placeholder = String(DEFAULT_DIFFICULTY)
-    countInput.placeholder = "1000"
-    chartLimitInput.placeholder = "24"
-    pointsInput.placeholder = "1200"
+      const form = ToolUi.persist(STORAGE_KEY, document)
+      form.restore()
 
-    const form = ToolUi.persist(STORAGE_KEY, document)
-    form.restore()
+      function parseTestCount(raw = ToolUi.numberOf(countInput)) {
+        return Math.max(1, Math.min(MAX_TEST_COUNT, Math.floor(Number(raw) || 1000)))
+      }
 
-    function parseTestCount(raw = ToolUi.numberOf(countInput)) {
-      return Math.max(1, Math.min(MAX_TEST_COUNT, Math.floor(Number(raw) || 1000)))
-    }
+      sortInput.addEventListener("change", () => {
+        if (cachedResults) renderAll({ rerunTests: false })
+      })
+      chartLimitInput.addEventListener("change", () => {
+        if (cachedResults) renderAll({ rerunTests: false })
+      })
+      pointsInput.addEventListener("change", () => {
+        if (cachedResults) renderAll({ rerunTests: false })
+      })
 
-    sortInput.addEventListener("change", () => {
-      if (cachedResults) renderAll({ rerunTests: false })
-    })
-    chartLimitInput.addEventListener("change", () => {
-      if (cachedResults) renderAll({ rerunTests: false })
-    })
-    pointsInput.addEventListener("change", () => {
-      if (cachedResults) renderAll({ rerunTests: false })
-    })
+      let renderRunId = 0
+      /** @type {{ rows: { index: number, result: object }[], sourceLabel: string, cacheKey: string, seed: number, difficulty: number } | null} */
+      let cachedResults = null
 
-    let renderRunId = 0
-    /** @type {{ rows: { index: number, result: object }[], sourceLabel: string, cacheKey: string, seed: number, difficulty: number } | null} */
-    let cachedResults = null
+      function resultsCacheKey() {
+        const seed = ToolUi.numberOf(seedInput) || DEFAULT_SEED
+        const difficulty = ToolUi.numberOf(difficultyInput) || DEFAULT_DIFFICULTY
+        const testCount = parseTestCount()
+        return `seq:${seed}:${difficulty}:${testCount}`
+      }
 
-    function resultsCacheKey() {
-      const seed = ToolUi.numberOf(seedInput) || DEFAULT_SEED
-      const difficulty = ToolUi.numberOf(difficultyInput) || DEFAULT_DIFFICULTY
-      const testCount = parseTestCount()
-      return `seq:${seed}:${difficulty}:${testCount}`
-    }
+      // A solve is ~7 ms of arithmetic now (the tail inversion), so the sweep wants every core.
+      const SOLVER_WORKERS = Math.max(1, Math.min(16, (navigator.hardwareConcurrency || 4) - 1))
+      const solverPool = {
+        slots: null,
+        ready: null,
 
-    // A solve is ~7 ms of arithmetic now (the tail inversion), so the sweep wants every core.
-    const SOLVER_WORKERS = Math.max(1, Math.min(16, (navigator.hardwareConcurrency || 4) - 1))
-    const solverPool = {
-      slots: null,
-      ready: null,
+        ensure() {
+          if (this.slots) return this.ready
+          this.slots = []
+          this.ready = new Promise((resolve, reject) => {
+            let warmed = 0
+            for (let i = 0; i < SOLVER_WORKERS; i++) {
+              const worker = new Worker(new URL("./kingOfTheHillVizWorker.ts", import.meta.url), { type: "module" })
+              const slot = { worker, onDone: null }
+              worker.onerror = reject
+              worker.onmessage = (e) => {
+                if (e.data.type === "ready") {
+                  warmed++
+                  if (warmed === SOLVER_WORKERS) resolve()
+                  return
+                }
+                if (e.data.type === "done") slot.onDone?.(e.data)
+              }
+              this.slots.push(slot)
+            }
+          })
+          return this.ready
+        },
 
-      ensure() {
-        if (this.slots) return this.ready
-        this.slots = []
-        this.ready = new Promise((resolve, reject) => {
-          let warmed = 0
-          for (let i = 0; i < SOLVER_WORKERS; i++) {
-            const worker = new Worker(new URL("./kingOfTheHillVizWorker.ts", import.meta.url), { type: "module" })
-            const slot = { worker, onDone: null }
-            worker.onerror = reject
-            worker.onmessage = (e) => {
-              if (e.data.type === "ready") {
-                warmed++
-                if (warmed === SOLVER_WORKERS) resolve()
+        indexRangeChunks(total, chunkCount) {
+          const count = Math.min(chunkCount, total)
+          const chunkSize = Math.max(1, Math.ceil(total / count))
+          const ranges = []
+          for (let start = 1; start <= total; start += chunkSize) {
+            ranges.push({ startIndex: start, endIndex: Math.min(total, start + chunkSize - 1) })
+          }
+          return ranges
+        },
+
+        chunkCount(total) {
+          if (total <= SOLVER_WORKERS) return total
+          // A solve is several milliseconds (tens when every core is busy), and progress only moves
+          // when a chunk comes back: 250 per chunk reports every few seconds and keeps all workers fed.
+          const targetSize = total >= 1000 ? 250 : 50
+          return Math.min(total, Math.ceil(total / targetSize))
+        },
+
+        decodeChunkRows(rows, data) {
+          const { indices, guesses, solved, bestVal, bestAlt } = data
+          for (let i = 0; i < indices.length; i++) {
+            const index = indices[i]
+            rows[index - 1] = {
+              index,
+              result: {
+                guesses: guesses[i],
+                solved: solved[i] === 1,
+                bestVal: bestVal[i],
+                bestAlt: bestAlt[i] >= 0 ? bestAlt[i] : null,
+              },
+            }
+          }
+        },
+
+        async runBulk({ seed, difficulty, count }, runId, onProgress) {
+          await this.ensure()
+          const ranges = this.indexRangeChunks(count, this.chunkCount(count))
+          const workerCount = Math.min(SOLVER_WORKERS, ranges.length)
+          let nextRange = 0
+          let done = 0
+          let lastPaint = 0
+          const started = performance.now()
+          const rows = new Array(count)
+
+          function paintProgress(extra, force = false) {
+            const now = performance.now()
+            if (!force && now - lastPaint < 100) return
+            lastPaint = now
+            const elapsed = (now - started) / 1000
+            const rate = elapsed > 0 ? done / elapsed : 0
+            const eta = rate > 0 ? (count - done) / rate : 0
+            const rateText =
+              rate >= 1
+                ? `${rate.toFixed(0)} tests/s (${workerCount} workers)` +
+                  (done < count ? `, ~${Math.ceil(eta)}s left` : "")
+                : done === 0
+                  ? "workers ready"
+                  : ""
+            onProgress(done, count, "tests", extra || rateText)
+          }
+
+          paintProgress("workers ready", true)
+
+          return new Promise((resolve) => {
+            let active = 0
+
+            const assign = (slot) => {
+              if (runId !== renderRunId) {
+                slot.onDone = null
+                active--
+                if (active === 0) resolve(rows)
                 return
               }
-              if (e.data.type === "done") slot.onDone?.(e.data)
+              if (nextRange >= ranges.length) {
+                slot.onDone = null
+                active--
+                if (active === 0) resolve(rows)
+                return
+              }
+              const range = ranges[nextRange++]
+              slot.onDone = (data) => {
+                this.decodeChunkRows(rows, data)
+                done += data.indices.length
+                paintProgress()
+                assign(slot)
+              }
+              slot.worker.postMessage({ type: "run", seed, difficulty, ...range })
             }
-            this.slots.push(slot)
-          }
-        })
-        return this.ready
-      },
 
-      indexRangeChunks(total, chunkCount) {
-        const count = Math.min(chunkCount, total)
-        const chunkSize = Math.max(1, Math.ceil(total / count))
-        const ranges = []
-        for (let start = 1; start <= total; start += chunkSize) {
-          ranges.push({ startIndex: start, endIndex: Math.min(total, start + chunkSize - 1) })
-        }
-        return ranges
-      },
-
-      chunkCount(total) {
-        if (total <= SOLVER_WORKERS) return total
-        // A solve is several milliseconds (tens when every core is busy), and progress only moves
-        // when a chunk comes back: 250 per chunk reports every few seconds and keeps all workers fed.
-        const targetSize = total >= 1000 ? 250 : 50
-        return Math.min(total, Math.ceil(total / targetSize))
-      },
-
-      decodeChunkRows(rows, data) {
-        const { indices, guesses, solved, bestVal, bestAlt } = data
-        for (let i = 0; i < indices.length; i++) {
-          const index = indices[i]
-          rows[index - 1] = {
-            index,
-            result: {
-              guesses: guesses[i],
-              solved: solved[i] === 1,
-              bestVal: bestVal[i],
-              bestAlt: bestAlt[i] >= 0 ? bestAlt[i] : null,
-            },
-          }
-        }
-      },
-
-      async runBulk({ seed, difficulty, count }, runId, onProgress) {
-        await this.ensure()
-        const ranges = this.indexRangeChunks(count, this.chunkCount(count))
-        const workerCount = Math.min(SOLVER_WORKERS, ranges.length)
-        let nextRange = 0
-        let done = 0
-        let lastPaint = 0
-        const started = performance.now()
-        const rows = new Array(count)
-
-        function paintProgress(extra, force = false) {
-          const now = performance.now()
-          if (!force && now - lastPaint < 100) return
-          lastPaint = now
-          const elapsed = (now - started) / 1000
-          const rate = elapsed > 0 ? done / elapsed : 0
-          const eta = rate > 0 ? (count - done) / rate : 0
-          const rateText =
-            rate >= 1
-              ? `${rate.toFixed(0)} tests/s (${workerCount} workers)` +
-                (done < count ? `, ~${Math.ceil(eta)}s left` : "")
-              : done === 0
-                ? "workers ready"
-                : ""
-          onProgress(done, count, "tests", extra || rateText)
-        }
-
-        paintProgress("workers ready", true)
-
-        return new Promise((resolve) => {
-          let active = 0
-
-          const assign = (slot) => {
-            if (runId !== renderRunId) {
-              slot.onDone = null
-              active--
-              if (active === 0) resolve(rows)
-              return
+            for (let i = 0; i < workerCount; i++) {
+              active++
+              assign(this.slots[i])
             }
-            if (nextRange >= ranges.length) {
-              slot.onDone = null
-              active--
-              if (active === 0) resolve(rows)
-              return
-            }
-            const range = ranges[nextRange++]
-            slot.onDone = (data) => {
-              this.decodeChunkRows(rows, data)
-              done += data.indices.length
-              paintProgress()
-              assign(slot)
-            }
-            slot.worker.postMessage({ type: "run", seed, difficulty, ...range })
-          }
-
-          for (let i = 0; i < workerCount; i++) {
-            active++
-            assign(this.slots[i])
-          }
-        })
-      },
-    }
-
-    async function buildRowsAsync(job, runId, onProgress) {
-      const rows = await solverPool.runBulk(job, runId, onProgress)
-      if (runId !== renderRunId) return null
-      onProgress(job.count, job.count, "tests")
-      return rows
-    }
-
-    function setProgress(done, total, phase, extra = "") {
-      const pct = total > 0 ? Math.min(100, (done / total) * 100) : 0
-      const phaseLabel = phase === "charts" ? "Rendering charts" : "Running tests"
-      summaryEl.innerHTML = [
-        `<div class="progress-wrap">`,
-        `<div><strong>${phaseLabel}</strong> ${done.toLocaleString()} / ${total.toLocaleString()} (${pct.toFixed(1)}%)</div>`,
-        `<div class="progress-bar"><div class="progress-fill" style="width:${pct.toFixed(2)}%"></div></div>`,
-        extra ? `<div class="progress-meta">${extra}</div>` : "",
-        `</div>`,
-      ].join("")
-    }
-
-    function sortRows(rows, mode) {
-      const sorted = [...rows]
-      if (mode === "guesses-desc") {
-        sorted.sort((a, b) => b.result.guesses - a.result.guesses || a.index - b.index)
-      } else if (mode === "guesses-asc") {
-        sorted.sort((a, b) => a.result.guesses - b.result.guesses || a.index - b.index)
-      } else if (mode === "failed-first") {
-        sorted.sort((a, b) => {
-          if (a.result.solved !== b.result.solved) return a.result.solved ? 1 : -1
-          return b.result.guesses - a.result.guesses || a.index - b.index
-        })
-      } else {
-        sorted.sort((a, b) => a.index - b.index)
-      }
-      return sorted
-    }
-
-    function formatNum(n) {
-      const mag = Math.abs(n)
-      if (mag >= 1e9) return `${(n / 1e9).toFixed(3)}e9`
-      if (mag >= 1e6) return `${(n / 1e6).toFixed(2)}e6`
-      return String(n)
-    }
-
-    function drawChart(canvas, profile, solverResult) {
-      const dpr = window.devicePixelRatio || 1
-      const rect = canvas.getBoundingClientRect()
-      const w = Math.max(320, Math.floor(rect.width * dpr))
-      const h = Math.floor(rect.height * dpr)
-      canvas.width = w
-      canvas.height = h
-
-      const ctx = canvas.getContext("2d")
-      const pad = { l: 48 * dpr, r: 12 * dpr, t: 14 * dpr, b: 28 * dpr }
-      const plotW = w - pad.l - pad.r
-      const plotH = h - pad.t - pad.b
-
-      const { points, password, min, max, start, end, nearLo, nearHi } = profile
-      const maxAlt = 10500
-      const xMin = start ?? min
-      const xMax = end ?? max
-
-      const xScale = (x) => pad.l + ((x - xMin) / (xMax - xMin)) * plotW
-      const yScale = (alt) => pad.t + plotH - (alt / maxAlt) * plotH
-
-      ctx.fillStyle = "#0a0a0a"
-      ctx.fillRect(0, 0, w, h)
-
-      // grid + reference lines
-      ctx.strokeStyle = "rgba(255,255,255,0.06)"
-      ctx.lineWidth = 1
-      for (let alt of [2500, 5000, 7500, 10000]) {
-        const y = yScale(alt)
-        ctx.beginPath()
-        ctx.moveTo(pad.l, y)
-        ctx.lineTo(w - pad.r, y)
-        ctx.stroke()
+          })
+        },
       }
 
-      ctx.setLineDash([6 * dpr, 4 * dpr])
-      ctx.strokeStyle = "rgba(229, 115, 115, 0.55)"
-      ctx.beginPath()
-      ctx.moveTo(pad.l, yScale(KING_MAIN_PEAK_ALTITUDE))
-      ctx.lineTo(w - pad.r, yScale(KING_MAIN_PEAK_ALTITUDE))
-      ctx.stroke()
-
-      ctx.strokeStyle = "rgba(129, 199, 132, 0.45)"
-      ctx.beginPath()
-      ctx.moveTo(pad.l, yScale(10000))
-      ctx.lineTo(w - pad.r, yScale(10000))
-      ctx.stroke()
-      ctx.setLineDash([])
-
-      // numeric range of the password, when the chart was widened past it for outside probes
-      if (xMin < min || xMax > max) {
-        ctx.fillStyle = "rgba(255,255,255,0.035)"
-        ctx.fillRect(xScale(min), pad.t, xScale(max) - xScale(min), plotH)
+      async function buildRowsAsync(job, runId, onProgress) {
+        const rows = await solverPool.runBulk(job, runId, onProgress)
+        if (runId !== renderRunId) return null
+        onProgress(job.count, job.count, "tests")
+        return rows
       }
 
-      // password marker
-      const pwX = xScale(password)
-      const bandLo = nearLo ?? Math.max(min, Math.ceil(password * (1 - 0.03)))
-      const bandHi = nearHi ?? Math.min(max, Math.floor(password * (1 + 0.03)))
-      ctx.fillStyle = "rgba(229, 115, 115, 0.1)"
-      ctx.fillRect(xScale(bandLo), pad.t, Math.max(1, xScale(bandHi) - xScale(bandLo)), plotH)
-
-      ctx.strokeStyle = "#f9a825"
-      ctx.lineWidth = 2 * dpr
-      ctx.beginPath()
-      ctx.moveTo(pwX, pad.t)
-      ctx.lineTo(pwX, h - pad.b)
-      ctx.stroke()
-
-      // altitude curve (split color at near zone boundary)
-      function strokeSegment(segment, color) {
-        if (segment.length === 0) return
-        ctx.strokeStyle = color
-        ctx.lineWidth = 2 * dpr
-        ctx.lineJoin = "round"
-        ctx.lineCap = "round"
-        if (segment.length === 1) {
-          const px = xScale(segment[0].x)
-          const py = yScale(segment[0].altitude)
-          ctx.beginPath()
-          ctx.arc(px, py, 2 * dpr, 0, Math.PI * 2)
-          ctx.stroke()
-          return
-        }
-        ctx.beginPath()
-        ctx.moveTo(xScale(segment[0].x), yScale(segment[0].altitude))
-        for (let i = 1; i < segment.length; i++) {
-          ctx.lineTo(xScale(segment[i].x), yScale(segment[i].altitude))
-        }
-        ctx.stroke()
+      function setProgress(done, total, phase, extra = "") {
+        const pct = total > 0 ? Math.min(100, (done / total) * 100) : 0
+        const phaseLabel = phase === "charts" ? "Rendering charts" : "Running tests"
+        summaryEl.innerHTML = [
+          `<div class="progress-wrap">`,
+          `<div><strong>${phaseLabel}</strong> ${done.toLocaleString()} / ${total.toLocaleString()} (${pct.toFixed(1)}%)</div>`,
+          `<div class="progress-bar"><div class="progress-fill" style="width:${pct.toFixed(2)}%"></div></div>`,
+          extra ? `<div class="progress-meta">${extra}</div>` : "",
+          `</div>`,
+        ].join("")
       }
 
-      let seg = []
-      let segNear = null
-      for (const pt of points) {
-        const isNear = pt.nearZone
-        if (segNear === null) {
-          segNear = isNear
-          seg = [pt]
-          continue
-        }
-        if (isNear !== segNear) {
-          strokeSegment(seg, segNear ? "#e57373" : "#4fc3f7")
-          seg = [seg[seg.length - 1], pt]
-          segNear = isNear
+      function sortRows(rows, mode) {
+        const sorted = [...rows]
+        if (mode === "guesses-desc") {
+          sorted.sort((a, b) => b.result.guesses - a.result.guesses || a.index - b.index)
+        } else if (mode === "guesses-asc") {
+          sorted.sort((a, b) => a.result.guesses - b.result.guesses || a.index - b.index)
+        } else if (mode === "failed-first") {
+          sorted.sort((a, b) => {
+            if (a.result.solved !== b.result.solved) return a.result.solved ? 1 : -1
+            return b.result.guesses - a.result.guesses || a.index - b.index
+          })
         } else {
-          seg.push(pt)
+          sorted.sort((a, b) => a.index - b.index)
         }
+        return sorted
       }
-      if (seg.length) strokeSegment(seg, segNear ? "#e57373" : "#4fc3f7")
 
-      // solver probe points
-      if (solverResult?.probes?.length) {
-        ctx.fillStyle = "rgba(255, 183, 77, 0.65)"
-        for (const probe of solverResult.probes) {
-          const px = xScale(probe.x)
-          // The solving guess has no altitude (Infinity): draw it on the peak.
-          const py = yScale(Math.max(-500, Math.min(10000, probe.alt)))
+      function formatNum(n) {
+        const mag = Math.abs(n)
+        if (mag >= 1e9) return `${(n / 1e9).toFixed(3)}e9`
+        if (mag >= 1e6) return `${(n / 1e6).toFixed(2)}e6`
+        return String(n)
+      }
+
+      function drawChart(canvas, profile, solverResult) {
+        const dpr = window.devicePixelRatio || 1
+        const rect = canvas.getBoundingClientRect()
+        const w = Math.max(320, Math.floor(rect.width * dpr))
+        const h = Math.floor(rect.height * dpr)
+        canvas.width = w
+        canvas.height = h
+
+        const ctx = canvas.getContext("2d")
+        const pad = { l: 48 * dpr, r: 12 * dpr, t: 14 * dpr, b: 28 * dpr }
+        const plotW = w - pad.l - pad.r
+        const plotH = h - pad.t - pad.b
+
+        const { points, password, min, max, start, end, nearLo, nearHi } = profile
+        const maxAlt = 10500
+        const xMin = start ?? min
+        const xMax = end ?? max
+
+        const xScale = (x) => pad.l + ((x - xMin) / (xMax - xMin)) * plotW
+        const yScale = (alt) => pad.t + plotH - (alt / maxAlt) * plotH
+
+        ctx.fillStyle = "#0a0a0a"
+        ctx.fillRect(0, 0, w, h)
+
+        // grid + reference lines
+        ctx.strokeStyle = "rgba(255,255,255,0.06)"
+        ctx.lineWidth = 1
+        for (let alt of [2500, 5000, 7500, 10000]) {
+          const y = yScale(alt)
           ctx.beginPath()
-          ctx.arc(px, py, 2.5 * dpr, 0, Math.PI * 2)
-          ctx.fill()
+          ctx.moveTo(pad.l, y)
+          ctx.lineTo(w - pad.r, y)
+          ctx.stroke()
         }
-      }
 
-      // axes labels
-      ctx.fillStyle = "#888"
-      ctx.font = `${10 * dpr}px Consolas, monospace`
-      ctx.textAlign = "right"
-      ctx.textBaseline = "middle"
-      for (let alt of [0, 5000, 10000]) {
-        ctx.fillText(String(alt), pad.l - 6 * dpr, yScale(alt))
-      }
+        ctx.setLineDash([6 * dpr, 4 * dpr])
+        ctx.strokeStyle = "rgba(229, 115, 115, 0.55)"
+        ctx.beginPath()
+        ctx.moveTo(pad.l, yScale(KING_MAIN_PEAK_ALTITUDE))
+        ctx.lineTo(w - pad.r, yScale(KING_MAIN_PEAK_ALTITUDE))
+        ctx.stroke()
 
-      ctx.textAlign = "center"
-      ctx.textBaseline = "top"
-      ctx.fillText(formatNum(xMin), pad.l, h - pad.b + 6 * dpr)
-      ctx.fillText(formatNum(password), pwX, h - pad.b + 6 * dpr)
-      ctx.fillText(formatNum(xMax), w - pad.r, h - pad.b + 6 * dpr)
-    }
+        ctx.strokeStyle = "rgba(129, 199, 132, 0.45)"
+        ctx.beginPath()
+        ctx.moveTo(pad.l, yScale(10000))
+        ctx.lineTo(w - pad.r, yScale(10000))
+        ctx.stroke()
+        ctx.setLineDash([])
 
-    function solverLine(label, result) {
-      const status = result.solved ? "solved" : "FAILED"
-      const best = result.bestAlt != null ? `@ ${result.bestAlt.toFixed(1)} m` : ""
-      return `${label}: ${result.guesses} guesses, ${status}, best ${result.bestVal} ${best}`.trim()
-    }
-
-    function summarizeSolver(label, results) {
-      let solved = 0
-      let total = 0
-      let min = Infinity
-      let max = -Infinity
-      for (const r of results) {
-        if (r.solved) solved++
-        const g = r.guesses
-        total += g
-        if (g < min) min = g
-        if (g > max) max = g
-      }
-      const n = results.length
-      const avg = n > 0 ? total / n : 0
-      return { label, solved, total, min: n > 0 ? min : 0, max: n > 0 ? max : 0, avg }
-    }
-
-    function renderSummary(rows, chartCount, sortMode, sourceLabel) {
-      const summary = summarizeSolver("solver", rows.map((r) => r.result))
-      const failed = rows.filter((r) => !r.result.solved).length
-      const sortLabel = sortInput.options[sortInput.selectedIndex].text
-      summaryEl.innerHTML = [
-        `<div><strong>${summary.label}</strong> ${summary.solved}/${rows.length} solved${failed ? `, <span class="neg">${failed} failed</span>` : ""}, avg ${summary.avg.toFixed(1)} (${summary.min}-${summary.max}), total ${summary.total}</div>`,
-        `<div><strong>source</strong> ${sourceLabel}</div>`,
-        `<div><strong>charts</strong> showing ${chartCount}/${rows.length} (${sortLabel})</div>`,
-      ].join("")
-    }
-
-    async function renderChartGrid(chartRows, runId, pointCount, seed, difficulty) {
-      grid.replaceChildren()
-      if (chartRows.length === 0) return
-
-      setProgress(0, chartRows.length, "charts", "loading probe traces...")
-      for (let i = 0; i < chartRows.length; i++) {
-        if (runId !== renderRunId) return
-        const row = chartRows[i]
-        const { index, result } = row
-        const assignment = generateAssignmentAt(seed, index, difficulty).assignment
-        if (!result.probes?.length) {
-          const traced = runSolver(assignment, { returnSamples: true })
-          result.probes = traced.probes
+        // numeric range of the password, when the chart was widened past it for outside probes
+        if (xMin < min || xMax > max) {
+          ctx.fillStyle = "rgba(255,255,255,0.035)"
+          ctx.fillRect(xScale(min), pad.t, xScale(max) - xScale(min), plotH)
         }
-        // The left-tail hunt probes outside the numeric range; widen the chart to show those.
-        let from = Infinity
-        let to = -Infinity
-        for (const probe of result.probes) {
-          if (probe.x < from) from = probe.x
-          if (probe.x > to) to = probe.x
+
+        // password marker
+        const pwX = xScale(password)
+        const bandLo = nearLo ?? Math.max(min, Math.ceil(password * (1 - 0.03)))
+        const bandHi = nearHi ?? Math.min(max, Math.floor(password * (1 + 0.03)))
+        ctx.fillStyle = "rgba(229, 115, 115, 0.1)"
+        ctx.fillRect(xScale(bandLo), pad.t, Math.max(1, xScale(bandHi) - xScale(bandLo)), plotH)
+
+        ctx.strokeStyle = "#f9a825"
+        ctx.lineWidth = 2 * dpr
+        ctx.beginPath()
+        ctx.moveTo(pwX, pad.t)
+        ctx.lineTo(pwX, h - pad.b)
+        ctx.stroke()
+
+        // altitude curve (split color at near zone boundary)
+        function strokeSegment(segment, color) {
+          if (segment.length === 0) return
+          ctx.strokeStyle = color
+          ctx.lineWidth = 2 * dpr
+          ctx.lineJoin = "round"
+          ctx.lineCap = "round"
+          if (segment.length === 1) {
+            const px = xScale(segment[0].x)
+            const py = yScale(segment[0].altitude)
+            ctx.beginPath()
+            ctx.arc(px, py, 2 * dpr, 0, Math.PI * 2)
+            ctx.stroke()
+            return
+          }
+          ctx.beginPath()
+          ctx.moveTo(xScale(segment[0].x), yScale(segment[0].altitude))
+          for (let i = 1; i < segment.length; i++) {
+            ctx.lineTo(xScale(segment[i].x), yScale(segment[i].altitude))
+          }
+          ctx.stroke()
         }
-        const profile = sampleAltitudeProfile(assignment, { pointCount, from, to })
 
-        const card = document.createElement("article")
-        card.className = "plot"
-
-        const h2 = document.createElement("h2")
-        h2.textContent = `#${index}  password ${assignment.password}`
-        card.appendChild(h2)
-
-        const meta = document.createElement("div")
-        meta.className = "meta"
-
-        const solverRow = document.createElement("div")
-        solverRow.className = "meta-row"
-        const guessClass = result.solved ? "" : " neg"
-        solverRow.innerHTML = `<span class="label">solver</span><span class="${guessClass.trim()}">${solverLine("", result).slice(2)}</span>`
-        meta.appendChild(solverRow)
-
-        const rangeRow = document.createElement("div")
-        rangeRow.className = "meta-row"
-        const outside = result.probes.filter((probe) => probe.x < profile.min || probe.x > profile.max).length
-        rangeRow.innerHTML = `<span class="label">range</span><span>${formatNum(profile.min)} .. ${formatNum(profile.max)}${outside ? ` (${outside} probe${outside === 1 ? "" : "s"} outside)` : ""}</span>`
-        meta.appendChild(rangeRow)
-
-        card.appendChild(meta)
-
-        const canvas = document.createElement("canvas")
-        card.appendChild(canvas)
-        grid.appendChild(card)
-
-        drawChart(canvas, profile, result)
-
-        if ((i + 1) % 4 === 0 || i + 1 === chartRows.length) {
-          setProgress(i + 1, chartRows.length, "charts")
-          await new Promise((resolve) => setTimeout(resolve, 0))
+        let seg = []
+        let segNear = null
+        for (const pt of points) {
+          const isNear = pt.nearZone
+          if (segNear === null) {
+            segNear = isNear
+            seg = [pt]
+            continue
+          }
+          if (isNear !== segNear) {
+            strokeSegment(seg, segNear ? "#e57373" : "#4fc3f7")
+            seg = [seg[seg.length - 1], pt]
+            segNear = isNear
+          } else {
+            seg.push(pt)
+          }
         }
+        if (seg.length) strokeSegment(seg, segNear ? "#e57373" : "#4fc3f7")
+
+        // solver probe points
+        if (solverResult?.probes?.length) {
+          ctx.fillStyle = "rgba(255, 183, 77, 0.65)"
+          for (const probe of solverResult.probes) {
+            const px = xScale(probe.x)
+            // The solving guess has no altitude (Infinity): draw it on the peak.
+            const py = yScale(Math.max(-500, Math.min(10000, probe.alt)))
+            ctx.beginPath()
+            ctx.arc(px, py, 2.5 * dpr, 0, Math.PI * 2)
+            ctx.fill()
+          }
+        }
+
+        // axes labels
+        ctx.fillStyle = "#888"
+        ctx.font = `${10 * dpr}px Consolas, monospace`
+        ctx.textAlign = "right"
+        ctx.textBaseline = "middle"
+        for (let alt of [0, 5000, 10000]) {
+          ctx.fillText(String(alt), pad.l - 6 * dpr, yScale(alt))
+        }
+
+        ctx.textAlign = "center"
+        ctx.textBaseline = "top"
+        ctx.fillText(formatNum(xMin), pad.l, h - pad.b + 6 * dpr)
+        ctx.fillText(formatNum(password), pwX, h - pad.b + 6 * dpr)
+        ctx.fillText(formatNum(xMax), w - pad.r, h - pad.b + 6 * dpr)
       }
-    }
 
-    async function renderAll({ rerunTests = true } = {}) {
-      form.save()
-      const seed = ToolUi.numberOf(seedInput) || DEFAULT_SEED
-      const difficulty = ToolUi.numberOf(difficultyInput) || DEFAULT_DIFFICULTY
-      const testCount = parseTestCount()
-      const pointCount = ToolUi.numberOf(pointsInput) || 1200
-      const sortMode = sortInput.value
-      const chartLimit = Math.max(0, Math.min(500, Math.floor(ToolUi.numberOf(chartLimitInput) || 0)))
-
-      const runId = ++renderRunId
-      renderBtn.disabled = true
-      renderBtn.textContent = rerunTests ? "Running..." : "Updating..."
-      const cacheKey = resultsCacheKey()
-      const needTests =
-        rerunTests || cachedResults == null || cachedResults.cacheKey !== cacheKey
-
-      let rows
-      const sourceLabel = `sequential #1-${testCount}, seed ${seed}, difficulty ${difficulty}`
-      if (needTests) {
-        setProgress(0, testCount, "tests")
-        grid.replaceChildren()
-        rows = await buildRowsAsync({ seed, difficulty, count: testCount }, runId, setProgress)
-        if (runId !== renderRunId || rows == null) return
-        cachedResults = { rows, sourceLabel, cacheKey, seed, difficulty }
-      } else {
-        rows = cachedResults.rows
+      function solverLine(label, result) {
+        const status = result.solved ? "solved" : "FAILED"
+        const best = result.bestAlt != null ? `@ ${result.bestAlt.toFixed(1)} m` : ""
+        return `${label}: ${result.guesses} guesses, ${status}, best ${result.bestVal} ${best}`.trim()
       }
 
-      const sorted = sortRows(rows, sortMode)
-      const chartRows = chartLimit > 0 ? sorted.slice(0, chartLimit) : []
-
-      await renderChartGrid(chartRows, runId, pointCount, seed, difficulty)
-
-      if (runId !== renderRunId) return
-      renderSummary(rows, chartRows.length, sortMode, sourceLabel)
-      renderBtn.disabled = false
-      renderBtn.textContent = "Redraw"
-    }
-
-    renderBtn.addEventListener("click", () => renderAll({ rerunTests: true }))
-    window.addEventListener("resize", () => {
-      clearTimeout(window._kothResize)
-      window._kothResize = setTimeout(() => {
-        if (cachedResults && !document.getElementById("panelKoth").hidden) renderAll({ rerunTests: false })
-      }, 150)
-    })
-
-    // Tabs. The KingOfTheHill sweep starts the first time its tab is shown, not on every load.
-    const TAB_KEY = "toolui.kothViz.tab"
-    const tabButtons = [...document.querySelectorAll(".tabs .tab")]
-    let kothStarted = false
-    function showPanel(panelId) {
-      for (const button of tabButtons) {
-        const on = button.dataset.panel === panelId
-        button.classList.toggle("on", on)
-        document.getElementById(button.dataset.panel).hidden = !on
+      function summarizeSolver(label, results) {
+        let solved = 0
+        let total = 0
+        let min = Infinity
+        let max = -Infinity
+        for (const r of results) {
+          if (r.solved) solved++
+          const g = r.guesses
+          total += g
+          if (g < min) min = g
+          if (g > max) max = g
+        }
+        const n = results.length
+        const avg = n > 0 ? total / n : 0
+        return { label, solved, total, min: n > 0 ? min : 0, max: n > 0 ? max : 0, avg }
       }
-      ToolUi.store.write(TAB_KEY, panelId)
-      if (panelId === "panelAll") {
-        initAllSolversTab(
-          () => new Worker(new URL("../dnet/allSolversWorker.ts", import.meta.url), { type: "module" })
+
+      function renderSummary(rows, chartCount, sortMode, sourceLabel) {
+        const summary = summarizeSolver(
+          "solver",
+          rows.map((r) => r.result)
         )
+        const failed = rows.filter((r) => !r.result.solved).length
+        const sortLabel = sortInput.options[sortInput.selectedIndex].text
+        summaryEl.innerHTML = [
+          `<div><strong>${summary.label}</strong> ${summary.solved}/${rows.length} solved${failed ? `, <span class="neg">${failed} failed</span>` : ""}, avg ${summary.avg.toFixed(1)} (${summary.min}-${summary.max}), total ${summary.total}</div>`,
+          `<div><strong>source</strong> ${sourceLabel}</div>`,
+          `<div><strong>charts</strong> showing ${chartCount}/${rows.length} (${sortLabel})</div>`,
+        ].join("")
       }
-      else if (!kothStarted) {
-        kothStarted = true
-        renderAll({ rerunTests: true })
-        solverPool.ensure().catch(() => {})
-      } else if (cachedResults) renderAll({ rerunTests: false })
-    }
-    for (const button of tabButtons) button.addEventListener("click", () => showPanel(button.dataset.panel))
-    showPanel(ToolUi.store.read(TAB_KEY, "panelKoth") === "panelAll" ? "panelAll" : "panelKoth")
-  </script>
-</body>
+
+      async function renderChartGrid(chartRows, runId, pointCount, seed, difficulty) {
+        grid.replaceChildren()
+        if (chartRows.length === 0) return
+
+        setProgress(0, chartRows.length, "charts", "loading probe traces...")
+        for (let i = 0; i < chartRows.length; i++) {
+          if (runId !== renderRunId) return
+          const row = chartRows[i]
+          const { index, result } = row
+          const assignment = generateAssignmentAt(seed, index, difficulty).assignment
+          if (!result.probes?.length) {
+            const traced = runSolver(assignment, { returnSamples: true })
+            result.probes = traced.probes
+          }
+          // The left-tail hunt probes outside the numeric range; widen the chart to show those.
+          let from = Infinity
+          let to = -Infinity
+          for (const probe of result.probes) {
+            if (probe.x < from) from = probe.x
+            if (probe.x > to) to = probe.x
+          }
+          const profile = sampleAltitudeProfile(assignment, { pointCount, from, to })
+
+          const card = document.createElement("article")
+          card.className = "plot"
+
+          const h2 = document.createElement("h2")
+          h2.textContent = `#${index}  password ${assignment.password}`
+          card.appendChild(h2)
+
+          const meta = document.createElement("div")
+          meta.className = "meta"
+
+          const solverRow = document.createElement("div")
+          solverRow.className = "meta-row"
+          const guessClass = result.solved ? "" : " neg"
+          solverRow.innerHTML = `<span class="label">solver</span><span class="${guessClass.trim()}">${solverLine("", result).slice(2)}</span>`
+          meta.appendChild(solverRow)
+
+          const rangeRow = document.createElement("div")
+          rangeRow.className = "meta-row"
+          const outside = result.probes.filter((probe) => probe.x < profile.min || probe.x > profile.max).length
+          rangeRow.innerHTML = `<span class="label">range</span><span>${formatNum(profile.min)} .. ${formatNum(profile.max)}${outside ? ` (${outside} probe${outside === 1 ? "" : "s"} outside)` : ""}</span>`
+          meta.appendChild(rangeRow)
+
+          card.appendChild(meta)
+
+          const canvas = document.createElement("canvas")
+          card.appendChild(canvas)
+          grid.appendChild(card)
+
+          drawChart(canvas, profile, result)
+
+          if ((i + 1) % 4 === 0 || i + 1 === chartRows.length) {
+            setProgress(i + 1, chartRows.length, "charts")
+            await new Promise((resolve) => setTimeout(resolve, 0))
+          }
+        }
+      }
+
+      async function renderAll({ rerunTests = true } = {}) {
+        form.save()
+        const seed = ToolUi.numberOf(seedInput) || DEFAULT_SEED
+        const difficulty = ToolUi.numberOf(difficultyInput) || DEFAULT_DIFFICULTY
+        const testCount = parseTestCount()
+        const pointCount = ToolUi.numberOf(pointsInput) || 1200
+        const sortMode = sortInput.value
+        const chartLimit = Math.max(0, Math.min(500, Math.floor(ToolUi.numberOf(chartLimitInput) || 0)))
+
+        const runId = ++renderRunId
+        renderBtn.disabled = true
+        renderBtn.textContent = rerunTests ? "Running..." : "Updating..."
+        const cacheKey = resultsCacheKey()
+        const needTests = rerunTests || cachedResults == null || cachedResults.cacheKey !== cacheKey
+
+        let rows
+        const sourceLabel = `sequential #1-${testCount}, seed ${seed}, difficulty ${difficulty}`
+        if (needTests) {
+          setProgress(0, testCount, "tests")
+          grid.replaceChildren()
+          rows = await buildRowsAsync({ seed, difficulty, count: testCount }, runId, setProgress)
+          if (runId !== renderRunId || rows == null) return
+          cachedResults = { rows, sourceLabel, cacheKey, seed, difficulty }
+        } else {
+          rows = cachedResults.rows
+        }
+
+        const sorted = sortRows(rows, sortMode)
+        const chartRows = chartLimit > 0 ? sorted.slice(0, chartLimit) : []
+
+        await renderChartGrid(chartRows, runId, pointCount, seed, difficulty)
+
+        if (runId !== renderRunId) return
+        renderSummary(rows, chartRows.length, sortMode, sourceLabel)
+        renderBtn.disabled = false
+        renderBtn.textContent = "Redraw"
+      }
+
+      renderBtn.addEventListener("click", () => renderAll({ rerunTests: true }))
+      window.addEventListener("resize", () => {
+        clearTimeout(window._kothResize)
+        window._kothResize = setTimeout(() => {
+          if (cachedResults && !document.getElementById("panelKoth").hidden) renderAll({ rerunTests: false })
+        }, 150)
+      })
+
+      // Tabs. The KingOfTheHill sweep starts the first time its tab is shown, not on every load.
+      const TAB_KEY = "toolui.kothViz.tab"
+      const tabButtons = [...document.querySelectorAll(".tabs .tab")]
+      let kothStarted = false
+      function showPanel(panelId) {
+        for (const button of tabButtons) {
+          const on = button.dataset.panel === panelId
+          button.classList.toggle("on", on)
+          document.getElementById(button.dataset.panel).hidden = !on
+        }
+        ToolUi.store.write(TAB_KEY, panelId)
+        if (panelId === "panelAll") {
+          initAllSolversTab(
+            () => new Worker(new URL("../dnet/allSolversWorker.ts", import.meta.url), { type: "module" })
+          )
+        } else if (!kothStarted) {
+          kothStarted = true
+          renderAll({ rerunTests: true })
+          solverPool.ensure().catch(() => {})
+        } else if (cachedResults) renderAll({ rerunTests: false })
+      }
+      for (const button of tabButtons) button.addEventListener("click", () => showPanel(button.dataset.panel))
+      showPanel(ToolUi.store.read(TAB_KEY, "panelKoth") === "panelAll" ? "panelAll" : "panelKoth")
+    </script>
+  </body>
 </html>

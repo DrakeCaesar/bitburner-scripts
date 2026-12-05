@@ -18,14 +18,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const root = path.join(__dirname, "..")
 const isWindows = process.platform === "win32"
 
-const FACTIONS_5_13 = [
-  "Netburners",
-  "Slum Snakes",
-  "The Black Hand",
-  "Tetrads",
-  "Daedalus",
-  "Illuminati",
-]
+const FACTIONS_5_13 = ["Netburners", "Slum Snakes", "The Black Hand", "Tetrads", "Daedalus", "Illuminati"]
 
 function findExe() {
   const exe = isWindows ? "ipvgo_game.exe" : "ipvgo_game"

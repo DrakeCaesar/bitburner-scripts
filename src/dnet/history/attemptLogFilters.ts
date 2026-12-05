@@ -1,4 +1,4 @@
-import type { AttemptKind, AttemptRecord } from "../types.js"
+import type { AttemptRecord } from "../types.js"
 
 /** Worker command types plus session lifecycle and generic notes. */
 export type AttemptLogCommand =
@@ -34,9 +34,7 @@ export const ATTEMPT_LOG_ENABLED: Record<AttemptLogCommand, boolean> = {
   note: true,
 }
 
-export function attemptLogCommand(
-  entry: Pick<AttemptRecord, "kind" | "guess" | "note">,
-): AttemptLogCommand {
+export function attemptLogCommand(entry: Pick<AttemptRecord, "kind" | "guess" | "note">): AttemptLogCommand {
   switch (entry.kind) {
     case "probe":
       return "probe"

@@ -81,9 +81,7 @@ export async function main(ns: NS): Promise<void> {
 
   ns.tprint("")
   ns.tprint(`Infiltration targets (${rows.length}), sorted easiest first`)
-  ns.tprint(
-    `Your combat+cha total: ${combatStats} (str+def+dex+agi+cha). Rating is for your current stats.`
-  )
+  ns.tprint(`Your combat+cha total: ${combatStats} (str+def+dex+agi+cha). Rating is for your current stats.`)
   ns.tprint("Docs recommend rating ~43 or below (roughly Normal). Blocked = cannot start.")
   ns.tprint("")
 

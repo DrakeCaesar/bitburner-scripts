@@ -16,7 +16,6 @@ import {
   formatHeadcountEconomics,
   headcountEconomicsToTableRow,
   baselineJobCountsFromOffice,
-  officeJobCountsFromEmployeeJobs,
   formatJobCounts,
   MAX_OFFICE_EMPLOYEES_FOR_OPTIMIZE,
   optimizeMaterialJobCounts,
@@ -28,7 +27,6 @@ import {
 } from "@/libraries/corporation/simulation/officeJobs.js"
 import {
   cityIsDevelopingProduct,
-  divisionIsDevelopingProduct,
   estimateDevelopmentEtaSeconds,
   estimateDevelopmentProgressPerCycle,
   formatDevelopmentEta,
@@ -117,8 +115,7 @@ export function buildDivisionHeadcountPlanTables(ns: NS, divisionName: string): 
     if (cityIsDevelopingProduct(ns, divisionName, city)) {
       const devStatuses = getProductDevelopmentStatuses(ns, divisionName).filter((d) => d.city === city)
       const devLabel = devStatuses.map((d) => `${d.name} ${d.progress.toFixed(0)}%`).join(", ")
-      const progressPercent =
-        devStatuses.length > 0 ? Math.min(...devStatuses.map((d) => d.progress)) : 0
+      const progressPercent = devStatuses.length > 0 ? Math.min(...devStatuses.map((d) => d.progress)) : 0
       const jobInput: OfficeJobOptimizeInput = {
         numEmployees: office.numEmployees,
         employeeJobs: { ...office.employeeJobs },
@@ -176,13 +173,7 @@ export function buildDivisionHeadcountPlanTables(ns: NS, divisionName: string): 
     const rates = extractPerEmployeeRates(jobInput)
     const salaryBase = officeSalaryInput(office)
 
-    const economics = enumerateHeadcountEconomics(
-      office.size,
-      office.numEmployees,
-      rates,
-      profitContext,
-      salaryBase
-    )
+    const economics = enumerateHeadcountEconomics(office.size, office.numEmployees, rates, profitContext, salaryBase)
     const optimal = findOptimalHeadcount(office.size, office.numEmployees, rates, profitContext, salaryBase)
     if (economics.length === 0 || !optimal) continue
 
@@ -197,12 +188,7 @@ export function buildDivisionHeadcountPlanTables(ns: NS, divisionName: string): 
       gameProfitPerSec,
       secondsPerMarketCycle: profitContext.secondsPerMarketCycle,
       rows: economics.map((econ) =>
-        headcountEconomicsToTableRow(
-          econ,
-          office.numEmployees,
-          optimalEmployees,
-          profitContext.secondsPerMarketCycle
-        )
+        headcountEconomicsToTableRow(econ, office.numEmployees, optimalEmployees, profitContext.secondsPerMarketCycle)
       ),
     })
   }
@@ -234,14 +220,7 @@ function officeSalaryInput(office: Office): OfficeSalaryInput {
 function applyJobCounts(ns: NS, divisionName: string, city: CityName, counts: OfficeJobCounts): void {
   const corp = ns.corporation
   // setJobAssignment only moves staff from Unassigned; zero every role first.
-  const jobs = [
-    "Operations",
-    "Engineer",
-    "Business",
-    "Management",
-    "Research & Development",
-    "Intern",
-  ] as const
+  const jobs = ["Operations", "Engineer", "Business", "Management", "Research & Development", "Intern"] as const
   for (const job of jobs) {
     corp.setJobAssignment(divisionName, city, job, 0)
   }
@@ -397,10 +376,7 @@ export function buildFarmlandProfitContext(ns: NS, divisionName: string, city: C
 
   const observedDivisionRevenuePerSecond = division.lastCycleRevenue
   const observedDivisionExpensePerSecond = division.lastCycleExpenses
-  const observedSalaryPerSecond = Math.max(
-    0,
-    observedDivisionExpensePerSecond - observedMaterialExpensePerSecond
-  )
+  const observedSalaryPerSecond = Math.max(0, observedDivisionExpensePerSecond - observedMaterialExpensePerSecond)
 
   return {
     sim,
@@ -416,8 +392,7 @@ export function buildFarmlandProfitContext(ns: NS, divisionName: string, city: C
       office.employeeJobs,
       office.employeeProductionByJob
     ),
-    observedProductionPerSecond:
-      observedProductionPerSecond > 0 ? observedProductionPerSecond : undefined,
+    observedProductionPerSecond: observedProductionPerSecond > 0 ? observedProductionPerSecond : undefined,
     observedDivisionRevenuePerSecond,
     observedDivisionExpensePerSecond,
     observedMaterialExpensePerSecond,
@@ -455,9 +430,7 @@ export async function balanceJobs(ns: NS, divisionName: string, city: CityName):
     return `${formatJobCounts(devCounts, 0, undefined, undefined)} ~${progPerCycle.toFixed(2)}%/cycle`
   }
   const profitContext = buildFarmlandProfitContext(ns, divisionName, city)
-  const simSnapshot = USE_EXHAUSTIVE_OFFICE_JOB_SEARCH
-    ? captureCorporationSnapshot(ns, divisionName)
-    : null
+  const simSnapshot = USE_EXHAUSTIVE_OFFICE_JOB_SEARCH ? captureCorporationSnapshot(ns, divisionName) : null
 
   let optimal = null
   if (USE_EXHAUSTIVE_OFFICE_JOB_SEARCH && simSnapshot && profitContext) {
@@ -579,10 +552,7 @@ function tryUpgradeOfficeSize(
       return
     }
 
-    if (
-      optimal.economics.netProfit <=
-      currentEcon.netProfit + MIN_NET_PROFIT_GAIN_PER_CYCLE * spc
-    ) {
+    if (optimal.economics.netProfit <= currentEcon.netProfit + MIN_NET_PROFIT_GAIN_PER_CYCLE * spc) {
       lines.push(
         `${divisionName}/${city}: skip office +${increase} (net $${(curNet / 1e3).toFixed(1)}k/s→` +
           `$${(optNet / 1e3).toFixed(1)}k/s at ${optimal.targetHeadcount} staff)`
@@ -620,11 +590,7 @@ export async function maintainOfficeStaff(
   const profitContext = buildFarmlandProfitContext(ns, divisionName, city)
   const developingProduct = cityIsDevelopingProduct(ns, divisionName, city)
 
-  if (
-    office.numEmployees < office.size &&
-    office.numEmployees < MAX_OFFICE_EMPLOYEES &&
-    funds > OFFICE_FUND_BUFFER
-  ) {
+  if (office.numEmployees < office.size && office.numEmployees < MAX_OFFICE_EMPLOYEES && funds > OFFICE_FUND_BUFFER) {
     let allowHire = office.numEmployees === 0
     let optimalStaff = office.size
 
@@ -646,10 +612,7 @@ export async function maintainOfficeStaff(
         optimalStaff = optimal.targetHeadcount
         allowHire = office.numEmployees < optimalStaff
         if (!allowHire && office.numEmployees < office.size) {
-          const netPerSec = economicsPerSecond(
-            optimal.economics,
-            profitContext.secondsPerMarketCycle
-          ).net
+          const netPerSec = economicsPerSecond(optimal.economics, profitContext.secondsPerMarketCycle).net
           lines.push(
             `${divisionName}/${city}: staff ${office.numEmployees}/${office.size} ` +
               `(optimal ${optimalStaff}, net $${(netPerSec / 1e3).toFixed(1)}k/s) — not hiring`

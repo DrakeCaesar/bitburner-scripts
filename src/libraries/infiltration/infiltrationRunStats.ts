@@ -5,12 +5,7 @@ import {
   type InfiltrationMoneyGoal,
   type InfiltrationRepTier,
 } from "../factionWork.js"
-import {
-  GYM_NAME,
-  combatGymExpPerSecond,
-  getSoonestLevelCombatGymSkill,
-  type CombatGymSkill,
-} from "../gymWorkout.js"
+import { GYM_NAME, combatGymExpPerSecond, getSoonestLevelCombatGymSkill, type CombatGymSkill } from "../gymWorkout.js"
 import {
   CHARISMA_GRIND_THRESHOLD,
   getActiveMegacorp,
@@ -20,7 +15,11 @@ import {
   pickBestCompanyField,
   VOLHAVEN_CITY,
 } from "../megacorpWork.js"
-import { areAllInfiltrationsDoable, getInfiltrationVictoryRewardPathsForTarget, type InfiltrationVictoryRewardPaths } from "./infiltrationTargets.js"
+import {
+  areAllInfiltrationsDoable,
+  getInfiltrationVictoryRewardPathsForTarget,
+  type InfiltrationVictoryRewardPaths,
+} from "./infiltrationTargets.js"
 import { getTargetFavor } from "../factionWork.js"
 import type { InfiltrationRewardGoal, InfiltrationTarget } from "./infiltrationTargets.js"
 
@@ -82,12 +81,7 @@ export class InfiltrationRunStatsTracker {
   private predictedReward = 0
   private rewardPaths: InfiltrationVictoryRewardPaths | null = null
 
-  beginCycle(
-    ns: NS,
-    target: InfiltrationTarget,
-    goal: InfiltrationRewardGoal,
-    faction: FactionName | null
-  ): void {
+  beginCycle(ns: NS, target: InfiltrationTarget, goal: InfiltrationRewardGoal, faction: FactionName | null): void {
     const key = locationKey(target)
     if (key !== this.activeLocationKey) {
       this.samples = []
@@ -99,8 +93,7 @@ export class InfiltrationRunStatsTracker {
     this.rewardGoal = goal
     this.faction = faction
     this.rewardPaths = getInfiltrationVictoryRewardPathsForTarget(ns, target, goal, faction)
-    this.predictedReward =
-      goal === "money" ? this.rewardPaths.sellCash : this.rewardPaths.effectiveRep
+    this.predictedReward = goal === "money" ? this.rewardPaths.sellCash : this.rewardPaths.effectiveRep
     this.cycleStartMs = Date.now()
   }
 
@@ -123,9 +116,7 @@ export class InfiltrationRunStatsTracker {
 
   getView(ns: NS): InfiltrationRunView {
     const repGoal =
-      this.rewardGoal === "reputation" && this.faction != null
-        ? getInfiltrationRepGoal(ns, this.faction)
-        : null
+      this.rewardGoal === "reputation" && this.faction != null ? getInfiltrationRepGoal(ns, this.faction) : null
     const moneyGoal = this.rewardGoal === "money" ? getInfiltrationMoneyGoal(ns) : null
 
     const roundCount = this.samples.length
@@ -146,12 +137,7 @@ export class InfiltrationRunStatsTracker {
 
     let etaMs: number | null = null
     let etaRuns: number | null = null
-    if (
-      this.rewardGoal === "reputation" &&
-      repGoal != null &&
-      repGoal.repNeeded > 0 &&
-      this.predictedReward > 0
-    ) {
+    if (this.rewardGoal === "reputation" && repGoal != null && repGoal.repNeeded > 0 && this.predictedReward > 0) {
       etaRuns = Math.ceil(repGoal.repNeeded / this.predictedReward)
       if (avgCycleMs != null && avgCycleMs > 0) {
         etaMs = etaRuns * avgCycleMs
@@ -309,9 +295,7 @@ function formatInfiltrationVictoryRewardPathLines(
   } else if (!paths.canDonate) {
     const favor = ns.singularity.getFactionFavor(faction)
     const favorRequired = getTargetFavor(ns)
-    lines.push(
-      `Donate: ${ns.format.number(paths.donateRep)} rep (locked, favor ${favor}/${favorRequired})`
-    )
+    lines.push(`Donate: ${ns.format.number(paths.donateRep)} rep (locked, favor ${favor}/${favorRequired})`)
   } else {
     lines.push(`Donate: ${ns.format.number(paths.donateRep)} rep`)
   }
@@ -357,7 +341,9 @@ export function formatInfiltrationRunViewLines(ns: NS, view: InfiltrationRunView
     if (grind?.faction === view.faction) {
       lines.push(`Target: ${grind.augmentName} (${formatInfiltrationTierLabel(grind.tier)})`)
     }
-    lines.push(`Predicted: ${ns.format.number(view.predictedReward)} rep (${formatVictoryRewardPathLabel(view.rewardPaths?.chosenPath ?? "trade")})`)
+    lines.push(
+      `Predicted: ${ns.format.number(view.predictedReward)} rep (${formatVictoryRewardPathLabel(view.rewardPaths?.chosenPath ?? "trade")})`
+    )
   } else {
     lines.push("Grinding: money (no faction target)")
     lines.push(`Predicted: ${ns.format.number(view.predictedReward)}`)
@@ -379,8 +365,7 @@ export function formatInfiltrationRunViewLines(ns: NS, view: InfiltrationRunView
       lines.push(`Last gain: ${ns.format.number(view.avgRewardPerCycle)}${unit}`)
     }
   } else {
-    const sampleNote =
-      view.roundCount > 1 ? ` (avg of ${Math.min(view.roundCount, MAX_CYCLE_SAMPLES)})` : ""
+    const sampleNote = view.roundCount > 1 ? ` (avg of ${Math.min(view.roundCount, MAX_CYCLE_SAMPLES)})` : ""
     if (view.avgCycleMs != null) {
       lines.push(`Avg round time${sampleNote}: ${ns.format.time(view.avgCycleMs)}`)
     }

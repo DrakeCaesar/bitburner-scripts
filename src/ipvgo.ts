@@ -27,12 +27,7 @@ import {
   toggleFactionEnabled,
   type IpvgoFactionConfig,
 } from "./libraries/ipvgo/factionConfig.js"
-import {
-  CHEAT_KIND_NAMES,
-  playEngineCheat,
-  readCheatContext,
-  readCheatStats,
-} from "./libraries/ipvgo/cheats.js"
+import { CHEAT_KIND_NAMES, playEngineCheat, readCheatContext, readCheatStats } from "./libraries/ipvgo/cheats.js"
 import {
   consumeDeferUiWake,
   consumeFactionEnabledToggle,
@@ -114,10 +109,7 @@ const IPVGO_SEARCH = {
 } as const
 
 /** Per-faction widths from the same Run pane: beam, replies kept, reply mass cap. */
-const IPVGO_FACTION_SEARCH: Record<
-  string,
-  { beam: number; whiteChildren: number; whiteMass: number }
-> = {
+const IPVGO_FACTION_SEARCH: Record<string, { beam: number; whiteChildren: number; whiteMass: number }> = {
   Netburners: { beam: 12, whiteChildren: 6, whiteMass: 0.9 },
   "Slum Snakes": { beam: 4, whiteChildren: 4, whiteMass: 0.76 },
   "The Black Hand": { beam: 2, whiteChildren: 6, whiteMass: 0.83 },
@@ -180,7 +172,12 @@ function buildAutoSetup(
   const boardSize = lockedBoardSize ?? (Math.min(...IPVGO_BOARD_SIZES) as IpvgoBoardSize)
   const opponent =
     lockedOpponent ??
-    pickHighestGainFaction(estimateNodePowerByFaction(ns, snapshot.opponentStats), snapshot.opponentStats, config, boardSize)
+    pickHighestGainFaction(
+      estimateNodePowerByFaction(ns, snapshot.opponentStats),
+      snapshot.opponentStats,
+      config,
+      boardSize
+    )
   return {
     opponent,
     boardSize,
@@ -323,11 +320,7 @@ function seedTimingActive(): boolean {
  * The plan entry to aim for: the best one whose tick is far enough ahead that the dashboard can
  * render before it starts.
  */
-function pickSeedChoice(
-  ns: NS,
-  plan: IpvgoSeedChoice[] | undefined,
-  clock: SeedClock | null
-): IpvgoSeedChoice | null {
+function pickSeedChoice(ns: NS, plan: IpvgoSeedChoice[] | undefined, clock: SeedClock | null): IpvgoSeedChoice | null {
   if (!plan || !clock) return null
   const now = ns.getPlayer().totalPlaytime
   return plan.find((choice) => tickForSeed(choice.seed, clock.bonus) > now + SEED_TICK_MS) ?? null
@@ -414,8 +407,7 @@ async function checkWhiteReplyParity(
     whiteChildren: width.whiteChildren,
     whiteMass: width.whiteMass,
     verifyRootReplies: IPVGO_SEARCH.verifyRootReplies,
-    whiteReplyCheck:
-      whiteMove.type === "pass" ? { pass: true } : { x: whiteMove.x, y: whiteMove.y },
+    whiteReplyCheck: whiteMove.type === "pass" ? { pass: true } : { x: whiteMove.x, y: whiteMove.y },
   }
 
   let report
@@ -485,10 +477,7 @@ async function stopOnParityError(
   await renderIpvgoDashboard(ns, tailLog, next, adaptiveLog)
 }
 
-type InProgressGame = {  opponent: GoOpponent
-  boardSize: IpvgoBoardSize
-  moveNumber: number
-}
+type InProgressGame = { opponent: GoOpponent; boardSize: IpvgoBoardSize; moveNumber: number }
 
 /** Adopt a live IPvGO game instead of resetBoardState (abandon = loss). */
 function detectInProgressGame(ns: NS): InProgressGame | null {
@@ -631,7 +620,6 @@ export async function main(ns: NS): Promise<void> {
     factionConfig,
     lockedOpponent
   )
-  let pendingGameResult: boolean | null = null
   await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
 
   if (!(await isIpvgoEngineAvailable())) {
@@ -697,22 +685,20 @@ export async function main(ns: NS): Promise<void> {
       const liveBoardSize = ns.go.getBoardState().length as IpvgoBoardSize
 
       if (currentPlayer === "None") {
-        pendingGameResult = null
-
         const deferred = takeDeferredSetup()
         if (deferred) {
           const setupApplied = applyIpvgoSetupChange(ns, snapshot, deferred, { forceReset: true })
           snapshot = withFactionConfig(ns, setupApplied.snapshot, factionConfig, lockedOpponent)
           activeOpponent = snapshot.opponent
           activeBoardSize = snapshot.boardSize as IpvgoBoardSize
-          } else {
+        } else {
           snapshot = withFactionConfig(ns, refreshFactionStats(snapshot, ns), factionConfig, lockedOpponent)
           const autoSetup = buildAutoSetup(ns, snapshot, factionConfig, lockedOpponent, lockedBoardSize)
           const setupApplied = applyIpvgoSetupChange(ns, snapshot, autoSetup, { forceReset: true })
           snapshot = withFactionConfig(ns, setupApplied.snapshot, factionConfig, lockedOpponent)
           activeOpponent = snapshot.opponent
           activeBoardSize = snapshot.boardSize as IpvgoBoardSize
-          }
+        }
         gamesPlayed++
         moveNumber = 0
         snapshot = {
@@ -760,9 +746,7 @@ export async function main(ns: NS): Promise<void> {
         const waitResult = await ns.go.opponentNextTurn(false)
         const oppMs = performance.now() - oppStarted
         if (waitResult.type === "gameOver") {
-          snapshot = logGameEnd(ns, snapshot, activeOpponent, (won) => {
-            pendingGameResult = won
-          })
+          snapshot = logGameEnd(ns, snapshot, activeOpponent)
           await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
           await sleepUntilIpvgoSetupChange(ns, 500)
           continue
@@ -772,9 +756,7 @@ export async function main(ns: NS): Promise<void> {
         const parity = await checkWhiteReplyParity(
           ns,
           snapshot,
-          waitResult.type === "pass"
-            ? { type: "pass" }
-            : { type: "move", x: waitResult.x ?? -1, y: waitResult.y ?? -1 }
+          waitResult.type === "pass" ? { type: "pass" } : { type: "move", x: waitResult.x ?? -1, y: waitResult.y ?? -1 }
         )
         if (parity) {
           await stopOnParityError(ns, snapshot, tailLog, adaptiveLog, parity)
@@ -815,9 +797,7 @@ export async function main(ns: NS): Promise<void> {
 
         const passResult = await ns.go.passTurn()
         if (passResult.type === "gameOver") {
-          snapshot = logGameEnd(ns, snapshot, activeOpponent, (won) => {
-            pendingGameResult = won
-          })
+          snapshot = logGameEnd(ns, snapshot, activeOpponent)
         }
         snapshot = syncGameState(ns, snapshot)
         await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
@@ -845,22 +825,9 @@ export async function main(ns: NS): Promise<void> {
       const cheatStats = readCheatStats(ns)
       const cheatsAvailable = IPVGO_SEARCH.cheats && cheatStats.available
       const seedClock = seedTimingActive() ? readSeedClock(ns) : null
-      const request = buildEngineRequest(
-        ns,
-        snapshot,
-        board,
-        history,
-        validMoves,
-        komi,
-        cheatsAvailable,
-        seedClock
-      )
+      const request = buildEngineRequest(ns, snapshot, board, history, validMoves, komi, cheatsAvailable, seedClock)
       const started = performance.now()
-      const analysis = await requestIpvgoEngineMoveInterruptible(
-        request,
-        hasIpvgoSetupPending,
-        (ms) => ns.sleep(ms)
-      )
+      const analysis = await requestIpvgoEngineMoveInterruptible(request, hasIpvgoSetupPending, (ms) => ns.sleep(ms))
       if (!analysis) {
         snapshot = {
           ...snapshot,
@@ -912,9 +879,7 @@ export async function main(ns: NS): Promise<void> {
               ? { type: "move", x: cheatResult.x, y: cheatResult.y }
               : { type: "pass" }
             : null
-          const cheatParity = cheatParityMove
-            ? await checkWhiteReplyParity(ns, snapshot, cheatParityMove)
-            : null
+          const cheatParity = cheatParityMove ? await checkWhiteReplyParity(ns, snapshot, cheatParityMove) : null
           if (cheatParity) {
             await stopOnParityError(ns, snapshot, tailLog, adaptiveLog, cheatParity)
             return
@@ -926,9 +891,7 @@ export async function main(ns: NS): Promise<void> {
               ns,
               snapshot,
               activeOpponent,
-              (won) => {
-                pendingGameResult = won
-              },
+              undefined,
               play.outcome === "ejected" ? false : undefined
             )
             await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
@@ -1033,9 +996,7 @@ export async function main(ns: NS): Promise<void> {
       }
 
       if (result.type === "gameOver") {
-        snapshot = logGameEnd(ns, snapshot, activeOpponent, (won) => {
-          pendingGameResult = won
-        })
+        snapshot = logGameEnd(ns, snapshot, activeOpponent)
         snapshot = {
           ...snapshot,
           lastOurMove: move,

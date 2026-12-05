@@ -21,7 +21,7 @@ function bundleKingOfTheHillCore() {
   const existing = fs.readFileSync(OUT, "utf8")
   fs.writeFileSync(
     OUT,
-    "/* Auto-generated — edit bench/koth/kingOfTheHillCore.ts; run pnpm run test:koth:bundle */\n" + existing,
+    "/* Auto-generated — edit bench/koth/kingOfTheHillCore.ts; run pnpm run test:koth:bundle */\n" + existing
   )
   return OUT
 }

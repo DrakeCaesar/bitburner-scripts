@@ -47,6 +47,7 @@ else, including unset, runs the exploiter. The legacy heuristic MCTS engine that
 build as `ipvgo_engine` (and `IPVGO_ENGINE=native`) is gone: it contained no exploiter,
 nothing served it, and a tree built with only that target looked built while having no
 engine at all.
+
 ## Prerequisites
 
 - CMake 3.18+ (3.21+ for presets)
@@ -73,7 +74,7 @@ developer environment sets up (`INCLUDE`, `LIB`, `PATH`); without them a compile
 fails with `C1083: Cannot open include file: 'array'`. `Build-Native.ps1` finds
 Visual Studio with `vswhere`, imports that environment, and then runs CMake, so
 it works from any shell. Running bare `cmake --build ...` only works inside a
-*Developer PowerShell for VS*.
+_Developer PowerShell for VS_.
 
 Executables land in **`out/build/x64-Release/bin/`** (`ipvgo_game`,
 `ipvgo_game`, `koth_bench`, `koth_tune`). The helper scripts also accept the
@@ -86,7 +87,7 @@ and `Linux-*`. Each configuration builds into `out/build/<name>`, and all three
 x64 ones inherit `clang_cl_x64_x64`. It also carries `x64-Release-Msvc`, the
 cl.exe cross-check described below.
 
-`CMakePresets.json` (repo root, tracked) declares the *generator* and the *compiler*
+`CMakePresets.json` (repo root, tracked) declares the _generator_ and the _compiler_
 for every entry point: `x64-Release`, `x64-Debug`, `x64-Profile` and the two
 `x64-Pgo-*` passes, all Ninja, all `clang-cl`, and all pointing at the same
 `out/build/<name>` directories that `CMakeSettings.json` and `Build-Native.ps1` use,
@@ -122,7 +123,7 @@ cmake --preset macos-Release
 cmake --build --preset macos-Release
 ```
 
-**Building from the VS Code GUI.** CMake Tools builds *the selected target*, and the
+**Building from the VS Code GUI.** CMake Tools builds _the selected target_, and the
 engine is one target (`ipvgo_game`), so pick it - or `all` - in the target picker in the
 status bar ("CMake: Set Build Target"); the selection is remembered per folder. The build
 presets name it explicitly, so driving builds through the preset works too.
@@ -135,10 +136,10 @@ Visual Studio ships two C++ compilers; this project builds with the LLVM one,
 with `cl.exe` without asking for it and CMake stops with a message saying so, because
 the difference is large enough that a silent fallback would be a trap:
 
-| `optbench`, single-threaded, 12 runs per arm interleaved | MSVC (cl) | clang-cl | delta |
-|---|---|---|---|
-| depth 3, best of 5 | 415.3 ms | **348.1 ms** | **-16.2%** |
-| depth 4, best of 2 | 7 321.2 ms | **6 028.6 ms** | **-17.7%** |
+| `optbench`, single-threaded, 12 runs per arm interleaved | MSVC (cl)  | clang-cl       | delta      |
+| -------------------------------------------------------- | ---------- | -------------- | ---------- |
+| depth 3, best of 5                                       | 415.3 ms   | **348.1 ms**   | **-16.2%** |
+| depth 4, best of 2                                       | 7 321.2 ms | **6 028.6 ms** | **-17.7%** |
 
 Node counts are identical in every run (51 818 at depth 3, 985 794 at depth 4) and
 `selftest` passes in both, so the search makes exactly the same decisions and only the
@@ -179,13 +180,13 @@ it survives a restart:
   paths and whether each exists in the snapshot, so it is never a guess);
 - `IPVGO_ENGINE_BUILD=clang|msvc` in the environment is an operator override: it wins over
   the saved choice and the dropdown then shows itself as locked with `forced by
-  IPVGO_ENGINE_BUILD`.
+IPVGO_ENGINE_BUILD`.
 
 Whatever is active is visible three ways: the startup banner prints
 `Engine binary: out/build/<tree>/bin/ipvgo_game.exe`, the header dropdown names it, and
 `/health` reports `gamePath`. Both trees answer identically - same node counts, `selftest`
 passes - so flipping is for measuring one against the other, not for changing behaviour.
-Note that `IPVGO_ENGINE` is a different knob: it picks the *engine kind* (`exploit`,
+Note that `IPVGO_ENGINE` is a different knob: it picks the _engine kind_ (`exploit`,
 `mcgs` or `native`), not a binary path.
 
 #### The cl.exe cross-check build
@@ -296,13 +297,13 @@ actual weaknesses.
   single line is one of many equally likely moves and the deep search chases a
   fiction. So the trade is enabled only when, in every one of six spread-out
   positions Black could reach, a single White reply covers 90% of the mass. It has
-  to be measured in the positions White replies *from* - at the root, even
+  to be measured in the positions White replies _from_ - at the root, even
   Netburners looks concentrated. 7x7, 20k budget, 60 games per faction:
 
-  | | Netburners | SlumSnakes | BlackHand | Tetrads | Daedalus | Illuminati |
-  |---|---|---|---|---|---|---|
-  | fixed width | 53 | 51 | 59 | 46 | 45 | 19 |
-  | adaptive | 55 | 48 | 56 | 49 | 48 | 38 |
+  |             | Netburners | SlumSnakes | BlackHand | Tetrads | Daedalus | Illuminati |
+  | ----------- | ---------- | ---------- | --------- | ------- | -------- | ---------- |
+  | fixed width | 53         | 51         | 59        | 46      | 45       | 19         |
+  | adaptive    | 55         | 48         | 56        | 49      | 48       | 38         |
 
   273 -> 294 wins of 360. The gain is not board-specific: 5x5 goes 99 -> 108 of 120
   and 9x9 84 -> 101 of 120 on the same 20-game-per-faction comparison.
@@ -368,14 +369,14 @@ node ipvgo-engine/tools/refparity.mjs <reference.js> out/refparity.json 400
 The corpus is 812 positions: named shapes plus seeded random boards, both sides to move. Current
 state:
 
-| What | Result |
-|------|--------|
-| Liberty counts | 812 / 812 exact |
-| Influence map (territory) | 812 / 812 exact |
+| What                           | Result          |
+| ------------------------------ | --------------- |
+| Liberty counts                 | 812 / 812 exact |
+| Influence map (territory)      | 812 / 812 exact |
 | Terminal score, influence mode | 812 / 812 exact |
 | Terminal score, immediate mode | 812 / 812 exact |
-| White's eye count | 812 / 812 exact |
-| Children and their weights | 812 / 812 exact |
+| White's eye count              | 812 / 812 exact |
+| Children and their weights     | 812 / 812 exact |
 
 **REFPARITY PASSED.** Every deterministic part of the port is bit-for-bit the original: the board
 primitives, the influence map, both scoring modes, White's eye count, and every child and weight of
@@ -400,15 +401,15 @@ improvement phase, where each one gets measured against `baselineplay` like anyt
 
 ### How it works
 
-| Piece | What it is |
-|-------|-----------|
-| Board | A flat 25-entry array of small integers: `-1` offline, `0` empty, `1` black, `2` white. Every kernel - liberties, capture, legality, influence - walks it with a constant stride, so a move costs a few array reads and no allocation. |
-| Identity | A Zobrist hash of the stones plus the side to move. Flipping the turn key turns a position's hash into its child's, so a successor needs no rehash. |
-| Value | A playout played to a finished board, scored from an influence map rather than a hand-written evaluation. The finished board is the result; nothing is estimated. |
-| Selection | PUCT with a standard-deviation prior: a barely-visited child is scored by how uncertain its parent is, so a position the search knows little about is explored before one whose value is already nailed down. |
-| Graph | Positions are identified by hash, so the search is a graph, not a tree. Every node on the line is rebuilt as the visit-weighted mean of its children, which is what lets two move orders reaching one position share their evidence. |
-| Opponent | White is scripted, not adversarial, so its edges are the replies its faction policy actually plays, weighted by how likely it is to play them, and the tail of that distribution is culled. |
-| Backup | `own` playout plus the visits each child earned, with the double-pass pseudo-child folded in, and a descent that stops when an edge has contributed less than its child already holds. |
+| Piece     | What it is                                                                                                                                                                                                                             |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Board     | A flat 25-entry array of small integers: `-1` offline, `0` empty, `1` black, `2` white. Every kernel - liberties, capture, legality, influence - walks it with a constant stride, so a move costs a few array reads and no allocation. |
+| Identity  | A Zobrist hash of the stones plus the side to move. Flipping the turn key turns a position's hash into its child's, so a successor needs no rehash.                                                                                    |
+| Value     | A playout played to a finished board, scored from an influence map rather than a hand-written evaluation. The finished board is the result; nothing is estimated.                                                                      |
+| Selection | PUCT with a standard-deviation prior: a barely-visited child is scored by how uncertain its parent is, so a position the search knows little about is explored before one whose value is already nailed down.                          |
+| Graph     | Positions are identified by hash, so the search is a graph, not a tree. Every node on the line is rebuilt as the visit-weighted mean of its children, which is what lets two move orders reaching one position share their evidence.   |
+| Opponent  | White is scripted, not adversarial, so its edges are the replies its faction policy actually plays, weighted by how likely it is to play them, and the tail of that distribution is culled.                                            |
+| Backup    | `own` playout plus the visits each child earned, with the double-pass pseudo-child folded in, and a descent that stops when an edge has contributed less than its child already holds.                                                 |
 
 ### The playout policy is where the strength is
 
@@ -432,11 +433,11 @@ would never play and the search spends its playouts on lines that cannot happen.
 The playout search runs on every core by default. What is shared between cores is the root and
 nothing else:
 
-| Piece | Per worker or shared | Why |
-|-------|----------------------|-----|
-| The graph, the transposition table, the descent scratch, the superko set | per worker | The alternative - one graph, atomics on every visit counter, a lock around node creation - puts synchronisation in the hottest loop in the engine, because node creation is most of the work. |
-| The root position, the game history, the config | shared | Read-only. |
-| The result | merged at the root | Each worker's root children are summed: a move's total is the visits every tree gave it, and its value is their visit-weighted mean. |
+| Piece                                                                    | Per worker or shared | Why                                                                                                                                                                                           |
+| ------------------------------------------------------------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The graph, the transposition table, the descent scratch, the superko set | per worker           | The alternative - one graph, atomics on every visit counter, a lock around node creation - puts synchronisation in the hottest loop in the engine, because node creation is most of the work. |
+| The root position, the game history, the config                          | shared               | Read-only.                                                                                                                                                                                    |
+| The result                                                               | merged at the root   | Each worker's root children are summed: a move's total is the visits every tree gave it, and its value is their visit-weighted mean.                                                          |
 
 Workers **claim batches of playouts from one counter** rather than being handed a fixed share. What
 a playout costs depends on how deep it lands and whether it expands a White node, which the
@@ -447,7 +448,7 @@ off the hot path and the imbalance under a couple of percent. The calling thread
 Two things this design does not do, both deliberate:
 
 - **No worker pool.** The exploiter keeps workers parked because its round is a depth iteration and
-  a round can be 60 us. Here the round is the *whole move*, so thread creation is a fraction of a
+  a round can be 60 us. Here the round is the _whole move_, so thread creation is a fraction of a
   percent, and a pool would only add a process-lifetime thread set to reason about.
 - **No shared transposition table.** That is the strength cost, and it is measured below.
 
@@ -458,12 +459,12 @@ eight-worker search would hold eight times the memory the cap promises.
 interleaved passes:
 
 | Workers | ms/move | Speedup |
-|---------|---------|---------|
-| 1 | 41.2 | 1.00x |
-| 2 | 25.2 | 1.63x |
-| 4 | 13.3 | 3.09x |
-| 6 | 9.0 | 4.57x |
-| 12 | 7.6 | 5.40x |
+| ------- | ------- | ------- |
+| 1       | 41.2    | 1.00x   |
+| 2       | 25.2    | 1.63x   |
+| 4       | 13.3    | 3.09x   |
+| 6       | 9.0     | 4.57x   |
+| 12      | 7.6     | 5.40x   |
 
 4.57x on 6 cores is 76% of ideal; the rest is what SMT is worth here. The block below was measured
 before the optimisation passes, so its one-worker column is slower than the table above; the win
@@ -471,16 +472,16 @@ rates are the point of it.
 
 **Strength.** 20 games per faction, six factions, seed 11 (120 games), same playout budget:
 
-| Workers | Playouts/move | Wins | ms/move |
-|---------|---------------|------|---------|
-| 1 | 10 000 | 99/120 (82.5%) | 63.0 |
-| 12 | 10 000 | 91/120 (75.8%) | 11.0 |
-| 12 | 60 000 | 102/120 (85.0%) | 55.8 |
+| Workers | Playouts/move | Wins            | ms/move |
+| ------- | ------------- | --------------- | ------- |
+| 1       | 10 000        | 99/120 (82.5%)  | 63.0    |
+| 12      | 10 000        | 91/120 (75.8%)  | 11.0    |
+| 12      | 60 000        | 102/120 (85.0%) | 55.8    |
 
 The middle row is the honest cost: splitting a fixed budget N ways gives each tree N times less
 evidence, and the trees cannot pool their transpositions, so the same 10000 playouts buy a weaker
 search - about six points here. It is the same trap the exploiter's fixed-slice scheduler has.
-What threading buys is *time*, and the last row spends it: 60000 playouts in the same 56 ms as
+What threading buys is _time_, and the last row spends it: 60000 playouts in the same 56 ms as
 10000 on one worker, and a win rate that is level with (or slightly ahead of) the single tree
 within 120-game noise.
 
@@ -495,14 +496,14 @@ client should raise the playout budget to spend the seconds threading saves.
 
 10000 playouts per move - the reference's own budget - 6 games per faction, seed 11, one thread:
 
-| Faction | Wins | Avg margin | ms/move |
-|---------|------|-----------|---------|
-| Netburners | 4/6 | +4.0 | 36 |
-| Slum Snakes | 4/6 | +12.0 | 47 |
-| The Black Hand | 5/6 | +14.2 | 43 |
-| Tetrads | 6/6 | +16.8 | 48 |
-| Daedalus | 6/6 | +15.8 | 41 |
-| Illuminati | 5/6 | +11.7 | 41 |
+| Faction        | Wins | Avg margin | ms/move |
+| -------------- | ---- | ---------- | ------- |
+| Netburners     | 4/6  | +4.0       | 36      |
+| Slum Snakes    | 4/6  | +12.0      | 47      |
+| The Black Hand | 5/6  | +14.2      | 43      |
+| Tetrads        | 6/6  | +16.8      | 48      |
+| Daedalus       | 6/6  | +15.8      | 41      |
+| Illuminati     | 5/6  | +11.7      | 41      |
 
 **30 of 36 games.** This is the number to beat. Cost has fallen from 373 ms to 254 ms per six-game
 block (**-32 %**) and the page of results is byte-identical at every step - same wins, margins,
@@ -523,17 +524,17 @@ All of these are output-identical, so the harness above is the only test that ma
 either keeps the six lines byte-identical (bar the clock) or it is wrong. `prof --playout` supplied
 the ranking, and each number is the whole six-faction block.
 
-| Change | Cost |
-|--------|------|
-| Before | 373 ms |
-| Neighbour table and a bitmask flood in the liberty pass; every kernel stopped deriving x and y | 363 ms |
+| Change                                                                                                                                  | Cost   |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Before                                                                                                                                  | 373 ms |
+| Neighbour table and a bitmask flood in the liberty pass; every kernel stopped deriving x and y                                          | 363 ms |
 | Superko as a fixed open-addressed table; the game history inserted once per move, not once per playout (it had been 29 % of the search) | 294 ms |
-| Children hashed from the parent instead of rescanning 25 points each | 283 ms |
-| Liberties updated incrementally: only chains beside a point that changed are recounted | 273 ms |
-| The candidate list walked from an empty-point mask instead of testing all 25 points | 254 ms |
+| Children hashed from the parent instead of rescanning 25 points each                                                                    | 283 ms |
+| Liberties updated incrementally: only chains beside a point that changed are recounted                                                  | 273 ms |
+| The candidate list walked from an empty-point mask instead of testing all 25 points                                                     | 254 ms |
 
 Two of those were wrong first and the harness caught both. The incremental hash XORed duplicate
-entries from the capture work list, and the incremental liberty pass marked every *visited* point as
+entries from the capture work list, and the incremental liberty pass marked every _visited_ point as
 recounted - including the enemy stones its flood stepped over - so an adjacent chain could be skipped
 and keep a stale count. That second one was found by putting a full rescan beside the incremental
 one and aborting on the first disagreement.
@@ -562,6 +563,7 @@ The obvious levers, in the order they look worth trying:
   cache line per child today.
 - **Playout length.** A playout currently runs to a finished board. Late in a game the board is
   decided long before that, and the influence map knows it.
+
 ## Bench GUI (browser)
 
 ```bash
@@ -616,10 +618,11 @@ Both are remembered across reloads, separately from the run form.
 
 **Lock losses (N)** keeps this batch's losses as a fixed set. **Replay locked** then
 plays exactly those games again with whatever settings the form holds at that moment
+
 - budget, beam, replies, endgame knobs - so a tuning change is measured on the same
-boards instead of on a fresh random batch. The bar shows the set's seed and board
-size and, once a batch has replayed it, how that batch did: "this batch: 3 won, 9
-still lost". Games that came from the locked set are tagged `was LOSS` in the list.
+  boards instead of on a fresh random batch. The bar shows the set's seed and board
+  size and, once a batch has replayed it, how that batch did: "this batch: 3 won, 9
+  still lost". Games that came from the locked set are tagged `was LOSS` in the list.
 
 This is exact rather than approximate. A game is fully determined by the batch seed,
 its faction and its game number: `benchjson` reports the derived `seed` in its
@@ -650,11 +653,11 @@ blunder: the position before the move, the boards, what the evaluator said at ea
 step, the alternatives the search ranked, and how likely the reply that broke it
 was. Flags are:
 
-| flag | meaning |
-|---|---|
-| `BLUNDER` | `p(win)` of this move minus the next one is above the threshold (0.15) |
-| `SWING` | the same drop on the **fixed-depth** series, i.e. the position really got worse |
-| `CAPPED` | the value is 1.000 from a heuristic leaf: a cap, not a certainty |
+| flag      | meaning                                                                         |
+| --------- | ------------------------------------------------------------------------------- |
+| `BLUNDER` | `p(win)` of this move minus the next one is above the threshold (0.15)          |
+| `SWING`   | the same drop on the **fixed-depth** series, i.e. the position really got worse |
+| `CAPPED`  | the value is 1.000 from a heuristic leaf: a cap, not a certainty                |
 
 `flat` is the value of a fixed one-ply search (Black's move, then the modelled
 White replies, then the leaf), so it means the same thing on every move. The
@@ -687,7 +690,7 @@ faction and seed, then streams `ipvgo_game benchjson` events through the server:
 - a game list that only ever grows: rows are keyed by archive index and appended, so an open
   game's move table stays put and the scroll position survives games finishing under it,
 - a live progress line under the buttons: `2m 14s elapsed   38/120 games   32%   82 left
-  5.9 games/min   about 14m 02s left`, and the batch's total time once it ends. It is
+5.9 games/min   about 14m 02s left`, and the batch's total time once it ends. It is
   derived from the games that actually finished (`done / elapsed`), not from the per-move
   budget, so it accounts for whatever the search settings and the parallel-game setting do
   to throughput, and it waits for a couple of games before quoting a number so one slow
@@ -706,16 +709,16 @@ is stored in `localStorage` and restored on reload, so a refresh keeps your setu
 
 **Search tuning** (collapsible panel, also persisted) exposes the exploiter knobs:
 
-| Dial | Meaning | Default |
-|---|---|---|
-| Beam (our moves) | Black candidates kept per node (0 = all) | 12 |
-| Replies kept | opponent replies kept per node (0 = all) | 6 |
-| Reply mass cap | stop expanding replies past this probability mass | 0.9 |
-| Endgame empties | empty points at which the endgame is solved exactly | 6 |
-| Endgame node cap | node cap for that endgame solve | 30000 |
-| Max depth | iterative-deepening ceiling | 10 |
-| Threads | search threads (0 = all cores) | 0 |
-| Parallel games | play N games at once, one search thread each (N = core count; results unchanged) | off |
+| Dial             | Meaning                                                                          | Default |
+| ---------------- | -------------------------------------------------------------------------------- | ------- |
+| Beam (our moves) | Black candidates kept per node (0 = all)                                         | 12      |
+| Replies kept     | opponent replies kept per node (0 = all)                                         | 6       |
+| Reply mass cap   | stop expanding replies past this probability mass                                | 0.9     |
+| Endgame empties  | empty points at which the endgame is solved exactly                              | 6       |
+| Endgame node cap | node cap for that endgame solve                                                  | 30000   |
+| Max depth        | iterative-deepening ceiling                                                      | 10      |
+| Threads          | search threads (0 = all cores)                                                   | 0       |
+| Parallel games   | play N games at once, one search thread each (N = core count; results unchanged) | off     |
 
 Blank fields keep the engine default. Bigger beam/replies search more of the
 tree and cost roughly linearly in think time.
@@ -737,10 +740,10 @@ a running bench.
 
 Two more serve the loss explanation:
 
-| endpoint | returns |
-|---|---|
-| `GET /api/bench/game?index=N` | one archived game with its full move list and audit |
-| `GET /api/bench/game?index=N&format=text` | `{index, text, path: null}` — the replay, not written |
+| endpoint                                                | returns                                                                           |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `GET /api/bench/game?index=N`                           | one archived game with its full move list and audit                               |
+| `GET /api/bench/game?index=N&format=text`               | `{index, text, path: null}` — the replay, not written                             |
 | `POST /api/bench/explain` `{index, threshold?, write?}` | `{index, path, text}` — writes under `temp/lost-games/` unless `write` is `false` |
 
 `threshold` defaults to 0.15 (the `BLUNDER` marker).
@@ -775,11 +778,11 @@ node ipvgo-engine/tools/check-bench-stream.mjs 3010 4000
 
 Helper tools:
 
-| Tool | Purpose |
-|---|---|
+| Tool                                       | Purpose                                                                                                 |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
 | `tools/check-bench-stream.mjs <port> <ms>` | drives the SSE stream like the page and reports event counts, frame gaps, and every distinct `serverId` |
-| `tools/check-encoding.mjs <files...>` | flags non-ASCII (and mojibake) in text files |
-| `tools/fix-encoding.mjs <files...>` | repairs double-encoded text |
+| `tools/check-encoding.mjs <files...>`      | flags non-ASCII (and mojibake) in text files                                                            |
+| `tools/fix-encoding.mjs <files...>`        | repairs double-encoded text                                                                             |
 
 ## CLI benchmark
 
@@ -961,18 +964,18 @@ IPVGO_THREADS=1 IPVGO_NODE_LIMIT=4000 IPVGO_CACHE_STATS=1 \
   ./out/build/x64-Release/bin/ipvgo_game exploitplay "Slum Snakes" 7 4 2 1
 ```
 
-| measurement | current baseline |
-|---|---|
-| `optbench` per search (2 positions, depth 3) | ~185 ms (was ~192 ms before the move-generation pass, ~230 ms before the legality pass; wall clock is noisy, the node counts are the stable part), 39 012 nodes |
-| `optbench` position 1 / 2 | 11 181 nodes / 27 831 nodes (deterministic; values are win probabilities) |
-| `optbench --size=9 --positions=4 --depth=2 --threads=1 --reps=3` | ~77 ms/search (was ~78 ms before the move-generation pass, ~102 ms before the legality pass), 11 537 nodes |
-| `exploitplay Netburners 5 8 2 1` @4000, 1 thread | 668 ms think for 8 games (was 699 ms), same results |
-| `exploitplay Netburners 5 24 2 1` (fixed depth) | ~3.3 ms/move |
-| `exploitplay "Slum Snakes" 7 4 2 1` @4000, 1 thread | 2.79 s think (was 2.98 s), same nodes and moves |
-| `exploitplay Illuminati 9 2 2 1` @4000, 1 thread | 2.91 s think (was 3.66 s), same nodes and moves |
-| `exploitplay Illuminati 13 1 2 1` @4000, 1 thread | 16.0 s think (was 16.9 s), same nodes and moves; peak RSS 61.6 MB |
-| `exploitplay <faction> 19 1 2 1` @4000, 1 thread | works. Before the move-generation pass every 19x19 run died with `0xC0000409` (see that section) |
-| `profileworkload 5` (Illuminati 9x9) | ~13.9 ms/move before the reply-reuse pass |
+| measurement                                                      | current baseline                                                                                                                                                |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `optbench` per search (2 positions, depth 3)                     | ~185 ms (was ~192 ms before the move-generation pass, ~230 ms before the legality pass; wall clock is noisy, the node counts are the stable part), 39 012 nodes |
+| `optbench` position 1 / 2                                        | 11 181 nodes / 27 831 nodes (deterministic; values are win probabilities)                                                                                       |
+| `optbench --size=9 --positions=4 --depth=2 --threads=1 --reps=3` | ~77 ms/search (was ~78 ms before the move-generation pass, ~102 ms before the legality pass), 11 537 nodes                                                      |
+| `exploitplay Netburners 5 8 2 1` @4000, 1 thread                 | 668 ms think for 8 games (was 699 ms), same results                                                                                                             |
+| `exploitplay Netburners 5 24 2 1` (fixed depth)                  | ~3.3 ms/move                                                                                                                                                    |
+| `exploitplay "Slum Snakes" 7 4 2 1` @4000, 1 thread              | 2.79 s think (was 2.98 s), same nodes and moves                                                                                                                 |
+| `exploitplay Illuminati 9 2 2 1` @4000, 1 thread                 | 2.91 s think (was 3.66 s), same nodes and moves                                                                                                                 |
+| `exploitplay Illuminati 13 1 2 1` @4000, 1 thread                | 16.0 s think (was 16.9 s), same nodes and moves; peak RSS 61.6 MB                                                                                               |
+| `exploitplay <faction> 19 1 2 1` @4000, 1 thread                 | works. Before the move-generation pass every 19x19 run died with `0xC0000409` (see that section)                                                                |
+| `profileworkload 5` (Illuminati 9x9)                             | ~13.9 ms/move before the reply-reuse pass                                                                                                                       |
 
 Nodes, memo hits, chosen moves and values are identical before and after the
 pass at every configuration above except where noted; only the wall clock moved.
@@ -1010,8 +1013,6 @@ model offers two moves at 0.5 each and White passed. `policycheck` puts the same
 side - at 300 samples per position the sampler/model TV distance is ~0.15 at 5x5 and ~0.46 at
 13x13, so the model is measurably looser on a big board (the tool's number is sample-limited, so
 read it as a signal: agreement degrades with board size).
-
-
 
 Profiled with `prof "Slum Snakes" 7 10 4000` (the in-game configuration: 7x7,
 `nodeLimit=4000`, one thread). The profile build is not a speed measurement, only
@@ -1139,7 +1140,7 @@ sizes and factions: 0 mismatches, 79% answered incrementally.
 
 Two integer overflows inside the region walk cost a day of debugging and are worth
 remembering: the "visited" marks are generation-stamped and reused across calls, so
-the generations for a call have to be reserved *before* the first mark is written -
+the generations for a call have to be reserved _before_ the first mark is written -
 an early refusal that left marks behind made the next call treat parts of a region
 as already visited, which shows up as an eye that does not exist.
 
@@ -1150,7 +1151,7 @@ reason is the profile build: it disables inlining, which inflates code that is
 mostly small calls (the old eye pass was chains of `ChainSet::members`,
 `SimpleBoard::operator[]` and allocator traffic). Rebuilding the profile
 configuration with `-ProfileInlining` gives 29 ms/move against a Release 26 ms/move,
-and the shares from *that* build are the ones to plan with.
+and the shares from _that_ build are the ones to plan with.
 
 ### The bit-plane pass
 
@@ -1223,7 +1224,7 @@ leave node counts, memo hits and moves identical; together they are worth about
 
 What is deliberately **not** packed in:
 
-- **The reply distribution** (100-600 bytes). The memo is keyed by position *and*
+- **The reply distribution** (100-600 bytes). The memo is keyed by position _and_
   remaining depth, so a distribution hung off it would be duplicated once per depth,
   and bulk in the entry destroys the density that makes the probe cheap. It stays in
   its own position-keyed table: the experiment that kept distributions in the
@@ -1249,10 +1250,10 @@ slower: an entry is 160 bytes instead of 16, so the table grows 2.9 MB -> 12.7 M
 a 9x9 game, and a probe touches two or three cache lines instead of one. Interleaved,
 three rounds each:
 
-| | per-depth entries (16 B) | position-keyed (160 B) |
-|---|---|---|
+|                               | per-depth entries (16 B)    | position-keyed (160 B)      |
+| ----------------------------- | --------------------------- | --------------------------- |
 | `optbench --size=9 --depth=2` | 101.84 / 101.72 / 102.08 ms | 103.42 / 103.66 / 103.47 ms |
-| 7x7 @4000 | 2969 / 2980 / 3048 ms | 3007 / 3062 / 3036 ms |
+| 7x7 @4000                     | 2969 / 2980 / 3048 ms       | 3007 / 3062 / 3036 ms       |
 
 1-2% slower and 4x the memory, so the depth-keyed entries stay. The table is not
 lookup-bound: it is density-bound, which is the same reason the payload that would
@@ -1287,12 +1288,12 @@ anomalies), `policycheck` identical on three factions, `eyetest` 0 mismatches, a
 identical node counts, memo hits and moves everywhere. Interleaved against the
 previous build:
 
-| | before | after |
-|---|---|---|
+|                               | before             | after            |
+| ----------------------------- | ------------------ | ---------------- |
 | `optbench --size=9 --depth=2` | 102.22 / 101.93 ms | 79.22 / 79.48 ms |
-| 9x9 @4000, 2 games | 3645 / 3681 ms | 2920 / 2898 ms |
-| 7x7 @4000, 4 games | 3000 / 2955 ms | 2749 / 2836 ms |
-| 5x5 @4000, 8 games | 698 / 700 ms | 669 / 667 ms |
+| 9x9 @4000, 2 games            | 3645 / 3681 ms     | 2920 / 2898 ms   |
+| 7x7 @4000, 4 games            | 3000 / 2955 ms     | 2749 / 2836 ms   |
+| 5x5 @4000, 8 games            | 698 / 700 ms       | 669 / 667 ms     |
 
 **-22% at 9x9, -6% at 7x7, -4.5% at 5x5.** The gain scales with how many empty points
 a board has, because that is how many times the old path copied and packed a board.
@@ -1380,7 +1381,7 @@ chains - a flood is not needed.
   liberties belong to (capped at 8, as before).
 
 `BoardBits` is no longer used by the search. It is kept because it is the only
-*independent* implementation of these answers - the reference in `analysis.cpp` walks the
+_independent_ implementation of these answers - the reference in `analysis.cpp` walks the
 same chain set, so it cannot catch a chain-set error, while the bit planes re-derive
 everything from the board. `selftest` now checks all three side by side over 11 832
 queries, and it caught a real mistake on the first run: the point's own empty neighbours
@@ -1397,7 +1398,7 @@ Two ideas from the same profile were tried and rejected:
 
 - **Reusing one scratch vector for `growthMaxDeltaPoints()` / `jumpOptions()`** instead of
   returning a fresh one (they were top allocation sites at 700 k and 743 k allocations).
-  Measured 3.3% *slower* on the 9x9 bench, consistently over eight interleaved rounds, and
+  Measured 3.3% _slower_ on the 9x9 bench, consistently over eight interleaved rounds, and
   a shared buffer invites aliasing bugs if a caller ever holds two lists at once. Reverted.
 - **Growing the chain-cache ring from 6 to 12 slots** to cut the flood at leaf nodes:
   +0.2%, i.e. nothing. The misses are per leaf position, not evictions.
@@ -1448,11 +1449,11 @@ Two changes went in, and the root split now has two modes:
 
 Interleaved, 5 rounds, 12 threads, identical node counts:
 
-| benchmark | before | round robin | dynamic |
-|---|---|---|---|
-| `optbench --positions=2 --depth=3 --threads=12` | 53.7 ms | 45.3 ms (-16%) | 44.8 ms (**-17%**) |
-| `optbench --size=9 --positions=4 --depth=2 --threads=12` | 13.9 ms | 13.3 ms (-5%) | 12.5 ms (**-10%**) |
-| `exploitplay Illuminati 9 6 2 1` @4000, default threads | 4.7 ms/move | 3.9-4.3 | 3.7-4.5 |
+| benchmark                                                | before      | round robin    | dynamic            |
+| -------------------------------------------------------- | ----------- | -------------- | ------------------ |
+| `optbench --positions=2 --depth=3 --threads=12`          | 53.7 ms     | 45.3 ms (-16%) | 44.8 ms (**-17%**) |
+| `optbench --size=9 --positions=4 --depth=2 --threads=12` | 13.9 ms     | 13.3 ms (-5%)  | 12.5 ms (**-10%**) |
+| `exploitplay Illuminati 9 6 2 1` @4000, default threads  | 4.7 ms/move | 3.9-4.3        | 3.7-4.5            |
 
 Strength is unchanged within noise: Illuminati 9x9 @4000, 6 seeds x 10 games, three runs
 of the shipping (dynamic) build gave 45/60, 43/60 and 41/60 with margins -13.1, -16.3 and
@@ -1484,13 +1485,13 @@ scores) before and after, at 12 and 6 threads and at 4 000 and 1 000 nodes.
 Round shape (N workers x W of work, one depth iteration, joined per round), medians of
 paired interleaved trials on a 6-core/12-thread CPU:
 
-| round | `std::async` | persistent pool |
-|---|---|---|
-| 6 x 60 us | 0.089 ms | 0.073 ms (-18%) |
-| 12 x 60 us | 0.123 ms | 0.102 ms (-17%) |
-| 6 x 2.5 ms | 2.538 ms | 2.516 ms (-1%) |
-| 12 x 2.5 ms | 3.72 ms | 3.77 ms (parity: another run had the pool 4% ahead) |
-| 12 x no work | 0.016 ms | 0.020 ms (**slower**) |
+| round        | `std::async` | persistent pool                                     |
+| ------------ | ------------ | --------------------------------------------------- |
+| 6 x 60 us    | 0.089 ms     | 0.073 ms (-18%)                                     |
+| 12 x 60 us   | 0.123 ms     | 0.102 ms (-17%)                                     |
+| 6 x 2.5 ms   | 2.538 ms     | 2.516 ms (-1%)                                      |
+| 12 x 2.5 ms  | 3.72 ms      | 3.77 ms (parity: another run had the pool 4% ahead) |
+| 12 x no work | 0.016 ms     | 0.020 ms (**slower**)                               |
 
 The last row is the honest shape of the trade, and the reason not to reach for a pool on
 principle: a round that dispatches but does no work is still faster through `std::async`,
@@ -1501,11 +1502,11 @@ In the engine, paired against the build before it (deterministic mode, so node c
 moves are identical - diffed line for line on three configurations), median of the paired
 per-move think time:
 
-| benchmark | before | after |
-|---|---|---|
+| benchmark                                                | before       | after                                             |
+| -------------------------------------------------------- | ------------ | ------------------------------------------------- |
 | `exploitplay Illuminati 9 4 2 1` @1000 nodes, 12 threads | 1.85 ms/move | 1.76 ms/move (**-4.8%**, faster in 8 of 11 pairs) |
-| `exploitplay Illuminati 9 4 2 1` @4000 nodes, 12 threads | 3.13 ms/move | 3.08 ms/move (-1.1%, faster in 6 of 9) |
-| `optbench --positions=2 --depth=3 --threads=12` | - | noise: runs came out 5.7% faster and 3.0% slower |
+| `exploitplay Illuminati 9 4 2 1` @4000 nodes, 12 threads | 3.13 ms/move | 3.08 ms/move (-1.1%, faster in 6 of 9)            |
+| `optbench --positions=2 --depth=3 --threads=12`          | -            | noise: runs came out 5.7% faster and 3.0% slower  |
 
 The `optbench` row is a warning rather than a result. `optbench --depth=N` runs a
 **single** `searchRoot` per measurement, so it has one round and cannot amortise a
@@ -1531,13 +1532,13 @@ A mutation used to spend almost none of its time on Go and almost all of it on
 re-encoding. Measured on a 9x9 position with 40 moves of history, `applyMove` +
 `undoMove` cost **0.397 us**, split as:
 
-| step | us | share |
-|---|---|---|
-| `previousBoards.contains` - linear scan of every history entry | 0.122 | 31% |
-| `packBoard` - once for the probe, once for the append | 0.168 | 42% |
-| `BitPlanes::load` - chars -> 5 planes, per candidate | 0.070 | 18% |
-| `SimpleBoard` copy (368 bytes) | 0.005 | 1% |
-| `placeStone` floods, by difference | ~0.00 | ~0% |
+| step                                                           | us    | share |
+| -------------------------------------------------------------- | ----- | ----- |
+| `previousBoards.contains` - linear scan of every history entry | 0.122 | 31%   |
+| `packBoard` - once for the probe, once for the append          | 0.168 | 42%   |
+| `BitPlanes::load` - chars -> 5 planes, per candidate           | 0.070 | 18%   |
+| `SimpleBoard` copy (368 bytes)                                 | 0.005 | 1%    |
+| `placeStone` floods, by difference                             | ~0.00 | ~0%   |
 
 Two changes, both behaviour-preserving:
 
@@ -1555,17 +1556,17 @@ Paired, interleaved, deterministic mode so the node counts are identical - and t
 `exploitplay` traces are byte-identical before and after (moves, values, node counts,
 scores) at 5x5/9x9/13x13 and at 12/1/4 threads:
 
-| benchmark | before | after |
-|---|---|---|
-| `exploitplay Netburners 5 12 2 1` @1000 nodes, 1 thread | 4.149 ms/move | 4.067 (**-2.0%**, faster in 8/9) |
-| `exploitplay "Slum Snakes" 9 6 2 1` @1000 nodes, 1 thread | 20.787 ms/move | 19.803 (**-4.7%**, 8/9) |
-| `exploitplay "Slum Snakes" 9 4 2 1` @4000 nodes, 1 thread | 63.937 ms/move | 61.986 (**-3.1%**, 9/9) |
+| benchmark                                                 | before         | after                            |
+| --------------------------------------------------------- | -------------- | -------------------------------- |
+| `exploitplay Netburners 5 12 2 1` @1000 nodes, 1 thread   | 4.149 ms/move  | 4.067 (**-2.0%**, faster in 8/9) |
+| `exploitplay "Slum Snakes" 9 6 2 1` @1000 nodes, 1 thread | 20.787 ms/move | 19.803 (**-4.7%**, 8/9)          |
+| `exploitplay "Slum Snakes" 9 4 2 1` @4000 nodes, 1 thread | 63.937 ms/move | 61.986 (**-3.1%**, 9/9)          |
 
 **Negative result, worth recording.** The remaining per-node cost is dominated by
 full-board chain floods (19.7% of samples), and the obvious guess is that the same
 board is being flooded repeatedly. It is not. Growing the `chainsCached` ring from 6
 to 32 slots measured **-0.1% on 9x9 and +0.4% on 13x13** (coin-flip ordering): the
-floods are one per *candidate position the policy model evaluates*, not repeats of
+floods are one per _candidate position the policy model evaluates_, not repeats of
 one board, so no cache size can remove them. The only way is to analyse positions
 incrementally - play, analyse, undo on one mutable state - which is a rewrite of the
 policy model, not a cache.
@@ -1596,12 +1597,12 @@ Paired, interleaved, `IPVGO_DETERMINISTIC=1` so the node counts are identical, 9
 each, median of the paired per-move think time; the `exploitplay` traces are
 byte-identical at 5x5/7x7/9x9/13x13 and at 1/4/12 threads:
 
-| benchmark | HEAD | after | |
-|---|---|---|---|
-| `exploitplay Netburners 5 12 2 1` @1000 nodes, 1 thread | 4.093 ms/move | 3.936 | **-3.8%**, faster in 9/9 |
-| `exploitplay "Slum Snakes" 9 6 2 1` @1000 nodes, 1 thread | 20.212 ms/move | 19.887 | -1.6%, 8/9 |
-| `exploitplay "Slum Snakes" 9 4 2 1` @4000 nodes, 1 thread | 63.141 ms/move | 60.832 | **-3.7%**, 9/9 |
-| `exploitplay Daedalus 13 1 2 1` @4000 nodes, 1 thread | 111.463 ms/move | 108.075 | **-3.0%**, 8/9 |
+| benchmark                                                 | HEAD            | after   |                          |
+| --------------------------------------------------------- | --------------- | ------- | ------------------------ |
+| `exploitplay Netburners 5 12 2 1` @1000 nodes, 1 thread   | 4.093 ms/move   | 3.936   | **-3.8%**, faster in 9/9 |
+| `exploitplay "Slum Snakes" 9 6 2 1` @1000 nodes, 1 thread | 20.212 ms/move  | 19.887  | -1.6%, 8/9               |
+| `exploitplay "Slum Snakes" 9 4 2 1` @4000 nodes, 1 thread | 63.141 ms/move  | 60.832  | **-3.7%**, 9/9           |
+| `exploitplay Daedalus 13 1 2 1` @4000 nodes, 1 thread     | 111.463 ms/move | 108.075 | **-3.0%**, 8/9           |
 
 ### The scheduler changes strength, not just speed
 
@@ -1609,10 +1610,10 @@ byte-identical at 5x5/7x7/9x9/13x13 and at 1/4/12 threads:
 measurably weakens the engine. 5x5, in-game budget (1000 nodes), 40 games x 6
 factions x seeds, pooled:
 
-| scheduler | 1 thread | 12 threads |
-|---|---|---|
-| deterministic (fixed subset + fixed budget share per worker) | 86.3% (1243/1440) | **81.3%** (1171/1440) |
-| dynamic (each worker claims the next root move) - **what play uses** | 86.0% (1652/1920) | 86.6% (1663/1920) |
+| scheduler                                                            | 1 thread          | 12 threads            |
+| -------------------------------------------------------------------- | ----------------- | --------------------- |
+| deterministic (fixed subset + fixed budget share per worker)         | 86.3% (1243/1440) | **81.3%** (1171/1440) |
+| dynamic (each worker claims the next root move) - **what play uses** | 86.0% (1652/1920) | 86.6% (1663/1920)     |
 
 The deterministic split gives every worker a fixed slice of the node budget, so at 12
 threads each root move gets ~83 nodes and nothing is searched deeply
@@ -1630,17 +1631,17 @@ Consequences:
 
 The bench GUI exposes this as **Dynamic scheduler** (Search tuning), off by default so a
 benchmark repeats; turn it on to measure what play actually does. The same fixed-slice
-behaviour bites the *budget*, not only the strength, and it is easy to misread as a
+behaviour bites the _budget_, not only the strength, and it is easy to misread as a
 depth cap. Same position, round-robin, 5x5, 12 threads, beam 12 / replies 6, with a
 per-worker `[worker]` trace under `IPVGO_DEBUG_DEPTH=1`:
 
-| node budget | per-worker slice | depth-3 iteration | result |
-|---|---|---|---|
-| 50 000 | 4 086 | 43 971 nodes - 5 of 12 workers hit the slice | discarded, plays depth 2 |
-| 100 000 | 8 333 | 45 693 nodes - every worker finishes | kept, plays depth 3 |
+| node budget | per-worker slice | depth-3 iteration                            | result                   |
+| ----------- | ---------------- | -------------------------------------------- | ------------------------ |
+| 50 000      | 4 086            | 43 971 nodes - 5 of 12 workers hit the slice | discarded, plays depth 2 |
+| 100 000     | 8 333            | 45 693 nodes - every worker finishes         | kept, plays depth 3      |
 
 Depth 3 needed 45 693 nodes, so 50 000 was enough; it failed because the round-robin
-split assigns children by *count* (3 or 2 of the 29 root moves each) and not by cost.
+split assigns children by _count_ (3 or 2 of the 29 root moves each) and not by cost.
 Five workers needed more than their 4 086 and one `timedOut` discards the whole ply, so
 43 971 nodes (96% of the tree) were thrown away **and** 5 066 nodes of budget were left
 unallocated. The dynamic scheduler on the same 50 000 reaches depth 3 at the identical
@@ -1658,16 +1659,16 @@ the whole interface.
 `leafLeadBits<W>` computes exactly those from the bit planes, with `bits::flood` and
 `__popcnt64`, and builds no `ChainSet` at all. Standalone, on real in-game positions:
 
-| board | chains avg | full `ChainSet` | counts only | speedup |
-|---|---|---|---|---|
-| 7x7 | 12.9 | 1.394 us | 0.334 us | **4.2x** |
-| 9x9 | 18.1 | 1.567 us | 1.021 us | 1.5x |
-| 13x13 | 38.2 | 2.506 us | 0.929 us | **2.7x** |
+| board | chains avg | full `ChainSet` | counts only | speedup  |
+| ----- | ---------- | --------------- | ----------- | -------- |
+| 7x7   | 12.9       | 1.394 us        | 0.334 us    | **4.2x** |
+| 9x9   | 18.1       | 1.567 us        | 1.021 us    | 1.5x     |
+| 13x13 | 38.2       | 2.506 us        | 0.929 us    | **2.7x** |
 
 **Why the values stay bit-identical.** `evaluatedLead` accumulates floats in chain order,
 so a faster traversal is only equivalent if it visits chains in the same order. The scalar
 pass discovers chains by sweeping `x`, then `y`, i.e. ascending flat index; the bit-plane
-pass always takes the *lowest* unseen point, which is the same order. `black` and `white`
+pass always takes the _lowest_ unseen point, which is the same order. `black` and `white`
 are separate accumulators, so interleaving stones with regions cannot reorder either sum,
 and the atari term is still one accumulation in stone-chain order. Same order, same
 additions, same bits - verified by diffing `exploitplay` traces (moves, values, node
@@ -1679,14 +1680,14 @@ moyo (`IPVGO_MOYO` > 0). `selftest` passes with both set.
 
 Paired, interleaved, deterministic mode, 9 samples each, 11 of 11 pairs faster:
 
-| benchmark | before | after |
-|---|---|---|
-| `exploitplay Netburners 5 12 2 1` @1000 nodes, 1 thread | 4.080 ms/move | 3.544 (**-13.1%**) |
-| `exploitplay Tetrads 7 4 2 1` @4000 nodes, 1 thread | 7.295 | 6.901 (-5.4%) |
-| `exploitplay "Slum Snakes" 9 6 2 1` @1000 nodes, 1 thread | 19.895 | 18.646 (-6.3%) |
-| `exploitplay "Slum Snakes" 9 4 2 1` @4000 nodes, 1 thread | 61.015 | 56.789 (**-6.9%**) |
-| `exploitplay Daedalus 13 1 2 1` @4000 nodes, 1 thread | 108.059 | 104.884 (-2.9%) |
-| 5x5 @1000 / 9x9 @1000 / 9x9 @4000, **12 threads** | 0.901 / 3.188 / 11.850 | 0.771 (**-14.4%**) / 2.916 (-8.5%) / 10.650 (**-10.1%**) |
+| benchmark                                                 | before                 | after                                                    |
+| --------------------------------------------------------- | ---------------------- | -------------------------------------------------------- |
+| `exploitplay Netburners 5 12 2 1` @1000 nodes, 1 thread   | 4.080 ms/move          | 3.544 (**-13.1%**)                                       |
+| `exploitplay Tetrads 7 4 2 1` @4000 nodes, 1 thread       | 7.295                  | 6.901 (-5.4%)                                            |
+| `exploitplay "Slum Snakes" 9 6 2 1` @1000 nodes, 1 thread | 19.895                 | 18.646 (-6.3%)                                           |
+| `exploitplay "Slum Snakes" 9 4 2 1` @4000 nodes, 1 thread | 61.015                 | 56.789 (**-6.9%**)                                       |
+| `exploitplay Daedalus 13 1 2 1` @4000 nodes, 1 thread     | 108.059                | 104.884 (-2.9%)                                          |
+| 5x5 @1000 / 9x9 @1000 / 9x9 @4000, **12 threads**         | 0.901 / 3.188 / 11.850 | 0.771 (**-14.4%**) / 2.916 (-8.5%) / 10.650 (**-10.1%**) |
 
 The 5x5 win is the largest because 25 points fit in one 64-bit word, so every flood is a
 single-word loop; the 13x13 win is the smallest because the per-chain flood iterations
@@ -1709,8 +1710,8 @@ and it removes the pointer-chasing the growth caused.
 ### The capture-race experiment (IPVGO_RACE, off by default)
 
 The README's own diagnosis of the losses is that the eval has no term for the thing that
-decides them: *a capturing race between a big group with few liberties and the scattered
-groups around it*. The flat atari bonus prices a group in atari at 0.6 points per stone
+decides them: _a capturing race between a big group with few liberties and the scattered
+groups around it_. The flat atari bonus prices a group in atari at 0.6 points per stone
 capped at five, while capturing it is worth **two points per stone** in area scoring. But
 simply paying the full value for every group in atari measured as noise earlier, because a
 two-liberty group in the opening is not capturable.
@@ -1731,12 +1732,12 @@ Measured on 5x5 with 1 thread. Screening at a **low node budget on purpose**: th
 budget saturates at 86% wins, which compresses differences, while 200 nodes gives 70% and
 games that run 3x faster, so many more can be played in the same time.
 
-| budget | games per arm | baseline | `IPVGO_RACE=0.5` | delta | sigma |
-|---|---|---|---|---|---|
-| 200 | 1 920 | 69.4% | 71.9% | **+2.5** | 1.7 |
-| 200 | 5 760 | 70.2% | 72.3% | **+2.1** | **2.4** |
-| 100 | 4 320 | 66.1% | 67.2% | +1.1 | 1.2 |
-| 1000 (in game) | 1 920 | 86.0% | 87.4% | +1.4 | 1.3 |
+| budget         | games per arm | baseline | `IPVGO_RACE=0.5` | delta    | sigma   |
+| -------------- | ------------- | -------- | ---------------- | -------- | ------- |
+| 200            | 1 920         | 69.4%    | 71.9%            | **+2.5** | 1.7     |
+| 200            | 5 760         | 70.2%    | 72.3%            | **+2.1** | **2.4** |
+| 100            | 4 320         | 66.1%    | 67.2%            | +1.1     | 1.2     |
+| 1000 (in game) | 1 920         | 86.0%    | 87.4%            | +1.4     | 1.3     |
 
 Paired per faction-and-seed cell, same seeds for both arms. Weights 0.25 and 1.0 at
 budget 200 gave +2.0 and +2.0. **Every arm of every run is positive** - six arms, four
@@ -1774,7 +1775,7 @@ root** - is read from the Run pane's **Search tuning** block when the run starts
 to the engine as one JSON argument, and the pane prints the inherited values above its own
 fields. A genome is therefore measured with the search that will play with it.
 
-Two switches are deliberately *not* inherited, because a tuning game searches on one worker
+Two switches are deliberately _not_ inherited, because a tuning game searches on one worker
 (see the next section): **Threads** and **Dynamic scheduler**. With one worker
 `resolveThreads` returns 1, the whole per-move node budget belongs to that worker instead of
 being sliced by the thread count, and `runExploiter` takes `evaluateRange(0, 0, 1)` before it
@@ -1790,7 +1791,7 @@ Two design points that matter more than the GA itself:
   per seed because nothing is shared. Measured: **~5.5 ms per 5x5 game against ~33 ms
   serially**, so a 1800-game generation set finishes in seconds. It is also why the tuning
   pane does not inherit the Run pane's **Threads** or **Dynamic scheduler**.
-- **Common random numbers.** Every individual in a generation plays the *same* seed set,
+- **Common random numbers.** Every individual in a generation plays the _same_ seed set,
   so differences between genomes are not confused with differences between openings, and
   the winner is then re-measured on seeds never used during the search. With 12-30 games
   per genome the training fitness is very noisy; the validation pass is what stops the
@@ -1816,11 +1817,11 @@ was checked.
 **What it found.** Six generations, population 10, 30 games per genome, 5x5 at 1000 nodes,
 validated on 60 held-back seeds:
 
-| faction | tuned (beam / replies / mass) | tuned | default | delta |
-|---|---|---|---|---|
-| Illuminati | 16 / 7 / 0.30 | 73.3% | 78.9% | **-5.6** |
-| Tetrads | 3 / 8 / 1.00 | 80.0% | 81.1% | **-1.1** |
-| Slum Snakes | 11 / 5 / 0.85 | 87.8% | 85.6% | +2.2 |
+| faction     | tuned (beam / replies / mass) | tuned | default | delta    |
+| ----------- | ----------------------------- | ----- | ------- | -------- |
+| Illuminati  | 16 / 7 / 0.30                 | 73.3% | 78.9%   | **-5.6** |
+| Tetrads     | 3 / 8 / 1.00                  | 80.0% | 81.1%   | **-1.1** |
+| Slum Snakes | 11 / 5 / 0.85                 | 87.8% | 85.6%   | +2.2     |
 
 Only one of three survived validation, which is the headline result: **these three knobs
 are close to flat around the defaults**, and a search that picks purely on training games
@@ -1856,7 +1857,7 @@ clears the page's local width overrides, which would otherwise shadow the new nu
 ### Depth is derived, not configured (Auto depth)
 
 `maxDepth` used to be a number you had to choose, and that made it a trap: deeper looks
-strictly better, but with a bounded search it is really a cap on *time*. Measured on 5x5
+strictly better, but with a bounded search it is really a cap on _time_. Measured on 5x5
 against Tetrads + Daedalus at a 50k node budget, ceilings of 4 / 6 / 8 / 100 all reached
 median depth 4-5 and scored 36-40 of 40 games, while costing 8.9 s / 17.8 s / 21.6 s /
 30.5 s. The ceiling never changed strength; it only changed how long the answer took.
@@ -1892,12 +1893,12 @@ hiding 17-second moves. Off by default, so every iteration still gets the full c
 budget; turning it on makes `iterations` mean "per move", which is a different (smaller)
 amount of search for the same number.
 
-| config (5x5, Tetrads + Daedalus, 20 games each) | won | time | p50 ms | max ms | median depth |
-|---|---|---|---|---|---|
-| auto, nodes 50k | 40/40 | 29.4 s | 13.2 | 294 | 4 |
-| maxDepth 100, nodes 50k | 40/40 | 30.8 s | 14.7 | 321 | 4 |
-| auto, nodes 200k | 40/40 | 104.5 s | 32.1 | 1017 | 6 |
-| auto, time 200 ms | 40/40 | 25.0 s | 22.3 | 201 | 4 |
+| config (5x5, Tetrads + Daedalus, 20 games each) | won   | time    | p50 ms | max ms | median depth |
+| ----------------------------------------------- | ----- | ------- | ------ | ------ | ------------ |
+| auto, nodes 50k                                 | 40/40 | 29.4 s  | 13.2   | 294    | 4            |
+| maxDepth 100, nodes 50k                         | 40/40 | 30.8 s  | 14.7   | 321    | 4            |
+| auto, nodes 200k                                | 40/40 | 104.5 s | 32.1   | 1017   | 6            |
+| auto, time 200 ms                               | 40/40 | 25.0 s  | 22.3   | 201    | 4            |
 
 With the switch on, auto costs nothing against the best explicit ceiling and does not
 depend on picking one. With it off, none of the above applies. **Widen at the root**
@@ -1910,12 +1911,12 @@ panel (**Auto depth**, **Per-move budget**, **Widen at the root**), as keys in a
 `benchjson` config, and over `POST /api/bench/start`. Each also reads an environment
 variable so a CLI run can set it without a config:
 
-| GUI / config key | environment variable | effect |
-|---|---|---|
-| `autoDepth` | `IPVGO_AUTODEPTH=1` | derive the depth ceiling from the position instead of `maxDepth` |
-| `perMoveBudget` | `IPVGO_PERMOVE_BUDGET=1` | per-move node/time budget, cost prediction, endgame saturation stop |
-| `widen` | `IPVGO_WIDEN=1` | after deepening, retry the completed depth wider while budget remains |
-| `verifyRootReplies` | — | at the first White ply keep every reply in the model, not just the likely ones |
+| GUI / config key    | environment variable     | effect                                                                         |
+| ------------------- | ------------------------ | ------------------------------------------------------------------------------ |
+| `autoDepth`         | `IPVGO_AUTODEPTH=1`      | derive the depth ceiling from the position instead of `maxDepth`               |
+| `perMoveBudget`     | `IPVGO_PERMOVE_BUDGET=1` | per-move node/time budget, cost prediction, endgame saturation stop            |
+| `widen`             | `IPVGO_WIDEN=1`          | after deepening, retry the completed depth wider while budget remains          |
+| `verifyRootReplies` | —                        | at the first White ply keep every reply in the model, not just the likely ones |
 
 With all three of the older switches unset the engine reproduces the 11 Nov behaviour
 exactly: 240 games of `benchjson` on 5x5 at a 1 000-node budget compare line-for-line
@@ -1924,7 +1925,7 @@ identical to a binary built from commit `9bd3bd1`, and setting all three reprodu
 
 **What the root actually searches.** Every legal Black move: measured on a blank board the
 root holds 26 / 50 / 82 / 170 candidates on 5×5 / 7×7 / 9×9 / 13×13, i.e. every empty point
-plus passing, and `beam` does not apply there - it prunes Black's moves *inside* the tree.
+plus passing, and `beam` does not apply there - it prunes Black's moves _inside_ the tree.
 The reply pruning is the asymmetry: `whiteChildren` (6) and `whiteMass` (0.9) apply at every
 node, including the children of the move we are about to play, and the dropped tail is priced
 at the position's static eval rather than searched. On one 9×9 position the same root came out
@@ -1963,18 +1964,18 @@ adds the game's flat +25 points (only at Source-File 14 level 3).
 
 **Two attempts per game, and the gate is what recovered the lost games.** A loss that shows
 cheat attempts is mostly the gate working - the engine cheats because it is already losing -
-but the gate as it stood still spent attempts in positions it was *winning*, and that is where
+but the gate as it stood still spent attempts in positions it was _winning_, and that is where
 the catastrophic losses came from. Measured on the live configuration (5×5, 10 000 iterations,
 12 games in parallel, Netburners, 1000 games, seed 1):
 
-| rule | wins | games with cheats | attempts | worst game |
-|---|---|---|---|---|
-| cheats off (500-game arm) | 472/500 (94.4%) | 0 | 0 | - |
-| **losing gate, 2 attempts (default)** | 966 (96.6%) | 87 | 143 | 2 |
-| losing gate, uncapped attempts | 979 (97.9%) | 87 | 224 | 8 |
-| losing gate, 3 attempts | 973 | 87 | 176 | 3 |
-| losing gate, margin 0.3 | 981 | 84 | 156 | 5 |
-| no losing gate, uncapped (the old rule) | 978 | **208** | 374 | 8 |
+| rule                                    | wins            | games with cheats | attempts | worst game |
+| --------------------------------------- | --------------- | ----------------- | -------- | ---------- |
+| cheats off (500-game arm)               | 472/500 (94.4%) | 0                 | 0        | -          |
+| **losing gate, 2 attempts (default)**   | 966 (96.6%)     | 87                | 143      | 2          |
+| losing gate, uncapped attempts          | 979 (97.9%)     | 87                | 224      | 8          |
+| losing gate, 3 attempts                 | 973             | 87                | 176      | 3          |
+| losing gate, margin 0.3                 | 981             | 84                | 156      | 5          |
+| no losing gate, uncapped (the old rule) | 978             | **208**           | 374      | 8          |
 
 Cheating is worth **+3.4 points** here, paired on the same 500 games: 17 lost without cheats
 and won with them, 2 the other way. The gate then removes 58% of the cheating games for
@@ -1988,11 +1989,11 @@ game can spend, which is a decision about how the engine behaves rather than abo
 **The three levers are per-run settings**, all in the Run pane beside the Cheats switch and
 all carried by a tuning run:
 
-| Run pane | config / API key | default | what it does |
-|---|---|---|---|
-| Cheat attempts per game | `cheatMaxAttempts` | 2 | attempts a game may spend; 0 never cheats, 99 is uncapped |
-| Cheat margin | `cheatMargin` | 0.1 | how much better than the best legal move it has to be |
-| Cheat only when losing | `cheatLosingGate` | on | require the best legal move to be under 50% |
+| Run pane                | config / API key   | default | what it does                                              |
+| ----------------------- | ------------------ | ------- | --------------------------------------------------------- |
+| Cheat attempts per game | `cheatMaxAttempts` | 2       | attempts a game may spend; 0 never cheats, 99 is uncapped |
+| Cheat margin            | `cheatMargin`      | 0.1     | how much better than the best legal move it has to be     |
+| Cheat only when losing  | `cheatLosingGate`  | on      | require the best legal move to be under 50%               |
 
 `cheatMaxAttempts` / `cheatLosingGate` / `cheatMargin` are read by `benchjson`, by the `bench`
 CLI (`--cheat-cap=`, `--cheat-losing=`), by `POST /api/bench/start` and by
@@ -2006,14 +2007,14 @@ binary reproduces them margin for margin (-25.5, +4.5, -25.5, -3.5, -20.5, -0.5)
 is faithful; game 300 is the ejection loss - it ends with Black ahead by 4.5 and is still a
 loss. With the shipped rule three of the six are won:
 
-| game | no gate | **2 attempts + losing gate** | 1 attempt + losing gate |
-|---|---|---|---|
-| 162 | loss -25.5 | **win +22.5** | **win +22.5** |
-| 300 | loss +4.5 (ejected) | **win +1.5** | **win +1.5** |
-| 703 | loss -25.5 | loss -25.5 | **win +0.5** |
-| 720 | loss -3.5 | loss -3.5 | loss -3.5 |
-| 747 | loss -20.5 | **win +17.5** | **win +17.5** |
-| 789 | loss -0.5 | loss -0.5 | loss -19.5 |
+| game | no gate             | **2 attempts + losing gate** | 1 attempt + losing gate |
+| ---- | ------------------- | ---------------------------- | ----------------------- |
+| 162  | loss -25.5          | **win +22.5**                | **win +22.5**           |
+| 300  | loss +4.5 (ejected) | **win +1.5**                 | **win +1.5**            |
+| 703  | loss -25.5          | loss -25.5                   | **win +0.5**            |
+| 720  | loss -3.5           | loss -3.5                    | loss -3.5               |
+| 747  | loss -20.5          | **win +17.5**                | **win +17.5**           |
+| 789  | loss -0.5           | loss -0.5                    | loss -19.5              |
 
 Game 300 is the gate doing exactly what it is for: it never spends an attempt in a position it
 is winning, so the ejection that lost that game cannot happen. Game 703 is the one the second
@@ -2022,35 +2023,34 @@ attempt costs, and 789 is what a second attempt can still cost when it misses.
 **The targets the engine considers were narrower than the game allows.** The game only
 pre-checks two of the four cheats: `removeRouter` and `playTwoMoves` reject a point that is
 already offline (`#`), and `destroyNode` / `repairOfflineNode` take any point at all. Anything
-non-offline is fair game, and `playTwoMoves` *overwrites* what is on the two points - white's
+non-offline is fair game, and `playTwoMoves` _overwrites_ what is on the two points - white's
 stones included - so overwriting two white stones is an immediate double capture and
 overwriting one member of a short-liberty chain can kill the rest once the captures resolve.
 The generator used to offer `destroyNode` only on empty points with two white neighbours and
 `playTwoMoves` only over legal points, which left a white stone untouchable by three of the
 four cheats. It now generates:
 
-| cheat | targets generated |
-|---|---|
-| `RemoveRouter` | every white stone |
-| `DestroyNode` | every white stone, plus empty points with 2+ white neighbours |
-| `PlayTwoMoves` | pairs over the best legal points **and** the white stones with the fewest liberties, largest chain first |
-| `RepairOfflineNode` | offline points with a black neighbour (unchanged) |
+| cheat               | targets generated                                                                                        |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| `RemoveRouter`      | every white stone                                                                                        |
+| `DestroyNode`       | every white stone, plus empty points with 2+ white neighbours                                            |
+| `PlayTwoMoves`      | pairs over the best legal points **and** the white stones with the fewest liberties, largest chain first |
+| `RepairOfflineNode` | offline points with a black neighbour (unchanged)                                                        |
 
 Measured with two builds of the same source, `threads: 1`, 100 000 iterations per move and
 `benchjson` against Netburners (timings only - win counts are the signal):
 
-| board | crime | wins, narrow targets | wins, wide targets | mean margin | mean ms/move |
-|---|---|---|---|---|---|
-| 5×5 | 0.35 / 0.6 / 1.0 | 60/60 in all three | 60/60 in all three | 16.6 both | 554 -> 615 |
-| 9×9 | 0.35 | 19/20 (margin 9.85) | **20/20 (margin 14.55)** | +48% | 241 -> 276 |
-| 9×9 | 1.0 | 19/20 (margin 10.75) | **20/20 (margin 13.80)** | +28% | 222 -> 275 |
-| 13×13 | 0.35 | 10/10 (margin 29.4) | 10/10 (margin 29.4) | - | 559 -> 629 |
+| board | crime            | wins, narrow targets | wins, wide targets       | mean margin | mean ms/move |
+| ----- | ---------------- | -------------------- | ------------------------ | ----------- | ------------ |
+| 5×5   | 0.35 / 0.6 / 1.0 | 60/60 in all three   | 60/60 in all three       | 16.6 both   | 554 -> 615   |
+| 9×9   | 0.35             | 19/20 (margin 9.85)  | **20/20 (margin 14.55)** | +48%        | 241 -> 276   |
+| 9×9   | 1.0              | 19/20 (margin 10.75) | **20/20 (margin 13.80)** | +28%        | 222 -> 275   |
+| 13×13 | 0.35             | 10/10 (margin 29.4)  | 10/10 (margin 29.4)      | -           | 559 -> 629   |
 
 The 5×5 arm is saturated, so it only shows the cost; 9×9 is where the extra targets pay, both
 in games and in the score the game is paid on. The `cheatTargets` / `cheatApplied` guards in the
 in-game script (`src/libraries/ipvgo/cheats.ts`) mirror the same rules, so a target the engine
 proposes is a target the game will accept.
-
 
 ### A decided game ends on a pass, not on fifteen more solves
 
@@ -2066,11 +2066,11 @@ legal move raises `blackSum`, it returns the pass immediately (0 nodes, 0 ms) an
 ends. Measured over the same 1000 5x5 games at 10 000 iterations (`benchjson`, 12 in
 parallel):
 
-| | wins | mean nodes/game | mean ms/game | black moves | frozen tail moves |
-|---|---|---|---|---|---|
-| before | 966 | 21 594 | 582 | 16 346 | 4 830 |
-| pass rule | 966 | 17 837 | 530 | 12 661 | 1 106 |
-| pass rule + score pick | 966 | 16 515 | 405 | 11 421 | 1 106 |
+|                        | wins | mean nodes/game | mean ms/game | black moves | frozen tail moves |
+| ---------------------- | ---- | --------------- | ------------ | ----------- | ----------------- |
+| before                 | 966  | 21 594          | 582          | 16 346      | 4 830             |
+| pass rule              | 966  | 17 837          | 530          | 12 661      | 1 106             |
+| pass rule + score pick | 966  | 16 515          | 405          | 11 421      | 1 106             |
 
 The worst games went from 15 frozen moves to 1 (e.g. game 309: 24 moves -> 10). Wins and every
 single final margin are identical with the pass rule alone, so it only removes moves that could
@@ -2090,7 +2090,7 @@ can play a stone where the pass wins.
 The score matters because it is what the game pays out: `endGoGame` adds
 `score[black].sum * difficultyMultiplier * winstreakMultiplier` to that opponent's `nodePower`,
 and `nodePower` is the stat-multiplier effect of the Go node. So among moves that keep a
-*certain* win (value 1.0, the same as the pass), the engine now prefers one that raises the
+_certain_ win (value 1.0, the same as the pass), the engine now prefers one that raises the
 score - over the same 1000 games that is +293 total margin (24 games higher, 2 lower, wins
 unchanged) and a further 24% off the nodes, because decisive moves finish games sooner.
 
@@ -2125,12 +2125,12 @@ to a probability, so `p(win)` in the GUI still reads 1.000 at the top of the sca
 
 ### What the auto rotation aims at
 
-The engine maximises the *margin*, because that is what the game pays; the script has the
+The engine maximises the _margin_, because that is what the game pays; the script has the
 other half of that problem - which faction and board to play next. It used to pick the faction
 with the **lowest** node power, which is only correct if a point of node power is worth the
 same everywhere. It is not, for two reasons the game makes explicit:
 
-- `CalculateEffect` is concave: the *n*-th point of node power is worth
+- `CalculateEffect` is concave: the _n_-th point of node power is worth
   `0.002 * power * GoPower * SF14 * (n+1)^-0.7 * (0.3 ln(n+1) + 1)` of multiplier, so a
   faction already sitting on a large total gains very little from another win.
 - `getDifficultyMultiplier(komi, size)` pays `(komi + 0.5) * 0.25` per point of final score -
@@ -2148,28 +2148,25 @@ the auto target's `A` marker can be checked against the numbers beside it. The m
 `src/libraries/ipvgo/factionConfig.ts` (`getDifficultyMultiplier`,
 `getNextWinStreakMultiplier`, `estimateFactionGain`).
 
-
-
 ### The growth estimate that capped depth at 2 on 9x9
 
 The deepening loop decides whether the next ply is affordable by scaling the last
-iteration's cost by the *measured* growth. It used to measure that growth against the
+iteration's cost by the _measured_ growth. It used to measure that growth against the
 depth-1 iteration, which evaluates every root move straight at the leaf - no White ply at all
+
 - so its node count is a fraction of a real one: on 9×9 the pair was 59 -> 4 661 nodes,
-reported as **79× growth**, and the resulting "prediction" of 368 000 against a 200 000 budget
-refused depth 3 at *every* budget. The same arithmetic is why `Replies kept = 0` collapsed to a
-leaf-only depth 1: the only affordable iteration was the stub one.
+  reported as **79× growth**, and the resulting "prediction" of 368 000 against a 200 000 budget
+  refused depth 3 at _every_ budget. The same arithmetic is why `Replies kept = 0` collapsed to a
+  leaf-only depth 1: the only affordable iteration was the stub one.
 
 Growth is now measured between two **real** plies (depth >= 2), and until two of those exist
 the fallback is the nominal branching, `beam x replies`, rather than 1. Both halves matter: with
-only the first change the loop stopped refusing depth 3 but then *ran* an iteration it could not
+only the first change the loop stopped refusing depth 3 but then _ran_ an iteration it could not
 finish, and 9×9 at 200 000 nodes went from 36 ms to 583 ms for the identical answer. With both,
 9×9 returns depth 2 in 34 ms at every budget, 5×5 keeps its depth (6.14 -> 6.16 measured over
 12 games, same margins), and repeated runs are still bit-identical apart from wall clock.
 
 ### Root width is worth more than root completeness (IPVGO_ROOTW)
-
-
 
 A diagnostic first: play the same opening at 1 000 and at 20 000 nodes and compare the
 first move. **Seven of nine differ.** The move the engine picks at the in-game budget is
@@ -2177,7 +2174,7 @@ not a converged answer, so the search is the binding constraint, not only the le
 
 That reframes the root. It is searched at full width on purpose - "dropping a big
 territory move there costs whole games, and the cost is one level of branching" - but with
-a *node budget* the width divides everything else. 5x5 has ~20 legal points, so 1 000
+a _node budget_ the width divides everything else. 5x5 has ~20 legal points, so 1 000
 nodes is ~50 nodes per child, which is one or two plies per child. 9x9 is ~60 points, so
 **~16 nodes per child**, which is not a search at all.
 
@@ -2185,19 +2182,19 @@ nodes is ~50 nodes per child, which is one or two plies per child. 9x9 is ~60 po
 `blackCandidatePrior` the beam already trusts - nothing new is being believed) and searches
 only those, so each surviving child is actually evaluated rather than all of them being
 guessed at. Note `avgDepth` barely moves (4.63 -> 4.62 at 5x5): this is not buying depth,
-it is buying a *reliable comparison* between the moves that matter.
+it is buying a _reliable comparison_ between the moves that matter.
 
 Paired per faction-and-seed cell, 1 thread, **in-game budget (1 000 nodes)**, children kept
 in the generator's order so pruning is the only thing that changes:
 
-| board | full width | cap | delta | sigma |
-|---|---|---|---|---|
-| 5x5, 48 cells x 40 games | 86.0% | **12 -> 88.7%** | **+2.7** | **2.9** |
-| 5x5, same | 86.0% | 8 -> 87.4% | +1.4 | 1.4 |
-| 5x5 | 86.3% | 6 -> 87.2% | +0.9 | 0.6 |
+| board                    | full width | cap             | delta    | sigma   |
+| ------------------------ | ---------- | --------------- | -------- | ------- |
+| 5x5, 48 cells x 40 games | 86.0%      | **12 -> 88.7%** | **+2.7** | **2.9** |
+| 5x5, same                | 86.0%      | 8 -> 87.4%      | +1.4     | 1.4     |
+| 5x5                      | 86.3%      | 6 -> 87.2%      | +0.9     | 0.6     |
 
 **Correction.** The first version of this cap re-sorted the surviving moves by `y`
-coordinate instead of restoring the generator's order, so it pruned *and* reordered - and
+coordinate instead of restoring the generator's order, so it pruned _and_ reordered - and
 reordering changes which move wins a tie and the order the scheduler hands children out.
 That version measured +3.3 at cap 8 and +6.3 on 9x9; with the order restored, cap 8 gives
 +1.4 and **cap 12** is the better setting. The 9x9 figure has not been re-measured and
@@ -2214,19 +2211,17 @@ The search combines numbers in exactly two ways: White's node is the probability
 takes the argmax. Four alternatives were measured at the in-game budget, 5x5, paired,
 1 440 games per arm:
 
-| rule | knob | result |
-|---|---|---|
-| worst case instead of average | `IPVGO_WHITE_WORST` | -1.7 pts, -1.7 sigma |
-| 25% blend of mean and worst | `IPVGO_AGG=0.25` | -0.6 sigma |
-| sharpen White's probabilities (`p^2`) | `IPVGO_PGAMMA=2` | -0.2 sigma |
-| root ties broken by prior, not order | `IPVGO_TIEB` | -0.3 sigma |
+| rule                                  | knob                | result               |
+| ------------------------------------- | ------------------- | -------------------- |
+| worst case instead of average         | `IPVGO_WHITE_WORST` | -1.7 pts, -1.7 sigma |
+| 25% blend of mean and worst           | `IPVGO_AGG=0.25`    | -0.6 sigma           |
+| sharpen White's probabilities (`p^2`) | `IPVGO_PGAMMA=2`    | -0.2 sigma           |
+| root ties broken by prior, not order  | `IPVGO_TIEB`        | -0.3 sigma           |
 
 So the expectation is the right aggregation even though it lets one rare killing reply be
 paid for with many comfortable ones, and the root argmax does not need help breaking ties.
-That closes off the aggregation question: what is left is *which* positions get evaluated
-(root width, above) and *how well* the leaf prices them.
-
-
+That closes off the aggregation question: what is left is _which_ positions get evaluated
+(root width, above) and _how well_ the leaf prices them.
 
 Four more eval terms were measured with the same paired-cell method. Two are still in the
 code behind environment variables (off), two were removed.
@@ -2236,7 +2231,7 @@ code behind environment variables (off), two were removed.
   actually follows a policy loses, which is what the exploit model is for.
 - **Concentration of force** (`IPVGO_CONC`): the stone-weighted average chain size,
   `sum(size^2)/sum(size)`, i.e. 23 stones in one chain scores 23 and the same stones
-  scattered score 1. Positive weight (reward *our* concentration) was +1.0 at 200 nodes;
+  scattered score 1. Positive weight (reward _our_ concentration) was +1.0 at 200 nodes;
   **negative weight (reward White's, i.e. make Black spread out) was +2.7 games per
   40-game cell at 3.6 sigma**, and replicated on fresh seeds at 3.2 / 2.9 / 1.8 sigma.
 - **Room to live** (`IPVGO_REGS`): regions bordered per side, +1.1 sigma. Weak.
@@ -2246,20 +2241,20 @@ code behind environment variables (off), two were removed.
 **The warning.** The concentration term looked like the best result of the session at the
 screening budget and then evaporated:
 
-| 5x5 | budget 200 | budget 1000 (in game) |
-|---|---|---|
+| 5x5                | budget 200                  | budget 1000 (in game)            |
+| ------------------ | --------------------------- | -------------------------------- |
 | `IPVGO_CONC=-0.05` | +2.4 games/cell (3.2 sigma) | **-0.04 games/cell (0.0 sigma)** |
-| `IPVGO_CONC=-0.1` | +2.5 games/cell (2.9 sigma) | - |
+| `IPVGO_CONC=-0.1`  | +2.5 games/cell (2.9 sigma) | -                                |
 
 Screening at a low node budget is fast and sensitive, and the reasoning for it was sound -
-more games, more headroom - but it answers "does this help a *shallow* search", which is
+more games, more headroom - but it answers "does this help a _shallow_ search", which is
 not the question. A term that supplies information the search cannot reach at depth 1-2 is
 worthless once depth 4 finds it. **A low-budget result has to be confirmed at the in-game
 budget before it means anything**, and the two can disagree in both magnitude and sign.
 The same caveat applies to the older 5x5 screens recorded earlier in this file.
 
 Pooled, the capture-race term is the only eval change that has been positive in every run
-at *both* budgets: at 200 nodes +2.1 to +2.5 points (2.4 sigma at 5 760 games per arm), at
+at _both_ budgets: at 200 nodes +2.1 to +2.5 points (2.4 sigma at 5 760 games per arm), at
 1000 nodes +1.2 to +1.5 points (1.0-1.4 sigma). Ten runs, ~17 000 games, always positive,
 never individually above 2.4 sigma. Treat it as a probable ~1.3 point gain at the in-game
 budget and keep it off until a campaign resolves it.
@@ -2321,11 +2316,11 @@ process-wide pool at a time, hands its surplus back when a list exceeds that cei
 donates its lists and its spare chunk tail when it exits. Memory is then bounded by the
 peak working set of one move rather than by the length of the run:
 
-| workload | before | after |
-|---|---|---|
-| `optbench --positions=2 --depth=3 --reps=200` (12 threads) | 1466 MB and climbing | 36 MB flat |
-| `benchjson` 40 games, 5x5, 200 ms budget | 9639 MB and climbing | 346 MB, plateau |
-| standalone: 60 rounds x 12 threads x 20 000 allocations | +3 MB per round | 11 -> 13 MB total |
+| workload                                                   | before               | after             |
+| ---------------------------------------------------------- | -------------------- | ----------------- |
+| `optbench --positions=2 --depth=3 --reps=200` (12 threads) | 1466 MB and climbing | 36 MB flat        |
+| `benchjson` 40 games, 5x5, 200 ms budget                   | 9639 MB and climbing | 346 MB, plateau   |
+| standalone: 60 rounds x 12 threads x 20 000 allocations    | +3 MB per round      | 11 -> 13 MB total |
 
 Node counts (39 012 and 11 537) and `selftest`, `fuzz 60 11`, `eyetest` are unchanged, and
 per-search time is unchanged or slightly better (39.3 ms against 38.5 ms at 12 threads,
@@ -2342,10 +2337,11 @@ Windows and ELF builds keep the replacements.
 The worker threads are the second Apple difference, and a purely environmental one:
 the endgame solve recurses roughly five frames per ply for up to `kMaxPly` (80) plies, a
 few hundred kilobytes of stack. Darwin hands a `std::thread` 512 KiB, which is not enough
+
 - a 5x5 `benchjson` run died with `SIGBUS` on the stack guard in game 2 - while the 1 MiB
-Windows default fits. `SearchThread` therefore creates the round workers through
-`pthread_create` with an 8 MiB stack on Apple and stays a plain `std::thread` everywhere
-else, so no search result changes.
+  Windows default fits. `SearchThread` therefore creates the round workers through
+  `pthread_create` with an 8 MiB stack on Apple and stays a plain `std::thread` everywhere
+  else, so no search result changes.
 
 The remaining per-move cost this exposes is the thread churn itself: 12 threads created
 and destroyed for every move is ~150 000 thread creations over a 600-game bench. A small
@@ -2359,7 +2355,7 @@ Two changes to `computeChainsInto`, which is the largest single cost and now doe
 the work in one sweep:
 
 - **Liberties are collected as each stone is discovered**, not in a second pass over the
-  chain. Discovery order *is* the stored member order and each stone's neighbours are
+  chain. Discovery order _is_ the stored member order and each stone's neighbours are
   visited in the same N/E/S/W order either way, so the liberty lists come out identical -
   checkable: single-thread `exploitplay` results and node counts are unchanged - while
   every point's neighbours are visited once per chain build instead of twice. Those two
@@ -2378,7 +2374,7 @@ obstacle. That is exactly the kind of silent error the flags introduce, so the c
 stays.
 
 **3. The eye delta finds its regions from the liberty lists (kept, -1.7% / -2.4%).**
-`eyeTotalsAfterMove` runs once per eye *candidate point*, and it used to walk every stone
+`eyeTotalsAfterMove` runs once per eye _candidate point_, and it used to walk every stone
 of the chains the move joins, plus all their neighbours, to discover which empty regions
 those chains border. Those regions are exactly the ones the chains' liberty lists live in,
 and the chain pass already keeps those lists - so the walk is now the chain's perimeter
@@ -2395,7 +2391,7 @@ had nothing to re-derive - merging pieces of one colour keeps its verdict, and i
 moves to the merged chain, which is already in the starting total. That version produced
 2 000-3 000 `eyetest` mismatches, even after restricting it to boards with no
 encirclement-credited regions. The reason is the encirclement test itself: it compares the
-*bounding box* of the bordering chain with the region's, and a chain's box changes when
+_bounding box_ of the bordering chain with the region's, and a chain's box changes when
 unrelated cells join it, so a region whose own cells are untouched can still flip verdict.
 The skip is out; the profile line `analysis.cpp:655` (the component flood) stays.
 
@@ -2427,7 +2423,7 @@ after the pass that obsoleted it):
   (`effectiveLibertyCountFast`, `findEffectiveLibertiesOfNewMoveFast`,
   `findWeakestAdjacentChainFast`, `findMinLibertyCountOfAdjacentChainsFast`) plus the
   `Scratch`/`walkChain` scratch machinery only they used. Every caller reads the bit
-  planes now; the stone-walk implementations that remain are the *reference* ones in
+  planes now; the stone-walk implementations that remain are the _reference_ ones in
   `analysis.cpp`, which `mcgs` still uses and `selftest` compares against.
 - `blackPlayoutLegal`, `playToMove`, `findOrAddChild`, `findChildIndex` in `mcgs.cpp`.
 - `EndgameInfo::whiteCaptures` and the per-point work that filled it: only the
@@ -2495,12 +2491,12 @@ profile-guided linker:
 Measured against the MSVC Release build from a profile of 2.9e12 dynamic instructions,
 interleaved, six rounds on the benches and three on the play rows:
 
-| workload | Release | PGO | delta |
-|----------|---------|-----|-------|
-| 2-position bench, depth 3 (39 012 nodes) | 172.3 ms | 175.2 ms | +1.7% |
-| 9x9 bench (11 537 nodes) | 64.7 ms | 66.0 ms | +1.9% |
+| workload                                               | Release  | PGO      | delta |
+| ------------------------------------------------------ | -------- | -------- | ----- |
+| 2-position bench, depth 3 (39 012 nodes)               | 172.3 ms | 175.2 ms | +1.7% |
+| 9x9 bench (11 537 nodes)                               | 64.7 ms  | 66.0 ms  | +1.9% |
 | play, 40 000 nodes per move, 1 thread, Slum Snakes 9x9 | 108.3 ms | 108.8 ms | +0.5% |
-| play, same budget, Netburners 7x7 | 73.1 ms | 72.7 ms | -0.6% |
+| play, same budget, Netburners 7x7                      | 73.1 ms  | 72.7 ms  | -0.6% |
 
 Node counts are identical (39 012 and 11 537) and `selftest`, `fuzz 60 11` and
 `eyetest` give the same results as Release, so the profile only changes code layout.
@@ -2601,12 +2597,12 @@ so the depth actually reached depends on both.
 Everything here is simulated (`exploitplay`), on 5x5, all six factions. **Nothing in this
 section was checked in the real game**; in particular the seed timing the client assumes (see
 `src/libraries/ipvgo/seedTiming.ts`) is still unconfirmed, so the seeded rows describe what
-the engine does *if* that timing holds.
+the engine does _if_ that timing holds.
 
 **The bench.** `bench/ipvgo/factionBench.mjs <exe> <label> [games=400] [size=5] [nodes=10000]
 [seed=1] [KEY=VALUE...]` runs every faction with the client's per-faction widths, carry and
 root verification on, one search thread per game process, all cores busy. Each game draws from
-its own random stream (run seed + game index), so game *k* starts from the same board in every
+its own random stream (run seed + game index), so game _k_ starts from the same board in every
 run and two runs can be compared game by game: `--compare <labelA> <labelB>` prints paired
 differences with standard errors, `--show <label>` reprints a run. Runs are stored in
 `bench/ipvgo/runs/` (ignored by git).
@@ -2623,19 +2619,19 @@ about three times faster (10 to 35 ms per move at 10 000 nodes).
 
 **Results**, 400 games per faction, 10 000 nodes unless stated; wins are out of 2400.
 
-| configuration | wins | score | ticks | pay/h |
-|---|---|---|---|---|
-| no seed, engine as committed in `e37881c` | 2324 (96.8%) | 19.26 | 31.1 | 27 042 |
-| no seed, `replyDepthCost` 0.5 | 2349 (97.9%) | 19.96 | 31.3 | 28 553 |
-| seed window 1 (exact reply, never waits) | 2384 (99.3%) | 20.08 | 30.2 | 30 644 |
-| seed window 10, best of 10, no wait cost (the old client setting) | 2391 (99.6%) | 20.44 | 38.2 | 25 394 |
-| seed window 5, `seedWaitCost` 0.01, choice 1 | 2397 (99.9%) | 20.27 | 30.8 | 30 744 |
-| the same with `replyDepthCost` 0.5 (what the client now sends) | 2396 (99.8%) | 20.49 | 31.5 | 30 454 |
+| configuration                                                     | wins         | score | ticks | pay/h  |
+| ----------------------------------------------------------------- | ------------ | ----- | ----- | ------ |
+| no seed, engine as committed in `e37881c`                         | 2324 (96.8%) | 19.26 | 31.1  | 27 042 |
+| no seed, `replyDepthCost` 0.5                                     | 2349 (97.9%) | 19.96 | 31.3  | 28 553 |
+| seed window 1 (exact reply, never waits)                          | 2384 (99.3%) | 20.08 | 30.2  | 30 644 |
+| seed window 10, best of 10, no wait cost (the old client setting) | 2391 (99.6%) | 20.44 | 38.2  | 25 394 |
+| seed window 5, `seedWaitCost` 0.01, choice 1                      | 2397 (99.9%) | 20.27 | 30.8  | 30 744 |
+| the same with `replyDepthCost` 0.5 (what the client now sends)    | 2396 (99.8%) | 20.49 | 31.5  | 30 454 |
 
 - **Seed play is the big one**: +3.0 ±0.4 points of win rate over no seed, paired, and +14%
   `pay/h`. Almost all of it is the exact prediction; choosing among ticks adds little.
 - **Waiting has to be paid for.** Taking the best of ten ticks whatever it costs waits 7.7
-  ticks per game and loses 17% `pay/h` against never waiting. `seedWaitCost` ranks tick *t* by
+  ticks per game and loses 17% `pay/h` against never waiting. `seedWaitCost` ranks tick _t_ by
   `value - cost x t`. At 0.01 a game waits 1.2 ticks, wins as often as the free-waiting plan
   and keeps the pace of window 1 (0.003: 31.5 ticks, 0.03: 30.3 ticks, wins 2395 and 2390).
 - **`replyDepthCost`** (plies of depth a White reply costs per halving of its probability, so
@@ -2667,10 +2663,10 @@ about three times faster (10 to 35 ms per move at 10 000 nodes).
 **First pass** (older bench: 200 games per faction, not paired, 7x7 included), kept for the
 A/B of the four exploiter fixes against `4ac7487`. Wins out of 1200:
 
-| config | 7x7 | 5x5 |
-|---|---|---|
-| baseline `4ac7487` | 1072 | 1146 |
-| four exploiter fixes | 1094 | 1155 |
+| config                     | 7x7  | 5x5  |
+| -------------------------- | ---- | ---- |
+| baseline `4ac7487`         | 1072 | 1146 |
+| four exploiter fixes       | 1094 | 1155 |
 | fixes + `IPVGO_ORDER=eval` | 1080 | 1150 |
 
 The fixes are a small gain and cost depth at 7x7 (about 55 ms a move against 15 ms).
@@ -2707,7 +2703,7 @@ from a fixed one-ply search, which therefore means the same thing on every move.
 - **On a comparable series the blunders mostly disappear.** The same threshold on
   `flat` flags 41 drops, and only 6 of them are among the 119: 113 of the 119 are
   not the position getting worse. Mean absolute change between moves is 0.0755 on
-  the search value and 0.0697 on the fixed-depth one, but the *large* changes are
+  the search value and 0.0697 on the fixed-depth one, but the _large_ changes are
   concentrated in the first.
 - **Losses do have real swings.** 20 of the 32 losses contain at least one
   fixed-depth drop above 0.15; the other 12 lose without a single jump ("the slow
@@ -2728,7 +2724,7 @@ search is at depth 1-2 for most in-game moves, so `value` is close to the leaf,
 and the leaf credits empty space bordered by one colour at face value, so its
 verdict flips when White walks into that space (ten measured variants, none
 better — see below). Neither is a term that can be fixed by editing one
-coefficient, so the eval was left alone and the *reporting* was fixed instead:
+coefficient, so the eval was left alone and the _reporting_ was fixed instead:
 `flat` is emitted next to `value`, the GUI marks `BLUNDER` (search series) apart
 from `SWING` (fixed-depth series) and `CAPPED`, and the explanation says which of
 the two a drop is. Re-running this capture on the instrumented build reproduced
@@ -2738,7 +2734,7 @@ For the record, the calibration of the eval's own `p(win)` over the same 3161
 half-moves (bucket -> actual win rate of the game): 0.0-0.2 -> 8.7% (368 moves),
 0.2-0.4 -> 75.2% (876), 0.4-0.5 -> 90.9% (832), 0.5-0.6 -> 88.5% (471),
 0.6-0.7 -> 94.6% (186), 0.7 and up -> 100% (188). It is deliberately
-*under*-confident in the middle band — the logistic's centre sits at a zero lead
+_under_-confident in the middle band — the logistic's centre sits at a zero lead
 so that "we are stronger than this faction" is not baked in — and that is the
 design decision recorded in the source, not a bug to fit away.
 
@@ -2785,12 +2781,12 @@ the safety-discounted eval.
 Three uses were measured on 7x7 Netburners, 120 games per arm, baseline
 109/120 = 90.8%:
 
-| use | result | cost |
-|---|---|---|
+| use                                                 | result          | cost |
+| --------------------------------------------------- | --------------- | ---- |
 | credit only secured regions, unsettled space at 0.5 | 106/120 (88.3%) | +35% |
-| same at 0.0, so only proved territory counts | 106/120 (88.3%) | +77% |
-| the Vital level instead of Benson alone | 102/120 (85.0%) | +70% |
-| never play inside our own pass-alive eye | 105/120 (87.5%) | +6% |
+| same at 0.0, so only proved territory counts        | 106/120 (88.3%) | +77% |
+| the Vital level instead of Benson alone             | 102/120 (85.0%) | +70% |
+| never play inside our own pass-alive eye            | 105/120 (87.5%) | +6%  |
 
 All within about 1.5 sigma of each other and all pointing the same way, so all
 three ship off and the evaluator is unchanged by default. The diagnosis behind
@@ -2805,18 +2801,18 @@ term prices that.
 Netburners, 120 games per arm, baseline 109/120 = 90.8%. Everything tried either
 matched it within noise or lost:
 
-| change | wins | ms/move |
-|---|---|---|
-| baseline (area score + atari terms) | **109** | 96 |
-| discount unsettled territory to 0.5 | 106 | 130 |
-| discount it to 0.0 | 106 | 170 |
-| Vital level instead of Benson alone | 102 | 165 |
-| skip moves inside our own eye | 105 | 106 |
-| influence moyo points, weight 0.5 | 106 | 98 |
-| influence moyo points, weight 1.0 | 96 | 95 |
-| influence moyo, 9 iterations | 105 | 103 |
-| (earlier) territory discount by region size | 192/240 vs 196/240 on 5x5 | - |
-| (earlier) full size atari weighting | 164/180 vs 161/180 | - |
+| change                                      | wins                      | ms/move |
+| ------------------------------------------- | ------------------------- | ------- |
+| baseline (area score + atari terms)         | **109**                   | 96      |
+| discount unsettled territory to 0.5         | 106                       | 130     |
+| discount it to 0.0                          | 106                       | 170     |
+| Vital level instead of Benson alone         | 102                       | 165     |
+| skip moves inside our own eye               | 105                       | 106     |
+| influence moyo points, weight 0.5           | 106                       | 98      |
+| influence moyo points, weight 1.0           | 96                        | 95      |
+| influence moyo, 9 iterations                | 105                       | 103     |
+| (earlier) territory discount by region size | 192/240 vs 196/240 on 5x5 | -       |
+| (earlier) full size atari weighting         | 164/180 vs 161/180        | -       |
 
 The reason is worth recording: **the game's own score is area scoring**, so
 `getScore` is literally the win condition, and "what would the score be if the game
@@ -2869,12 +2865,12 @@ and prints the standard error so an effect can be compared against it.
 in-game node budget and 5x5 x 240 games per arm (baseline 81.9% +/- 1.4 over 720
 games, stable across seeds: 81.7 / 81.7 / 82.5):
 
-| change | result | verdict |
-|---|---|---|
-| discount open regions by size (invasion risk) | 80.0% at 0.10, 75.4% at 0.20 | 0.20 is a real regression (~2.4 sigma); 0.10 is neutral |
-| prioritise moves that save a 2-4 liberty group | identical to baseline | no effect: on 5x5 the 12-move beam rarely binds, so the ordering is never used |
-| rank all root moves by leaf, search the top N deeply | 8x fewer nodes at 9x9 depth 2 (4 891 -> 611) | no strength change (32/48 vs 32/48 pooled); cannot reach depth 3 in budget |
-| higher beam / more replies | not pursued | cost grows as the branching factor per ply |
+| change                                               | result                                       | verdict                                                                        |
+| ---------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------ |
+| discount open regions by size (invasion risk)        | 80.0% at 0.10, 75.4% at 0.20                 | 0.20 is a real regression (~2.4 sigma); 0.10 is neutral                        |
+| prioritise moves that save a 2-4 liberty group       | identical to baseline                        | no effect: on 5x5 the 12-move beam rarely binds, so the ordering is never used |
+| rank all root moves by leaf, search the top N deeply | 8x fewer nodes at 9x9 depth 2 (4 891 -> 611) | no strength change (32/48 vs 32/48 pooled); cannot reach depth 3 in budget     |
+| higher beam / more replies                           | not pursued                                  | cost grows as the branching factor per ply                                     |
 
 A discount fitted on 9x9 alone looked like +20.8 points and reversed sign on the
 next seed, which is the trap the power note above is about.
@@ -2889,16 +2885,16 @@ what it already does; what it lacks is a second ply.
 Beyond depth 1 full width costs board area squared per ply and is out of reach.
 Measured on one 9x9 position, threads=1:
 
-| | depth 1 | depth 2 | depth 3 |
-|---|---|---|---|
-| beam 12 / 6 replies | 68 nodes, 37 ms | 4 891 nodes, 1.8 s | 179 796 nodes, 70 s |
-| full width | 68 nodes, 38 ms | 262 170 nodes, 144 s | not reachable |
+|                     | depth 1         | depth 2              | depth 3             |
+| ------------------- | --------------- | -------------------- | ------------------- |
+| beam 12 / 6 replies | 68 nodes, 37 ms | 4 891 nodes, 1.8 s   | 179 796 nodes, 70 s |
+| full width          | 68 nodes, 38 ms | 262 170 nodes, 144 s | not reachable       |
 
 Extra depth costs ~3 855x per ply at full width and ~72x with the beam, so the
 beam is not a heuristic that loses moves: it converts the same node budget into
 two more plies, and two more plies is what flipped the 9x9 loss analysed in
 `IPVGO_TRACE_BOARD` (depth 1 and 2 lost it by -81.5 with identical moves, depth 3
-won it by +8.5). The legitimate worry about the candidate set is *interior*
+won it by +8.5). The legitimate worry about the candidate set is _interior_
 moves, which are contact points only, so a distant vital point is never
 evaluated - that argues for widening the beam or always including forcing and
 defensive moves, not for removing the beam.
@@ -2930,16 +2926,16 @@ A temporary switch that turned the table off in the same binary separated its co
 from its value; it was removed with the rest of the legacy branches (see "The
 cleanup pass"), and these are the numbers it produced. In-game budget, one thread:
 
-| board | with the table | table off |
-|---|---|---|
-| 5x5 Netburners, 8 games | 71 849 nodes, 731 ms | 72 828 nodes, 947 ms |
-| 7x7 Slum Snakes, 4 games | 129 595 nodes, 3 030 ms | 142 133 nodes, 2 983 ms |
-| 9x9 Illuminati, 2 games | 169 705 nodes, 3 731 ms | 141 562 nodes, 3 211 ms |
+| board                    | with the table           | table off                |
+| ------------------------ | ------------------------ | ------------------------ |
+| 5x5 Netburners, 8 games  | 71 849 nodes, 731 ms     | 72 828 nodes, 947 ms     |
+| 7x7 Slum Snakes, 4 games | 129 595 nodes, 3 030 ms  | 142 133 nodes, 2 983 ms  |
+| 9x9 Illuminati, 2 games  | 169 705 nodes, 3 731 ms  | 141 562 nodes, 3 211 ms  |
 | 13x13 Illuminati, 1 game | 152 856 nodes, 15 463 ms | 150 661 nodes, 13 856 ms |
 
 Where it pays, it pays for transpositions: at 5x5 the endgame play-out reaches the
 same position through many move orders, the hit rate is 5.8% and the table is worth
-23%. At 9x9 and 13x13 it *costs*, for an indirect reason - an iteration that hits
+23%. At 9x9 and 13x13 it _costs_, for an indirect reason - an iteration that hits
 the memo visits fewer nodes, and the iterative-deepening heuristic reads the node
 counts to predict the next depth, so cheaper iterations talk it into attempting a
 depth that then overshoots the budget and is discarded. That work is spent without
@@ -2948,7 +2944,7 @@ step per board cell plus up to four history boards, on every node) is not repaid
 
 A pointer tree - a node per move with parent/child links - is the wrong fix for
 this. It cannot serve a transposition at all: the same position reached by two move
-orders becomes two nodes, where the hash gives it one entry, so it would *increase*
+orders becomes two nodes, where the hash gives it one entry, so it would _increase_
 both memory (roughly 48-64 bytes per node against 32 per memo entry, and a node per
 distinct path rather than per distinct position) and search time. What a tree could
 do that the hash cannot is keep the subtree under the opponent's actual reply, which
@@ -2958,7 +2954,7 @@ packed 2-bit board rather than a per-cell loop - so the cost side of the trade
 above shrinks. An earlier attempt did that and changed budgeted node counts, which
 is still unexplained, so it has to be resolved before it can ship.
 
-**Reuse has no strength measurement.** The 24-game comparison plays *different*
+**Reuse has no strength measurement.** The 24-game comparison plays _different_
 games in each mode, so the win counts are not comparable (18/24 vs 19/24 is
 noise, not a regression). Whether reuse helps or hurts win rate needs a fixed
 configuration and roughly 100+ games per faction.
@@ -3024,7 +3020,6 @@ the session - for 89 hits in a whole game. Dropping them took peak RSS from
 1 007 MB to 31 MB with identical node counts (524 086) and no measurable change
 in think time.
 
-
 ### Every board bigger than 13x13 crashed the search
 
 Symptom: any request for a board larger than 13x13 killed the engine process - `exploitmove`
@@ -3036,7 +3031,7 @@ every depth.
 Cause, found with a temporary `SetUnhandledExceptionFilter` handler that walks the stack with
 DbgHelp (the Release build has no frame pointers to inspect otherwise): `getAllValidMoves`
 patches the packed board to ask the superko question, and its scratch copy was sized for a
-*bit plane*:
+_bit plane_:
 
 ```cpp
 uint64_t probe[kBitWords];                 // 6 words = 384 points, one bit each

@@ -1,5 +1,10 @@
 import { NS } from "@ns"
-import { mergeStockTraderConfig, STOCK_TRADER_V5, STOCK_TRADER_V6, type StockTraderConfig } from "@/libraries/stock/config.js"
+import {
+  mergeStockTraderConfig,
+  STOCK_TRADER_V5,
+  STOCK_TRADER_V6,
+  type StockTraderConfig,
+} from "@/libraries/stock/config.js"
 
 export type StockTraderMode = "trade" | "liquidate"
 

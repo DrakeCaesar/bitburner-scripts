@@ -194,9 +194,7 @@ export function gatherAugmentStatsDisplayRows(ns: NS): {
     ...affordableSorted
       .map((aug, buyIndex) => ({ aug, kind: "buy" as const, buyIndex }))
       .filter((row) => !isNeuroFluxAugment(row.aug.name)),
-    ...unaffordable
-      .filter((aug) => !isNeuroFluxAugment(aug.name))
-      .map((aug) => ({ aug, kind: "noRep" as const })),
+    ...unaffordable.filter((aug) => !isNeuroFluxAugment(aug.name)).map((aug) => ({ aug, kind: "noRep" as const })),
   ].sort((a, b) => b.aug.price - a.aug.price)
 
   const rows: AugmentStatsDisplayRow[] = []

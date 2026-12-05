@@ -2,10 +2,7 @@ import type { NS } from "@ns"
 import { DARKWEB, LABYRINTH_MODEL } from "../constants.js"
 import { getServerDetails, readStasisSnapshot, stasisLinkedHosts } from "../api/server.js"
 import { canExecStasis, canSpawnWorker, needsRealloc, readHostRam } from "./memoryPlan.js"
-import {
-  isTargetAuthed,
-  isTargetReadyForWorker,
-} from "./targetState.js"
+import { isTargetAuthed, isTargetReadyForWorker } from "./targetState.js"
 import { availableAuthWorkers, availableSpawnParents } from "./workerAssign.js"
 import type { MutationSync } from "./mutationSync.js"
 import { labyrinthExplorers } from "./labyrinthDispatch.js"
@@ -208,7 +205,7 @@ function hasPendingStasisWork(ctx: IdleMaintenanceCtx): boolean {
   if (labyrinthHosts.size === 0) return false
 
   const candidates = labyrinthNeighborWorkerHosts(labyrinthHosts, ctx.workerPool).filter(
-    (host) => !linked.has(host) && workerHostAuthed(ctx.dnet, host, ctx.targets, ctx.passwords),
+    (host) => !linked.has(host) && workerHostAuthed(ctx.dnet, host, ctx.targets, ctx.passwords)
   )
   for (const host of candidates) {
     const wi = ctx.workerPool.workers.get(host)
@@ -222,7 +219,7 @@ function hasPendingStasisWork(ctx: IdleMaintenanceCtx): boolean {
 export function pickMigrateTarget(
   dnet: DnetApi,
   neighbors: readonly string[],
-  workerDepth: number | null,
+  workerDepth: number | null
 ): string | null {
   let best: { host: string; depth: number } | null = null
   for (const host of neighbors) {
@@ -247,7 +244,7 @@ function workerCanMigrateShallowerNeighbor(dnet: DnetApi, wi: ManagedWorker): bo
 /** Command deepest idle workers to induce migration on a shallower connected neighbor. */
 export function dispatchIdleMigrations(
   ctx: IdleMaintenanceCtx,
-  sendMigrate: (wi: ManagedWorker, payload: Extract<WorkerCommandPayload, { type: "migrate" }>) => boolean,
+  sendMigrate: (wi: ManagedWorker, payload: Extract<WorkerCommandPayload, { type: "migrate" }>) => boolean
 ): boolean {
   if (!ctx.dnet.induceServerMigration) return false
 
@@ -285,7 +282,7 @@ function beginIdleProbeSweep(
   gate: IdleMaintenanceGate,
   workerPool: WorkerPool,
   mutationSync: MutationSync | undefined,
-  ns: NS,
+  ns: NS
 ): void {
   gate.beginSweep(workerPool)
   if (!mutationSync) return
@@ -305,7 +302,7 @@ export function dispatchIdleMaintenance(
   gate: IdleMaintenanceGate,
   sendProbe: (wi: ManagedWorker) => boolean,
   sendMigrate: (wi: ManagedWorker, payload: Extract<WorkerCommandPayload, { type: "migrate" }>) => boolean,
-  mutationSync?: MutationSync,
+  mutationSync?: MutationSync
 ): void {
   if (!isIdleMaintenanceOnly(ctx)) {
     gate.reset()

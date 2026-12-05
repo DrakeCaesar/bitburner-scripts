@@ -1,13 +1,12 @@
-import type { ServerDetails } from '../../types.js'
-import type { GuessResult, SolverModule, SolverState } from '../types.js'
-import { kingOfTheHillImprovedSolver } from '../kingOfTheHill/solverModule.js'
-import { COMMON_PASSWORDS, DEFAULT_FACTORY_PASSWORDS } from '../data/commonPasswords.js'
-import { bigMoSolver } from './bigMo.js'
-import { factoriOs } from './factoriOs.js'
-import { php54 } from './php54.js'
-import { guessWasEvaluated } from './shared.js'
-import { nilSolver, timingAttack } from './positional.js'
-import { accountsManager, bellaCuoreRange, romanToDecimal } from './rangeSearch.js'
+import type { GuessResult, SolverModule, SolverState } from "../types.js"
+import { kingOfTheHillImprovedSolver } from "../kingOfTheHill/solverModule.js"
+import { COMMON_PASSWORDS, DEFAULT_FACTORY_PASSWORDS } from "../data/commonPasswords.js"
+import { bigMoSolver } from "./bigMo.js"
+import { factoriOs } from "./factoriOs.js"
+import { php54 } from "./php54.js"
+import { guessWasEvaluated } from "./shared.js"
+import { nilSolver, timingAttack } from "./positional.js"
+import { accountsManager, bellaCuoreRange, romanToDecimal } from "./rangeSearch.js"
 
 /**
  * Mark a single-shot solver done once the server has judged its guess. A guess that never got
@@ -42,8 +41,10 @@ function consumeFromFront(remaining: string[], guess: string, success: boolean):
 
 // #region ZeroLogon
 
-
-interface ZeroLogonState extends SolverState { type: "zeroLogon"; dispatched: boolean }
+interface ZeroLogonState extends SolverState {
+  type: "zeroLogon"
+  dispatched: boolean
+}
 
 const zeroLogon: SolverModule<ZeroLogonState> = {
   init(details) {
@@ -63,8 +64,11 @@ const zeroLogon: SolverModule<ZeroLogonState> = {
 
 // #region CloudBlare(tm)
 
-
-interface CloudBlareState extends SolverState { type: "cloudBlare"; dispatched: boolean; guess: string | null }
+interface CloudBlareState extends SolverState {
+  type: "cloudBlare"
+  dispatched: boolean
+  guess: string | null
+}
 
 const cloudBlare: SolverModule<CloudBlareState> = {
   init(details) {
@@ -89,8 +93,11 @@ const cloudBlare: SolverModule<CloudBlareState> = {
 
 // #region DeskMemo_3.1
 
-
-interface DeskMemoState extends SolverState { type: "deskMemo"; dispatched: boolean; guess: string | null }
+interface DeskMemoState extends SolverState {
+  type: "deskMemo"
+  dispatched: boolean
+  guess: string | null
+}
 
 const deskMemo: SolverModule<DeskMemoState> = {
   init(details) {
@@ -112,10 +119,11 @@ const deskMemo: SolverModule<DeskMemoState> = {
 
 // #region BellaCuore single-value
 
-
-
-
-interface BellaCuoreSingleState extends SolverState { type: "bellaCuoreSingle"; dispatched: boolean; guess: string | null }
+interface BellaCuoreSingleState extends SolverState {
+  type: "bellaCuoreSingle"
+  dispatched: boolean
+  guess: string | null
+}
 
 const bellaCuoreSingle: SolverModule<BellaCuoreSingleState> = {
   init(details) {
@@ -144,8 +152,11 @@ const bellaCuoreSingle: SolverModule<BellaCuoreSingleState> = {
 
 // #region OctantVoxel (base-N conversion, including fractional bases like 15.1)
 
-
-interface OctantVoxelState extends SolverState { type: "octantVoxel"; dispatched: boolean; guess: string | null }
+interface OctantVoxelState extends SolverState {
+  type: "octantVoxel"
+  dispatched: boolean
+  guess: string | null
+}
 
 const octantVoxel: SolverModule<OctantVoxelState> = {
   init(details) {
@@ -274,7 +285,11 @@ function parseSimpleArithmeticExpression(expression: string): number {
 // Game uses parseSimpleArithmeticExpression (not eval). Data may include unicode
 // operators and a comma-suffix code-injection trap; only the part before "," counts.
 
-interface MathMLState extends SolverState { type: "mathML"; dispatched: boolean; guess: string | null }
+interface MathMLState extends SolverState {
+  type: "mathML"
+  dispatched: boolean
+  guess: string | null
+}
 
 const mathML: SolverModule<MathMLState> = {
   init(details) {
@@ -299,24 +314,27 @@ const mathML: SolverModule<MathMLState> = {
 
 // #region PrimeTime 2
 
-
 const LARGE_PRIMES = [
-  2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71,
-  73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151,
-  157, 163, 167, 173, 179, 181, 191, 193, 197, 199, 211, 223, 227, 229, 233,
-  239, 241, 251, 257, 263, 269, 271, 277, 281, 283, 293, 307, 311, 313, 317,
-  331, 337, 347, 349, 353, 359, 367, 373, 379, 383, 389, 397, 401, 409, 419,
-  421, 431, 433, 439, 443, 449, 457, 461, 463, 467, 479, 487, 491, 499, 503,
-  509, 521, 523, 541,
+  2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109,
+  113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199, 211, 223, 227, 229, 233, 239,
+  241, 251, 257, 263, 269, 271, 277, 281, 283, 293, 307, 311, 313, 317, 331, 337, 347, 349, 353, 359, 367, 373, 379,
+  383, 389, 397, 401, 409, 419, 421, 431, 433, 439, 443, 449, 457, 461, 463, 467, 479, 487, 491, 499, 503, 509, 521,
+  523, 541,
 ]
 
-interface PrimeTime2State extends SolverState { type: "primeTime2"; dispatched: boolean; factors: string[]; factorIdx: number }
+interface PrimeTime2State extends SolverState {
+  type: "primeTime2"
+  dispatched: boolean
+  factors: string[]
+  factorIdx: number
+}
 
 const primeTime2: SolverModule<PrimeTime2State> = {
   init(details) {
     if (!details.data) return { type: "primeTime2", dispatched: true, factors: [], factorIdx: 0 }
     const target = Number(details.data)
-    if (!Number.isFinite(target) || !Number.isSafeInteger(target)) return { type: "primeTime2", dispatched: true, factors: [], factorIdx: 0 }
+    if (!Number.isFinite(target) || !Number.isSafeInteger(target))
+      return { type: "primeTime2", dispatched: true, factors: [], factorIdx: 0 }
 
     // Try trial division with all primes in the list, then check if the
     // remaining cofactor is itself prime (the real largest prime factor).
@@ -334,9 +352,7 @@ const primeTime2: SolverModule<PrimeTime2State> = {
     // (all factors ≤ 541 were extracted; any remaining factor must be > 541 and prime).
     const pad = (n: number): string => {
       const raw = String(n)
-      return raw.length < details.passwordLength
-        ? "0".repeat(details.passwordLength - raw.length) + raw
-        : raw
+      return raw.length < details.passwordLength ? "0".repeat(details.passwordLength - raw.length) + raw : raw
     }
 
     const factors: string[] = []
@@ -372,8 +388,11 @@ const primeTime2: SolverModule<PrimeTime2State> = {
 
 // #region 110100100 (binary-to-text)
 
-
-interface BinaryToTextState extends SolverState { type: "binaryToText"; dispatched: boolean; guess: string | null }
+interface BinaryToTextState extends SolverState {
+  type: "binaryToText"
+  dispatched: boolean
+  guess: string | null
+}
 
 const binaryToText: SolverModule<BinaryToTextState> = {
   init(details) {
@@ -402,8 +421,11 @@ const binaryToText: SolverModule<BinaryToTextState> = {
 
 // #region OrdoXenos (XOR decryption)
 
-
-interface OrdoXenosState extends SolverState { type: "ordoXenos"; dispatched: boolean; guess: string | null }
+interface OrdoXenosState extends SolverState {
+  type: "ordoXenos"
+  dispatched: boolean
+  guess: string | null
+}
 
 const ordoXenos: SolverModule<OrdoXenosState> = {
   init(details) {
@@ -437,8 +459,11 @@ const ordoXenos: SolverModule<OrdoXenosState> = {
 
 // #region Pr0verFl0 (buffer overflow)
 
-
-interface ProverFloState extends SolverState { type: "proverFlo"; dispatched: boolean; guess: string | null }
+interface ProverFloState extends SolverState {
+  type: "proverFlo"
+  dispatched: boolean
+  guess: string | null
+}
 
 const proverFlo: SolverModule<ProverFloState> = {
   init(details) {
@@ -459,8 +484,10 @@ const proverFlo: SolverModule<ProverFloState> = {
 
 // #region Laika4
 
-
-interface Laika4State extends SolverState { type: "laika4"; remaining: string[] }
+interface Laika4State extends SolverState {
+  type: "laika4"
+  remaining: string[]
+}
 
 const LAIKA4_DOGS = ["max", "fido", "spot", "rover"]
 
@@ -536,11 +563,7 @@ function mastermindCartesianAt(charset: string, length: number, index: number): 
 }
 
 /** Nth permutation (0-based) in lexicographic multiset order, without enumerating all. */
-function multisetPermutationAt(
-  chars: readonly string[],
-  counts: readonly number[],
-  index: number,
-): string | null {
+function multisetPermutationAt(chars: readonly string[], counts: readonly number[], index: number): string | null {
   const total = multisetPermutationCount(counts)
   if (index < 0 || index >= total) return null
 
@@ -571,15 +594,14 @@ function multisetPermutationAt(
 
 // #endregion
 
-
-
-
 // #endregion
 
 // #region EuroZone Free
 
-
-interface EuroZoneState extends SolverState { type: "euroZone"; remaining: string[] }
+interface EuroZoneState extends SolverState {
+  type: "euroZone"
+  remaining: string[]
+}
 
 const EU_COUNTRIES = [
   "Austria",
@@ -631,8 +653,10 @@ const euroZone: SolverModule<EuroZoneState> = {
 
 // #region TopPass
 
-
-interface TopPassState extends SolverState { type: "topPass"; remaining: string[] }
+interface TopPassState extends SolverState {
+  type: "topPass"
+  remaining: string[]
+}
 
 const topPass: SolverModule<TopPassState> = {
   init(details) {
@@ -654,8 +678,10 @@ const topPass: SolverModule<TopPassState> = {
 
 // #region FreshInstall_1.0 (factory default dictionary)
 
-
-interface FreshInstallState extends SolverState { type: "freshInstall"; remaining: string[] }
+interface FreshInstallState extends SolverState {
+  type: "freshInstall"
+  remaining: string[]
+}
 
 const freshInstall: SolverModule<FreshInstallState> = {
   init(details) {
@@ -674,8 +700,6 @@ const freshInstall: SolverModule<FreshInstallState> = {
 }
 
 // #endregion
-
-
 
 // #region DeepGreen (Mastermind)
 
@@ -791,7 +815,7 @@ function mastermindCompactSurvivors(bits: Uint32Array, total: number, count: num
 function filterMastermindSurvivors(
   survivors: MastermindSurvivors,
   total: number,
-  keep: (index: number) => boolean,
+  keep: (index: number) => boolean
 ): MastermindSurvivors {
   if (survivors.mode === "list") {
     return { mode: "list", indices: survivors.indices.filter((i) => keep(i)) }
@@ -822,13 +846,12 @@ function filterMastermindSurvivors(
 function pickMastermindGuessIndexed(
   survivors: MastermindSurvivors,
   total: number,
-  secretAt: (index: number) => string,
+  secretAt: (index: number) => string
 ): string {
   const count = mastermindSurvivorCount(survivors, total)
   if (count === 0) return ""
 
-  const atSlot = (slot: number): string =>
-    secretAt(mastermindSurvivorIndexAtSlot(survivors, total, slot))
+  const atSlot = (slot: number): string => secretAt(mastermindSurvivorIndexAtSlot(survivors, total, slot))
 
   if (count > MINIMAX_THRESHOLD) {
     return atSlot(Math.floor(Math.random() * count))
@@ -926,9 +949,7 @@ function deepGreenPhase1Charset(state: DeepGreenState): string {
 
 /** Initial-charset letters not yet repeat-counted. */
 function deepGreenUnknownCharsetChars(state: DeepGreenState): string[] {
-  return state.initialCharset.split("").filter(
-    (ch) => state.charCounts[ch] === undefined && !state.eliminated[ch],
-  )
+  return state.initialCharset.split("").filter((ch) => state.charCounts[ch] === undefined && !state.eliminated[ch])
 }
 
 function deepGreenStartUnknownTail(state: DeepGreenState): boolean {
@@ -946,24 +967,20 @@ function deepGreenStartUnknownTail(state: DeepGreenState): boolean {
 function deepGreenRecordConstraint(
   state: DeepGreenState,
   guess: string,
-  fb: { exact: number; misplaced: number },
+  fb: { exact: number; misplaced: number }
 ): void {
   state.constraints.push({ guess, exact: fb.exact, misplaced: fb.misplaced })
 }
 
 function deepGreenReplayConstraints(state: DeepGreenState): void {
   if (state.constraints.length === 0) return
-  state.survivors = filterMastermindSurvivors(
-    state.survivors,
-    state.permTotal,
-    (index) => {
-      const secret = deepGreenSecretAt(state, index)
-      return state.constraints.every((c) => {
-        const f = mastermindFeedback(secret, c.guess)
-        return f.exact === c.exact && f.misplaced === c.misplaced
-      })
-    },
-  )
+  state.survivors = filterMastermindSurvivors(state.survivors, state.permTotal, (index) => {
+    const secret = deepGreenSecretAt(state, index)
+    return state.constraints.every((c) => {
+      const f = mastermindFeedback(secret, c.guess)
+      return f.exact === c.exact && f.misplaced === c.misplaced
+    })
+  })
 }
 
 function deepGreenCloseOutBatch(state: DeepGreenState, batch: DeepGreenCountBatch): void {
@@ -1041,11 +1058,7 @@ function deepGreenMaybeEnterPhase2(state: DeepGreenState): boolean {
 function deepGreenPhase2Guess(state: DeepGreenState): { guess: string; detail: string } | null {
   const count = mastermindSurvivorCount(state.survivors, state.permTotal)
   if (count === 0) return null
-  const guess = pickMastermindGuessIndexed(
-    state.survivors,
-    state.permTotal,
-    (index) => deepGreenSecretAt(state, index),
-  )
+  const guess = pickMastermindGuessIndexed(state.survivors, state.permTotal, (index) => deepGreenSecretAt(state, index))
   return { guess, detail: `${count} cand` }
 }
 
@@ -1114,7 +1127,7 @@ function deepGreenNextTailGuess(state: DeepGreenState): { guess: string; detail:
 function deepGreenApplyBatchResult(
   state: DeepGreenState,
   batchGuess: string,
-  fb: { exact: number; misplaced: number },
+  fb: { exact: number; misplaced: number }
 ): void {
   const testChars = deepGreenBatchTestChars(state)
   const isFullBatch = testChars.length >= state.length
@@ -1147,10 +1160,7 @@ function deepGreenApplyBatchResult(
   deepGreenRemoveFromPool(state, testChars)
 }
 
-function deepGreenApplyCountResult(
-  state: DeepGreenState,
-  fb: { exact: number; misplaced: number },
-): void {
+function deepGreenApplyCountResult(state: DeepGreenState, fb: { exact: number; misplaced: number }): void {
   const batch = state.countBatches[state.countBatchIdx]
   if (!batch) return
   const ch = batch.chars[batch.charIdx]!
@@ -1165,10 +1175,7 @@ function deepGreenApplyCountResult(
   }
 }
 
-function deepGreenApplyTailResult(
-  state: DeepGreenState,
-  fb: { exact: number; misplaced: number },
-): void {
+function deepGreenApplyTailResult(state: DeepGreenState, fb: { exact: number; misplaced: number }): void {
   const ch = state.pool[state.tailIdx]!
   const count = fb.exact
   state.charCounts[ch] = count
@@ -1279,8 +1286,7 @@ const deepGreen: SolverModule<DeepGreenState> = {
 
       if (state.phase1Mode === "batch") {
         const testChars = deepGreenBatchTestChars(state)
-        const deferConstraint =
-          testChars.length < state.length && fb.exact === 0 && fb.misplaced === 0
+        const deferConstraint = testChars.length < state.length && fb.exact === 0 && fb.misplaced === 0
         if (!deferConstraint) deepGreenRecordConstraint(state, guess, fb)
         deepGreenApplyBatchResult(state, guess, fb)
       } else {
@@ -1300,14 +1306,10 @@ const deepGreen: SolverModule<DeepGreenState> = {
     const fb = parseMastermindFeedback(fbRaw)
     if (!fb) return state
     deepGreenRecordConstraint(state, guess, fb)
-    state.survivors = filterMastermindSurvivors(
-      state.survivors,
-      state.permTotal,
-      (index) => {
-        const f = mastermindFeedback(deepGreenSecretAt(state, index), guess)
-        return f.exact === fb.exact && f.misplaced === fb.misplaced
-      },
-    )
+    state.survivors = filterMastermindSurvivors(state.survivors, state.permTotal, (index) => {
+      const f = mastermindFeedback(deepGreenSecretAt(state, index), guess)
+      return f.exact === fb.exact && f.misplaced === fb.misplaced
+    })
     return state
   },
 }
@@ -1339,7 +1341,8 @@ function rateMyPixPepperCount(feedback: string): number {
 
 function rateMyPixCharset(format: string): string {
   if (format === "alphabetic") return "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
-  if (format === "alphanumeric" || format === "ASCII") return "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+  if (format === "alphanumeric" || format === "ASCII")
+    return "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
   return "0123456789"
 }
 
@@ -1413,7 +1416,7 @@ function rateMyPixBuildPlaceGuess(
   probeChar: string,
   probeOn: ReadonlySet<number>,
   secondChar?: string,
-  secondOn?: ReadonlySet<number>,
+  secondOn?: ReadonlySet<number>
 ): string {
   const out: string[] = []
   for (let i = 0; i < state.length; i++) {
@@ -1433,7 +1436,7 @@ function rateMyPixPendingGuess(state: RateMyPixState, pending: RateMyPixPlacePen
       pending.char,
       new Set(pending.left),
       pending.second.char,
-      new Set(pending.second.left),
+      new Set(pending.second.left)
     )
   }
   return rateMyPixBuildPlaceGuess(state, pending.char, new Set(pending.left))
@@ -1599,7 +1602,7 @@ function rateMyPixPushSplit(
   need: number,
   left: number[],
   right: number[],
-  leftCount: number,
+  leftCount: number
 ): void {
   const rightCount = need - leftCount
   if (rightCount > 0) state.placeStack.push({ char, need: rightCount, pool: [...right] })
@@ -1617,7 +1620,7 @@ interface RateMyPixState extends SolverState {
   permTotal: number
   survivors: MastermindSurvivors
   length: number
-  retries: number   // retry count for unparseable feedback in freq phase
+  retries: number // retry count for unparseable feedback in freq phase
   filler: string
   solved: (string | null)[]
   placeStack: RateMyPixPlaceTask[]
@@ -1630,8 +1633,12 @@ const rateMyPix: SolverModule<RateMyPixState> = {
     return {
       type: "rateMyPix",
       charset: rateMyPixCharset(details.passwordFormat),
-      charIdx: 0, freq: {}, phase: "freq",
-      permChars: [], permCounts: [], permTotal: 0,
+      charIdx: 0,
+      freq: {},
+      phase: "freq",
+      permChars: [],
+      permCounts: [],
+      permTotal: 0,
       survivors: mastermindSurvivorsAll(),
       length: details.passwordLength,
       retries: 0,
@@ -1657,10 +1664,8 @@ const rateMyPix: SolverModule<RateMyPixState> = {
 
     const count = mastermindSurvivorCount(state.survivors, state.permTotal)
     if (count === 0) return null
-    const guess = pickMastermindGuessIndexed(
-      state.survivors,
-      state.permTotal,
-      (index) => rateMyPixSecretAt(state, index),
+    const guess = pickMastermindGuessIndexed(state.survivors, state.permTotal, (index) =>
+      rateMyPixSecretAt(state, index)
     )
     return { guess, detail: `${count} cand` }
   },
@@ -1672,7 +1677,10 @@ const rateMyPix: SolverModule<RateMyPixState> = {
       if (!fb) {
         // Heartbleed missed — retry up to 3 times, then advance anyway
         state.retries++
-        if (state.retries > 3) { state.retries = 0; state.charIdx++ }
+        if (state.retries > 3) {
+          state.retries = 0
+          state.charIdx++
+        }
         return state
       }
       state.retries = 0
@@ -1746,22 +1754,16 @@ const rateMyPix: SolverModule<RateMyPixState> = {
     const fb = result.feedback ?? ""
     if (!fb) return state
     const pruneCount = rateMyPixPepperCount(fb)
-    state.survivors = filterMastermindSurvivors(
-      state.survivors,
-      state.permTotal,
-      (index) => {
-        const secret = rateMyPixSecretAt(state, index)
-        if (secret === guess) return false
-        return rateMyPixExactMatchCount(secret, guess) === pruneCount
-      },
-    )
+    state.survivors = filterMastermindSurvivors(state.survivors, state.permTotal, (index) => {
+      const secret = rateMyPixSecretAt(state, index)
+      if (secret === guess) return false
+      return rateMyPixExactMatchCount(secret, guess) === pruneCount
+    })
     return state
   },
 }
 
 // #endregion
-
-
 
 // #region OpenWebAccessPoint (packetSniffer)
 
@@ -1781,10 +1783,14 @@ const OPEN_WEB_MAX_CAPTURES = 5
 
 function openWebCharset(format: string): string {
   switch (format) {
-    case "numeric": return "0123456789"
-    case "alphabetic": return "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
-    case "alphanumeric": return "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
-    default: return "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    case "numeric":
+      return "0123456789"
+    case "alphabetic":
+      return "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    case "alphanumeric":
+      return "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    default:
+      return "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
   }
 }
 
@@ -1822,11 +1828,7 @@ function openWebFallbackCandidates(capture: string, pwLen: number): string[] {
   return [...openWebSubstringsOfLength(capture, pwLen)].sort()
 }
 
-function openWebRefreshCandidates(
-  captures: string[],
-  pwLen: number,
-  exclude: ReadonlySet<string>,
-): string[] {
+function openWebRefreshCandidates(captures: string[], pwLen: number, exclude: ReadonlySet<string>): string[] {
   if (captures.length < 2) return []
   const shared = openWebSharedSubstrings(captures, pwLen).filter((c) => !exclude.has(c))
   const uniqueOnce = shared.filter((c) => captures.every((cap) => openWebCountOccurrences(cap, c) === 1))
@@ -1881,8 +1883,9 @@ function openWebAfterCapture(state: OpenWebAccessPointState): OpenWebAccessPoint
     return state
   }
   if (state.candidates.length === 0 && state.captures.length >= state.maxCaptures) {
-    state.candidates = openWebFallbackCandidates(state.captures[0]!, state.pwLen)
-      .filter((c) => !openWebExcludeGuesses(state).has(c))
+    state.candidates = openWebFallbackCandidates(state.captures[0]!, state.pwLen).filter(
+      (c) => !openWebExcludeGuesses(state).has(c)
+    )
     state.phase = "iterate"
     state.candidateIdx = 0
   }
@@ -1892,11 +1895,16 @@ function openWebAfterCapture(state: OpenWebAccessPointState): OpenWebAccessPoint
 const openWebAccessPoint: SolverModule<OpenWebAccessPointState> = {
   init(details) {
     return {
-      type: "openWebAccessPoint", phase: "probe",
-      extractedPassword: null, pwLen: details.passwordLength,
+      type: "openWebAccessPoint",
+      phase: "probe",
+      extractedPassword: null,
+      pwLen: details.passwordLength,
       charset: openWebCharset(details.passwordFormat),
-      captures: [], candidates: [], candidateIdx: 0,
-      triedGuesses: [], maxCaptures: OPEN_WEB_MAX_CAPTURES,
+      captures: [],
+      candidates: [],
+      candidateIdx: 0,
+      triedGuesses: [],
+      maxCaptures: OPEN_WEB_MAX_CAPTURES,
     }
   },
   nextGuess(state, context) {
@@ -1968,34 +1976,65 @@ const openWebAccessPoint: SolverModule<OpenWebAccessPointState> = {
 // #region Solver registry
 
 export const SOLVER_MODULES: Record<string, SolverModule> = {
-  'ZeroLogon|numeric': zeroLogon, 'ZeroLogon|alphabetic': zeroLogon,
-  'ZeroLogon|alphanumeric': zeroLogon, 'ZeroLogon|ASCII': zeroLogon,
-  'CloudBlare(tm)|numeric': cloudBlare,
-  'DeskMemo_3.1|numeric': deskMemo,
-  'BellaCuore|numeric': bellaCuoreSingle,
-  'BellaCuore|numeric|range': bellaCuoreRange,
-  'OctantVoxel|numeric': octantVoxel,
-  'MathML|ASCII': mathML, 'MathML|numeric': mathML, 'MathML|alphabetic': mathML, 'MathML|alphanumeric': mathML,
-  'PrimeTime 2|numeric': primeTime2,
-  'BigMo%od|numeric': bigMoSolver,
-  '110100100|numeric': binaryToText, '110100100|alphanumeric': binaryToText, '110100100|alphabetic': binaryToText, '110100100|ASCII': binaryToText,
-  'OrdoXenos|alphanumeric': ordoXenos, 'OrdoXenos|alphabetic': ordoXenos, 'OrdoXenos|ASCII': ordoXenos,
-  'Pr0verFl0|numeric': proverFlo, 'Pr0verFl0|alphabetic': proverFlo, 'Pr0verFl0|alphanumeric': proverFlo, 'Pr0verFl0|ASCII': proverFlo,
-  'Laika4|alphabetic': laika4,
-  'PHP 5.4|numeric': php54,
-  'EuroZone Free|ASCII': euroZone, 'EuroZone Free|alphabetic': euroZone,
-  'TopPass|numeric': topPass, 'TopPass|alphabetic': topPass, 'TopPass|alphanumeric': topPass, 'TopPass|ASCII': topPass,
-  'FreshInstall_1.0|numeric': freshInstall,
-  'FreshInstall_1.0|alphabetic': freshInstall, 'FreshInstall_1.0|alphanumeric': freshInstall, 'FreshInstall_1.0|ASCII': freshInstall,
-  'NIL|numeric': nilSolver, 'NIL|alphabetic': nilSolver, 'NIL|alphanumeric': nilSolver,
-  'AccountsManager_4.2|numeric': accountsManager,
-  'DeepGreen|numeric': deepGreen, 'DeepGreen|alphabetic': deepGreen, 'DeepGreen|alphanumeric': deepGreen, 'DeepGreen|ASCII': deepGreen,
-  'Factori-Os|numeric': factoriOs,
-  'KingOfTheHill|numeric': kingOfTheHill,
-  'RateMyPix.Auth|numeric': rateMyPix, 'RateMyPix.Auth|alphabetic': rateMyPix, 'RateMyPix.Auth|alphanumeric': rateMyPix, 'RateMyPix.Auth|ASCII': rateMyPix,
-  '2G_cellular|numeric': timingAttack, '2G_cellular|alphabetic': timingAttack, '2G_cellular|alphanumeric': timingAttack,
-  'OpenWebAccessPoint|numeric': openWebAccessPoint, 'OpenWebAccessPoint|alphabetic': openWebAccessPoint,
-  'OpenWebAccessPoint|alphanumeric': openWebAccessPoint, 'OpenWebAccessPoint|ASCII': openWebAccessPoint,
+  "ZeroLogon|numeric": zeroLogon,
+  "ZeroLogon|alphabetic": zeroLogon,
+  "ZeroLogon|alphanumeric": zeroLogon,
+  "ZeroLogon|ASCII": zeroLogon,
+  "CloudBlare(tm)|numeric": cloudBlare,
+  "DeskMemo_3.1|numeric": deskMemo,
+  "BellaCuore|numeric": bellaCuoreSingle,
+  "BellaCuore|numeric|range": bellaCuoreRange,
+  "OctantVoxel|numeric": octantVoxel,
+  "MathML|ASCII": mathML,
+  "MathML|numeric": mathML,
+  "MathML|alphabetic": mathML,
+  "MathML|alphanumeric": mathML,
+  "PrimeTime 2|numeric": primeTime2,
+  "BigMo%od|numeric": bigMoSolver,
+  "110100100|numeric": binaryToText,
+  "110100100|alphanumeric": binaryToText,
+  "110100100|alphabetic": binaryToText,
+  "110100100|ASCII": binaryToText,
+  "OrdoXenos|alphanumeric": ordoXenos,
+  "OrdoXenos|alphabetic": ordoXenos,
+  "OrdoXenos|ASCII": ordoXenos,
+  "Pr0verFl0|numeric": proverFlo,
+  "Pr0verFl0|alphabetic": proverFlo,
+  "Pr0verFl0|alphanumeric": proverFlo,
+  "Pr0verFl0|ASCII": proverFlo,
+  "Laika4|alphabetic": laika4,
+  "PHP 5.4|numeric": php54,
+  "EuroZone Free|ASCII": euroZone,
+  "EuroZone Free|alphabetic": euroZone,
+  "TopPass|numeric": topPass,
+  "TopPass|alphabetic": topPass,
+  "TopPass|alphanumeric": topPass,
+  "TopPass|ASCII": topPass,
+  "FreshInstall_1.0|numeric": freshInstall,
+  "FreshInstall_1.0|alphabetic": freshInstall,
+  "FreshInstall_1.0|alphanumeric": freshInstall,
+  "FreshInstall_1.0|ASCII": freshInstall,
+  "NIL|numeric": nilSolver,
+  "NIL|alphabetic": nilSolver,
+  "NIL|alphanumeric": nilSolver,
+  "AccountsManager_4.2|numeric": accountsManager,
+  "DeepGreen|numeric": deepGreen,
+  "DeepGreen|alphabetic": deepGreen,
+  "DeepGreen|alphanumeric": deepGreen,
+  "DeepGreen|ASCII": deepGreen,
+  "Factori-Os|numeric": factoriOs,
+  "KingOfTheHill|numeric": kingOfTheHill,
+  "RateMyPix.Auth|numeric": rateMyPix,
+  "RateMyPix.Auth|alphabetic": rateMyPix,
+  "RateMyPix.Auth|alphanumeric": rateMyPix,
+  "RateMyPix.Auth|ASCII": rateMyPix,
+  "2G_cellular|numeric": timingAttack,
+  "2G_cellular|alphabetic": timingAttack,
+  "2G_cellular|alphanumeric": timingAttack,
+  "OpenWebAccessPoint|numeric": openWebAccessPoint,
+  "OpenWebAccessPoint|alphabetic": openWebAccessPoint,
+  "OpenWebAccessPoint|alphanumeric": openWebAccessPoint,
+  "OpenWebAccessPoint|ASCII": openWebAccessPoint,
 }
 
 export { bellaCuoreRange }

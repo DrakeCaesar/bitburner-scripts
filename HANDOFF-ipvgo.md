@@ -43,6 +43,7 @@ The game source is the `stable` branch of bitburner-src. On Windows it was at
 ### Unverified assumption
 
 The client assumes these seed timings:
+
 - With bonus cycles, the seed is the current tick's playtime: submit +60 ms, read at +100 ms, same
   tick.
 - Without bonus cycles, the seed is the next tick's: read at +260 ms.
@@ -55,12 +56,12 @@ for `White predicted N/M`.
 ### Engine bug fixes (`exploiter.cpp`)
 
 1. **Root accepted illegal points.** `afterMove` turned them into a pass, which tied with the real
-   pass child and won the stable sort by coming first. The client then played a *random legal
-   move* (`pickLegalMove`). Root children now come from `makeMove`, and illegal points are skipped.
+   pass child and won the stable sort by coming first. The client then played a _random legal
+   move_ (`pickLegalMove`). Root children now come from `makeMove`, and illegal points are skipped.
    The same fix applies in `whitePolicyConcentrated`.
 2. **The beam wasted slots on illegal contact points.** Most factions use beam 2. The new
    `orderedBlackCandidates` returns the full ordering, and `blackToMove` stops after `beam`
-   *legal* moves.
+   _legal_ moves.
 3. **`measuredGrowth` was computed once before the deepening loop.** It therefore always equalled
    the nominal value. It is now recomputed per iteration.
 4. **A reply that failed to apply lost its probability mass.** That mass now goes to the residual
@@ -156,15 +157,18 @@ cmake --build out/base --target ipvgo_game
    Repeat on 5x5: the auto rotation plays 5x5, and Illuminati 5x5 pays the most. Use the same
    seeds for both binaries. 40 games is noisy (±7%), so judge on totals across factions and sizes.
 3. **Seed play:**
+
    ```bash
    node bench/ipvgo/factionBench.mjs out/linux/bin/ipvgo_game seed1 40 7 10000 1 IPVGO_SEED_WINDOW=1
    node bench/ipvgo/factionBench.mjs out/linux/bin/ipvgo_game seed5 40 7 10000 1 IPVGO_SEED_WINDOW=5
    node bench/ipvgo/factionBench.mjs out/linux/bin/ipvgo_game seed10 40 7 10000 1 IPVGO_SEED_WINDOW=10
    ```
+
    - Window 1 isolates the "exact prediction" gain from the "choice" gain.
    - Also try `IPVGO_SEED_CHOICE=1` with window 10, to see whether best-of-K at deeper nodes helps
      or over-promises.
    - `predicted=` should be close to 100%. Only defend tie-breaks can miss.
+
 4. **`IPVGO_ORDER=eval`** vs the default prior ordering.
 5. **Profile and optimise** the exploiter's hot paths. Known suspects:
    - `opponentReplyDistribution` builds two `MoveGen`s per node.
@@ -173,6 +177,7 @@ cmake --build out/base --target ipvgo_game
    - `std::function` in `RoundPool`.
 
    Use `perf` on Linux.
+
 6. Still open, worth a fresh look:
    - The leaf eval is crude: area count, plus atari terms, through a logistic.
    - The faction profiles in `profileFor` are hand-set.

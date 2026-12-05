@@ -77,7 +77,7 @@ export function needsRealloc(
   dnet: DnetApi,
   host: string,
   priority: ReallocPriority,
-  cached?: HostRamSnapshot,
+  cached?: HostRamSnapshot
 ): boolean {
   if (!dnet.memoryReallocation || !dnet.getBlockedRam) return false
   const { freeRam, blockedRam } = cached ?? readHostRam(ns, dnet, host)
@@ -98,7 +98,7 @@ export function nextSelfReallocPriority(
   ns: NS,
   dnet: DnetApi,
   host: string,
-  cached: HostRamSnapshot,
+  cached: HostRamSnapshot
 ): ReallocPriority | null {
   if (needsRealloc(ns, dnet, host, 2, cached)) return 2
   if (needsRealloc(ns, dnet, host, 3, cached)) return 3

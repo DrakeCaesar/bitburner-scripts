@@ -76,7 +76,7 @@ function buildBench() {
       "-Target",
       "koth_bench",
     ],
-    { stdio: "inherit", cwd: ROOT },
+    { stdio: "inherit", cwd: ROOT }
   )
 }
 

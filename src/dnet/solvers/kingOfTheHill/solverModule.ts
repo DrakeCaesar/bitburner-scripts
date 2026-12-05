@@ -1,5 +1,5 @@
 import type { ServerDetails } from "../../types.js"
-import type { GuessRequest, GuessResult, SolverModule, SolverState } from "../types.js"
+import type { SolverModule, SolverState } from "../types.js"
 import {
   kingOfTheHillGaussianWidth,
   kingOfTheHillHillCount,

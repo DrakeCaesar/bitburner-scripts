@@ -35,12 +35,7 @@ export class MutationSync {
    * Observe a new mutation generation: ack immediately (no full-network sync wait),
    * reset worker probe markers, and allow auth/spawn to continue.
    */
-  tick(
-    ns: NS,
-    workerPool: WorkerPool,
-    targets: Map<string, AuthTarget>,
-    onAck?: (ts: number) => void,
-  ): void {
+  tick(ns: NS, workerPool: WorkerPool, targets: Map<string, AuthTarget>, onAck?: (ts: number) => void): void {
     const ts = this.peekMutationTs(ns)
     if (ts == null || ts <= this.ackedMutationTs) return
     this.ackedMutationTs = ts

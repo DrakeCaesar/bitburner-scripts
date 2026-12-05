@@ -34,16 +34,12 @@ export async function main(ns: NS) {
   while (true) {
     const time = new Date()
     const prices: number[] = symbols.map((symbol) => ns.stock.getPrice(symbol))
-    const hasChanged = prices.some(
-      (price, i) => data[i].prices[data[i].prices.length - 1] !== price
-    )
+    const hasChanged = prices.some((price, i) => data[i].prices[data[i].prices.length - 1] !== price)
     if (!hasChanged) {
       // Sleep for one second and continue
       await ns.sleep(1000)
       continue
     }
-    const test = ns.hacknet
-
     prices.forEach((price, i) => data[i].prices.push(price))
 
     // Update x and y domains
@@ -66,22 +62,11 @@ export async function main(ns: NS) {
     // Draw line for each stock
     data.forEach((d, i) => {
       // Compute scales for x and y axes
-      const xScale = (x: number) =>
-        margin.left +
-        ((x - xDomain[0]) * chartWidth) / (xDomain[1] - xDomain[0])
+      const xScale = (x: number) => margin.left + ((x - xDomain[0]) * chartWidth) / (xDomain[1] - xDomain[0])
       const yScale = (y: number) =>
-        margin.top +
-        chartHeight -
-        ((y - yDomain[0]) * chartHeight) / (yDomain[1] - yDomain[0])
+        margin.top + chartHeight - ((y - yDomain[0]) * chartHeight) / (yDomain[1] - yDomain[0])
       context.beginPath()
-      context.strokeStyle = [
-        "red",
-        "green",
-        "blue",
-        "orange",
-        "purple",
-        "yellow",
-      ][i % 6]
+      context.strokeStyle = ["red", "green", "blue", "orange", "purple", "yellow"][i % 6]
       context.lineWidth = 2
       context.lineJoin = "round"
       context.lineCap = "round"

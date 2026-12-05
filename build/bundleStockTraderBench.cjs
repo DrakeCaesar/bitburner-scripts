@@ -22,7 +22,7 @@ function bundleStockTraderBench() {
   const existing = fs.readFileSync(OUT, "utf8")
   fs.writeFileSync(
     OUT,
-    "/* Auto-generated: edit bench/stock/stockTraderBench.ts; run pnpm run test:stock */\n" + existing,
+    "/* Auto-generated: edit bench/stock/stockTraderBench.ts; run pnpm run test:stock */\n" + existing
   )
   return OUT
 }

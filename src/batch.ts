@@ -1,16 +1,10 @@
 import { NS } from "@ns"
-import {
-  calculateBatchSteal,
-  copyRequiredScripts,
-  killOtherInstances,
-  prepareServerMultiNode,
-} from "./libraries/batchCalculations.js"
+import { copyRequiredScripts, killOtherInstances, prepareServerMultiNode } from "./libraries/batchCalculations.js"
 import {
   calculateBatchThreads,
   calculateBatchTimings,
   planBatches,
   predictCycleTime,
-  BATCH_HACK_INCOME_PORT,
   executeBatches,
   getBatchHackingScripts,
 } from "./libraries/batchExecution.js"
@@ -85,9 +79,9 @@ export async function main(ns: NS) {
     tabbedLog.clearPanelsExcept(["results", "batch"])
 
     if (debug) {
-      tabbedLog.tab("setup").text(
-        "Debug: single cycle, hackDebug/growDebug/weakenDebug scripts, prep iteration compare, timing logs"
-      )
+      tabbedLog
+        .tab("setup")
+        .text("Debug: single cycle, hackDebug/growDebug/weakenDebug scripts, prep iteration compare, timing logs")
     }
 
     await renderLog()
@@ -128,7 +122,7 @@ export async function main(ns: NS) {
       options
     )
     killHackingScriptsForTarget(ns, nodes, target.serverName)
-    let totalMaxRam = sumBatchWorkerRam(ns, nodes, options.homeReserveGb)
+    const totalMaxRam = sumBatchWorkerRam(ns, nodes, options.homeReserveGb)
     const player = ns.getPlayer()
 
     const workerModeLabel =
@@ -154,9 +148,12 @@ export async function main(ns: NS) {
       ...buildProfitabilityTableConfig(ns, target.servers),
       selectedRowIndex: 0,
     })
-    tabbedLog.tab("thresholds").reset().table(
-      buildThresholdComparisonTableConfig(ns, target.serverName, target.thresholdComparison, target.hackThreshold)
-    )
+    tabbedLog
+      .tab("thresholds")
+      .reset()
+      .table(
+        buildThresholdComparisonTableConfig(ns, target.serverName, target.thresholdComparison, target.hackThreshold)
+      )
     await renderLog()
 
     const server = ns.getServer(target.serverName)
@@ -178,7 +175,9 @@ export async function main(ns: NS) {
     }
 
     if (prepEstimate.totalTime > 0) {
-      tabbedLog.tab("prep").text(`Preparing ${target.serverName}... (estimated time: ${ns.format.time(prepEstimate.totalTime)})`)
+      tabbedLog
+        .tab("prep")
+        .text(`Preparing ${target.serverName}... (estimated time: ${ns.format.time(prepEstimate.totalTime)})`)
     } else {
       tabbedLog.tab("prep").text(`${target.serverName} is already prepared!`)
     }
@@ -198,12 +197,14 @@ export async function main(ns: NS) {
     const timeDiff = actualPrepTime - prepEstimate.totalTime
     const percentDiff = prepEstimate.totalTime > 0 ? ((timeDiff / prepEstimate.totalTime) * 100).toFixed(1) : "0.0"
     if (debug) {
-      tabbedLog.tab("prep").text(
-        `=== TOTAL PREP TIME ===\n` +
-          `Estimated: ${ns.format.time(prepEstimate.totalTime)}\n` +
-          `Actual: ${ns.format.time(actualPrepTime)}\n` +
-          `Difference: ${Math.abs(timeDiff).toFixed(0)}ms (${percentDiff}%)`
-      )
+      tabbedLog
+        .tab("prep")
+        .text(
+          `=== TOTAL PREP TIME ===\n` +
+            `Estimated: ${ns.format.time(prepEstimate.totalTime)}\n` +
+            `Actual: ${ns.format.time(actualPrepTime)}\n` +
+            `Difference: ${Math.abs(timeDiff).toFixed(0)}ms (${percentDiff}%)`
+        )
     }
     await renderLog()
 
@@ -311,11 +312,14 @@ export async function main(ns: NS) {
         ? [hackRow, growRow, ...weakenRows]
         : [hackRow, weakenRows[0]!, growRow, weakenRows[1]!]
 
-    tabbedLog.tab("batch").reset().keyValueTable({
-      title: debug ? "Batch Configuration (debug scripts)" : "Batch Configuration",
-      rows: configRows,
-      separatorAfter: [configRows.findIndex((row) => row.label === "Money/Second")],
-    })
+    tabbedLog
+      .tab("batch")
+      .reset()
+      .keyValueTable({
+        title: debug ? "Batch Configuration (debug scripts)" : "Batch Configuration",
+        rows: configRows,
+        separatorAfter: [configRows.findIndex((row) => row.label === "Money/Second")],
+      })
     tabbedLog.tab("batch").threeColumnTable({
       title: "Thread Distribution & Timing",
       headers: ["Operation", "Threads", "RAM"],
@@ -336,13 +340,15 @@ export async function main(ns: NS) {
     })
 
     if (debug) {
-      tabbedLog.tab("batch").text(
-        `[Timing Debug]\n` +
-          `  Prep calculation: ${calcDuration}ms\n` +
-          `  Prep execution: ${ns.format.time(actualPrepTime)}\n` +
-          `  Prep->Batch gap: ${prepToBatchGap}ms\n` +
-          `  Batch config: ${batchConfigDuration}ms`
-      )
+      tabbedLog
+        .tab("batch")
+        .text(
+          `[Timing Debug]\n` +
+            `  Prep calculation: ${calcDuration}ms\n` +
+            `  Prep execution: ${ns.format.time(actualPrepTime)}\n` +
+            `  Prep->Batch gap: ${prepToBatchGap}ms\n` +
+            `  Batch config: ${batchConfigDuration}ms`
+        )
     }
 
     const minSecurity = ns.getServerMinSecurityLevel(target.serverName)
@@ -372,20 +378,19 @@ export async function main(ns: NS) {
 
     const batchEndTime = Date.now()
     const actualBatchCycleTime = batchEndTime - batchStartTime
-  const actualCycleMoney = actualHackIncome
+    const actualCycleMoney = actualHackIncome
 
-  const predictedCycleMoney = predictedHackIncome * hackChance
-  const showMoneyDelta = !batchOptions.disablePorts
-  const moneyDelta = actualCycleMoney - predictedCycleMoney
-  const moneyPercentDiff =
-    predictedCycleMoney > 0 ? ((moneyDelta / predictedCycleMoney) * 100).toFixed(1) : "n/a"
+    const predictedCycleMoney = predictedHackIncome * hackChance
+    const showMoneyDelta = !batchOptions.disablePorts
+    const moneyDelta = actualCycleMoney - predictedCycleMoney
+    const moneyPercentDiff = predictedCycleMoney > 0 ? ((moneyDelta / predictedCycleMoney) * 100).toFixed(1) : "n/a"
 
-  const predictedMoneyPerSecond =
-    predictedBatchCycleTime > 0 ? (predictedCycleMoney / predictedBatchCycleTime) * 1000 : 0
-  const actualMoneyPerSecond = actualBatchCycleTime > 0 ? (actualCycleMoney / actualBatchCycleTime) * 1000 : 0
-  const moneyPerSecondDelta = actualMoneyPerSecond - predictedMoneyPerSecond
-  const moneyPerSecondPercentDiff =
-    predictedMoneyPerSecond > 0 ? ((moneyPerSecondDelta / predictedMoneyPerSecond) * 100).toFixed(1) : "n/a"
+    const predictedMoneyPerSecond =
+      predictedBatchCycleTime > 0 ? (predictedCycleMoney / predictedBatchCycleTime) * 1000 : 0
+    const actualMoneyPerSecond = actualBatchCycleTime > 0 ? (actualCycleMoney / actualBatchCycleTime) * 1000 : 0
+    const moneyPerSecondDelta = actualMoneyPerSecond - predictedMoneyPerSecond
+    const moneyPerSecondPercentDiff =
+      predictedMoneyPerSecond > 0 ? ((moneyPerSecondDelta / predictedMoneyPerSecond) * 100).toFixed(1) : "n/a"
 
     const batchTimeDiff = actualBatchCycleTime - predictedBatchCycleTime
     const batchPercentDiff =
@@ -396,44 +401,47 @@ export async function main(ns: NS) {
     const maxMoney = ns.getServerMaxMoney(target.serverName)
     const moneyPercent = (currentMoney / maxMoney) * 100
 
-    tabbedLog.tab("results").reset().keyValueTable({
-      title: showMoneyDelta ? "Last Cycle — Predicted vs Actual" : "Last Cycle",
-      rows: [
-        { label: "Batches", value: `${completeBatches} / ${batches} planned` },
-        { label: "Cycle time", value: `${fmtTime(predictedBatchCycleTime)} / ${fmtTime(actualBatchCycleTime)}` },
-        {
-          label: "Cycle time Δ",
-          value: `${batchTimeDiff >= 0 ? "+" : ""}${fmtTime(Math.abs(batchTimeDiff))} (${batchPercentDiff}%)`,
-        },
-        ...(showMoneyDelta
-          ? [
-              {
-                label: "Hack $ / cycle",
-                value: `${ns.format.number(predictedCycleMoney)} / ${ns.format.number(actualCycleMoney)}`,
-              },
-              {
-                label: "Hack $ Δ",
-                value: `${moneyDelta >= 0 ? "+" : ""}${ns.format.number(moneyDelta)} (${moneyPercentDiff}%)`,
-              },
-              {
-                label: "$ / second",
-                value: `${ns.format.number(predictedMoneyPerSecond)}/s / ${ns.format.number(actualMoneyPerSecond)}/s`,
-              },
-              {
-                label: "$ / second Δ",
-                value: `${moneyPerSecondDelta >= 0 ? "+" : ""}${ns.format.number(moneyPerSecondDelta)}/s (${moneyPerSecondPercentDiff}%)`,
-              },
-            ]
-          : [
-              { label: "Hack $ / cycle", value: ns.format.number(predictedCycleMoney) },
-              {
-                label: "$ / second",
-                value: `${ns.format.number(predictedMoneyPerSecond)}/s`,
-              },
-            ]),
-      ],
-      separatorAfter: showMoneyDelta ? [6] : [2],
-    })
+    tabbedLog
+      .tab("results")
+      .reset()
+      .keyValueTable({
+        title: showMoneyDelta ? "Last Cycle — Predicted vs Actual" : "Last Cycle",
+        rows: [
+          { label: "Batches", value: `${completeBatches} / ${batches} planned` },
+          { label: "Cycle time", value: `${fmtTime(predictedBatchCycleTime)} / ${fmtTime(actualBatchCycleTime)}` },
+          {
+            label: "Cycle time Δ",
+            value: `${batchTimeDiff >= 0 ? "+" : ""}${fmtTime(Math.abs(batchTimeDiff))} (${batchPercentDiff}%)`,
+          },
+          ...(showMoneyDelta
+            ? [
+                {
+                  label: "Hack $ / cycle",
+                  value: `${ns.format.number(predictedCycleMoney)} / ${ns.format.number(actualCycleMoney)}`,
+                },
+                {
+                  label: "Hack $ Δ",
+                  value: `${moneyDelta >= 0 ? "+" : ""}${ns.format.number(moneyDelta)} (${moneyPercentDiff}%)`,
+                },
+                {
+                  label: "$ / second",
+                  value: `${ns.format.number(predictedMoneyPerSecond)}/s / ${ns.format.number(actualMoneyPerSecond)}/s`,
+                },
+                {
+                  label: "$ / second Δ",
+                  value: `${moneyPerSecondDelta >= 0 ? "+" : ""}${ns.format.number(moneyPerSecondDelta)}/s (${moneyPerSecondPercentDiff}%)`,
+                },
+              ]
+            : [
+                { label: "Hack $ / cycle", value: ns.format.number(predictedCycleMoney) },
+                {
+                  label: "$ / second",
+                  value: `${ns.format.number(predictedMoneyPerSecond)}/s`,
+                },
+              ]),
+        ],
+        separatorAfter: showMoneyDelta ? [6] : [2],
+      })
     tabbedLog.tab("results").keyValueTable({
       title: "Target State After Cycle",
       rows: [
@@ -450,9 +458,9 @@ export async function main(ns: NS) {
     })
 
     if (debug && !batchOptions.disablePorts) {
-      tabbedLog.tab("results").text(
-        `[Debug] Hack income from port (sum of ns.hack() per hack): ${ns.format.number(actualHackIncome)}\n`
-      )
+      tabbedLog
+        .tab("results")
+        .text(`[Debug] Hack income from port (sum of ns.hack() per hack): ${ns.format.number(actualHackIncome)}\n`)
     }
 
     await renderLog()

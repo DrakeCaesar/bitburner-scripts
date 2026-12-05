@@ -7,7 +7,9 @@
     <link rel="stylesheet" href="./webui/toolUi.css" />
     <style>
       /* Page-specific layout only; the shared kit (webui/toolUi.css) carries the shell. */
-      body { max-width: 900px; }
+      body {
+        max-width: 900px;
+      }
 
       .tool {
         display: block;
@@ -19,11 +21,25 @@
         text-decoration: none;
       }
 
-      .tool:hover { border-color: var(--accent); background: var(--selected-bg); }
+      .tool:hover {
+        border-color: var(--accent);
+        background: var(--selected-bg);
+      }
 
-      .tool .name { font-size: 13px; font-weight: bold; color: var(--accent); }
-      .tool .desc { color: var(--text); margin-top: 3px; }
-      .tool .meta { color: var(--dim); margin-top: 4px; font-size: 11px; }
+      .tool .name {
+        font-size: 13px;
+        font-weight: bold;
+        color: var(--accent);
+      }
+      .tool .desc {
+        color: var(--text);
+        margin-top: 3px;
+      }
+      .tool .meta {
+        color: var(--dim);
+        margin-top: 4px;
+        font-size: 11px;
+      }
 
       code {
         font: inherit;
@@ -33,8 +49,15 @@
         color: var(--warn);
       }
 
-      ul.notes { margin: 6px 0 0; padding-left: 18px; color: var(--dim); font-size: 11px; }
-      ul.notes li { margin-bottom: 2px; }
+      ul.notes {
+        margin: 6px 0 0;
+        padding-left: 18px;
+        color: var(--dim);
+        font-size: 11px;
+      }
+      ul.notes li {
+        margin-bottom: 2px;
+      }
     </style>
   </head>
   <body>
@@ -44,73 +67,73 @@
     </header>
 
     <main>
-    <section>
-    <h2>Interactive</h2>
+      <section>
+        <h2>Interactive</h2>
 
-    <a class="tool" href="./bench/stock/stockTraderViz.html">
-      <div class="name">Stock trader benchmark</div>
-      <div class="desc">
-        Seeded model of the in-game stock market driving the real strategy from
-        src/libraries/stock/trader.ts. Seeds run in parallel workers; multi-seed stats, buy-and-hold
-        baselines, genetic tuning, config grid sweep. Settings persist in localStorage.
-      </div>
-      <div class="meta">run: <code>pnpm run tools</code> | up to 12 parallel workers</div>
-    </a>
+        <a class="tool" href="./bench/stock/stockTraderViz.html">
+          <div class="name">Stock trader benchmark</div>
+          <div class="desc">
+            Seeded model of the in-game stock market driving the real strategy from src/libraries/stock/trader.ts. Seeds
+            run in parallel workers; multi-seed stats, buy-and-hold baselines, genetic tuning, config grid sweep.
+            Settings persist in localStorage.
+          </div>
+          <div class="meta">run: <code>pnpm run tools</code> | up to 12 parallel workers</div>
+        </a>
 
-    <a class="tool" href="./bench/koth/kingOfTheHillViz.html">
-      <div class="name">Darknet solver benches</div>
-      <div class="desc">
-        Two tabs. KingOfTheHill: altitude curves with the probes the solver took. All solvers: guesses per
-        solve for every password model by difficulty, the labyrinth bench, and a labyrinth replay drawn
-        by the game's own dnet map view. All run in browser workers.
-      </div>
-      <div class="meta">run: <code>pnpm run tools</code> | solver edits reload the page</div>
-    </a>
+        <a class="tool" href="./bench/koth/kingOfTheHillViz.html">
+          <div class="name">Darknet solver benches</div>
+          <div class="desc">
+            Two tabs. KingOfTheHill: altitude curves with the probes the solver took. All solvers: guesses per solve for
+            every password model by difficulty, the labyrinth bench, and a labyrinth replay drawn by the game's own dnet
+            map view. All run in browser workers.
+          </div>
+          <div class="meta">run: <code>pnpm run tools</code> | solver edits reload the page</div>
+        </a>
 
-    <a class="tool" href="./bench/batch/batchSimViz.html">
-      <div class="name">Batch simulator (HWGW / HGW)</div>
-      <div class="desc">
-        The shipped batch pipeline against simulated servers: predicted vs simulated cycle time, hack
-        income, and money/security curves for the cycle. Checkboxes pick the batch shape (HWGW or HGW) and
-        the thread placement, and every run compares all four combinations.
-      </div>
-      <div class="meta">run: <code>pnpm run tools</code> | CLI: <code>pnpm run test:batch</code></div>
-    </a>
+        <a class="tool" href="./bench/batch/batchSimViz.html">
+          <div class="name">Batch simulator (HWGW / HGW)</div>
+          <div class="desc">
+            The shipped batch pipeline against simulated servers: predicted vs simulated cycle time, hack income, and
+            money/security curves for the cycle. Checkboxes pick the batch shape (HWGW or HGW) and the thread placement,
+            and every run compares all four combinations.
+          </div>
+          <div class="meta">run: <code>pnpm run tools</code> | CLI: <code>pnpm run test:batch</code></div>
+        </a>
 
-    <a class="tool" href="/bench">
-      <div class="name">IPvGO engine bench</div>
-      <div class="desc">
-        Bench and tuning UI for the native IPvGO engine: run games, stream progress, inspect moves.
-      </div>
-      <div class="meta">
-        run: <code>pnpm run tools</code> then open <code>/bench</code> | starts the engine server too
-        (set IPVGO_PORT to change its port) | needs the native engine built
-      </div>
-    </a>
+        <a class="tool" href="/bench">
+          <div class="name">IPvGO engine bench</div>
+          <div class="desc">
+            Bench and tuning UI for the native IPvGO engine: run games, stream progress, inspect moves.
+          </div>
+          <div class="meta">
+            run: <code>pnpm run tools</code> then open <code>/bench</code> | starts the engine server too (set
+            IPVGO_PORT to change its port) | needs the native engine built
+          </div>
+        </a>
+      </section>
 
-    </section>
+      <section>
+        <h2>Serving this page</h2>
+        <p class="hint">
+          <code>pnpm run tools</code> serves every page from <code>http://localhost:5173/</code> (<code
+            >HTML_TOOLS_PORT</code
+          >
+          overrides) and reloads whichever one you edit, together with the model sources it imports. It also starts the
+          IPvGO engine server that the bench page needs, proxied as <code>/api</code>, so one command is enough for all
+          of them. Pages import their TypeScript sources directly - there is no per-tool build step. All these pages
+          share the look and controls in <code>webui/toolUi.css</code>.
+        </p>
+      </section>
 
-    <section>
-    <h2>Serving this page</h2>
-    <p class="hint">
-      <code>pnpm run tools</code> serves every page from <code>http://localhost:5173/</code>
-      (<code>HTML_TOOLS_PORT</code> overrides) and reloads whichever one you edit, together with
-      the model sources it imports. It also starts the IPvGO engine server that the bench page
-      needs, proxied as <code>/api</code>, so one command is enough for all of them. Pages import
-      their TypeScript sources directly - there is no per-tool build step.
-      All these pages share the look and controls in <code>webui/toolUi.css</code>.
-    </p>
-    </section>
-
-    <section>
-    <h2>CLI equivalents</h2>
-    <ul class="notes">
-      <li><code>pnpm run test:stock</code> - stock benchmark, same model without the page</li>
-      <li><code>pnpm run test:stock -- --selftest</code> - verify the market model against the game's formulas</li>
-      <li><code>pnpm run test:koth</code> - KingOfTheHill solver simulation</li>
-      <li><code>pnpm run test:koth:bench</code> - KingOfTheHill benchmark across all difficulties</li>
-    </ul>
-    </section>
+      <section>
+        <h2>CLI equivalents</h2>
+        <ul class="notes">
+          <li><code>pnpm run test:stock</code> - stock benchmark, same model without the page</li>
+          <li><code>pnpm run test:stock -- --selftest</code> - verify the market model against the game's formulas</li>
+          <li><code>pnpm run test:koth</code> - KingOfTheHill solver simulation</li>
+          <li><code>pnpm run test:koth:bench</code> - KingOfTheHill benchmark across all difficulties</li>
+        </ul>
+      </section>
     </main>
   </body>
 </html>

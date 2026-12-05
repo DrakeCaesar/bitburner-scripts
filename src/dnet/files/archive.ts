@@ -33,11 +33,7 @@ export function loadDarknetLoreStore(ns: NS, file: string = DARKNET_LORE_FILE): 
   return { journal: new Set(), literature: new Set() }
 }
 
-export function syncDarknetLoreFile(
-  ns: NS,
-  store: DarknetLoreStore,
-  file: string = DARKNET_LORE_FILE,
-): void {
+export function syncDarknetLoreFile(ns: NS, store: DarknetLoreStore, file: string = DARKNET_LORE_FILE): void {
   ns.write(
     file,
     JSON.stringify(
@@ -46,9 +42,9 @@ export function syncDarknetLoreFile(
         literature: [...store.literature].sort(),
       },
       null,
-      2,
+      2
     ),
-    "w",
+    "w"
   )
 }
 

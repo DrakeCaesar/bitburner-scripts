@@ -197,9 +197,7 @@ const benchGameKey = (faction, game) => `${faction}#${game}`
 
 // True when the event belongs to the game the board is showing.
 function isShownGame(state, event) {
-  return Boolean(
-    state.current && event.faction === state.current.faction && event.game === state.current.game,
-  )
+  return Boolean(state.current && event.faction === state.current.faction && event.game === state.current.game)
 }
 
 // The record of the game an event belongs to, or null when it is not one we track.
@@ -276,7 +274,7 @@ function applyBenchEvent(event) {
       state.rows = event.rows ?? []
       benchBroadcast("rows", { rows: state.rows })
       break
-    case "gameStart":
+    case "gameStart": {
       // The board shows one game at a time. `current` moves on only when the game it was
       // showing has finished, so a batch of parallel games does not make the board flicker
       // between them.
@@ -318,6 +316,7 @@ function applyBenchEvent(event) {
         })
       }
       break
+    }
     case "thinking":
       if (!state.current || !isShownGame(state, event)) break
       state.current.thinking = true
@@ -396,7 +395,7 @@ function applyBenchEvent(event) {
       if (frame) benchBroadcast("frame", frame)
       break
     }
-    case "gameEnd":
+    case "gameEnd": {
       state.lastResult = {
         faction: event.faction,
         game: event.game,
@@ -432,6 +431,7 @@ function applyBenchEvent(event) {
       if (state.history.length > BENCH_HISTORY_LIMIT) state.history.length = BENCH_HISTORY_LIMIT
       benchBroadcast("result", state.lastResult)
       break
+    }
     case "done":
       state.finished = true
       state.failures = event.failures
@@ -562,7 +562,8 @@ async function handleBenchStart(req, res) {
     const attempts = Math.floor(Number(body.cheatMaxAttempts))
     if (Number.isFinite(attempts) && attempts >= 0) options.cheatMaxAttempts = Math.min(99, attempts)
   }
-  if (body?.cheats === true && typeof body?.cheatLosingGate === "boolean") options.cheatLosingGate = body.cheatLosingGate
+  if (body?.cheats === true && typeof body?.cheatLosingGate === "boolean")
+    options.cheatLosingGate = body.cheatLosingGate
   // Root scheduler: the repeatable round-robin split by default, the dynamic one on
   // request. They are not equivalent - a fixed per-worker slice discards a ply when one
   // root move outgrows it, and at 12 threads that costs about 5 points of win rate.
@@ -598,7 +599,7 @@ async function handleBenchStart(req, res) {
 
   const resolved = options.replay
     ? [...new Set(options.replay.map((game) => game.faction))]
-    : options.factions ?? (options.size === 19 ? ["WorldDaemon"] : BENCH_FACTIONS)
+    : (options.factions ?? (options.size === 19 ? ["WorldDaemon"] : BENCH_FACTIONS))
 
   // Each faction plays with the widths the caller sent; factions it does not mention
   // fall back to their stored setting, then to the engine defaults. The page sends an
@@ -766,7 +767,9 @@ function saveTuneRunFile(options, event) {
     validation: event?.validation ?? null,
   }
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")
-  const slug = String(faction).toLowerCase().replace(/[^a-z0-9]+/g, "-")
+  const slug = String(faction)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
   const file = path.join(TUNE_RUNS_DIR, `${stamp}-${slug}-${size}x${size}.json`)
   fs.mkdirSync(TUNE_RUNS_DIR, { recursive: true })
   fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n")
@@ -924,7 +927,9 @@ async function handleEngineBuildSet(req, res) {
   } catch (err) {
     return sendJson(res, 400, { error: err.message })
   }
-  const build = String(body?.build ?? "").trim().toLowerCase()
+  const build = String(body?.build ?? "")
+    .trim()
+    .toLowerCase()
   if (!ENGINE_BUILD_CONFIGS[build]) {
     return sendJson(res, 400, { error: `build must be one of ${Object.keys(ENGINE_BUILD_CONFIGS).join(", ")}` })
   }
@@ -1012,7 +1017,12 @@ function tuneSnapshot() {
     ...tune.state,
     ...tuneEta(),
     queue: queue.factions.length
-      ? { index: queue.index + 1, total: queue.factions.length, faction: queue.factions[queue.index], order: queue.factions }
+      ? {
+          index: queue.index + 1,
+          total: queue.factions.length,
+          faction: queue.factions[queue.index],
+          order: queue.factions,
+        }
       : null,
     pid: undefined,
     serverId,
@@ -2148,7 +2158,7 @@ const server = http.createServer(async (req, res) => {
 server.on("error", (err) => {
   if (err.code === "EADDRINUSE") {
     console.error(`[server] port ${port} is already in use - is another server still running?`)
-    console.error('[server] stop it, or set IPVGO_PORT to a free port')
+    console.error("[server] stop it, or set IPVGO_PORT to a free port")
   } else {
     console.error(`[server] ${err.message}`)
   }

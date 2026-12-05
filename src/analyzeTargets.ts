@@ -1,13 +1,9 @@
 import { NS } from "@ns"
 import { analyzeAllServers } from "./libraries/findBestTarget.js"
-import { DEFAULT_BATCH_OPTIONS, type BatchOptions } from "./libraries/batchOptions.js"
 import { FloatingWindow } from "./libraries/floatingWindow.js"
 import { getNodesForBatching, parseBatchArgs } from "./libraries/serverManagement.js"
 import { buildTable } from "./libraries/tableBuilder.js"
 import { getEffectiveMaxRam, getThreadMathCores } from "./libraries/ramUtils.js"
-
-/** Batch algorithm options — the same defaults `batch.ts` runs with. */
-const options: BatchOptions = DEFAULT_BATCH_OPTIONS
 
 export async function main(ns: NS) {
   const batchOptions = parseBatchArgs(ns.args)

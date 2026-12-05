@@ -111,11 +111,7 @@ const TIMEOUT_EVENT_COLUMNS = [
   col("Note", "left"),
 ]
 
-const TIMEOUT_ACTION_COLUMNS = [
-  col("Time", "right"),
-  col("Action", "left"),
-  col("Detail", "left"),
-]
+const TIMEOUT_ACTION_COLUMNS = [col("Time", "right"), col("Action", "left"), col("Detail", "left")]
 
 const TIMEOUT_STATS_COLUMNS = [
   col("Cmd", "left"),
@@ -132,7 +128,6 @@ function tableKey(tab: string, name: string): string {
 function dashCell(s: string | undefined | null): string {
   return s && s.length > 0 ? s : "-"
 }
-
 
 export class DnetDashboard {
   readonly log: TabbedScriptLogBuilder
@@ -202,10 +197,7 @@ function formatMutationLine(m: MutationPortSnapshot): string {
   )
 }
 
-function renderStasisOverview(
-  tab: ReturnType<TabbedScriptLogBuilder["tab"]>,
-  stasis: StasisSnapshot | null,
-): void {
+function renderStasisOverview(tab: ReturnType<TabbedScriptLogBuilder["tab"]>, stasis: StasisSnapshot | null): void {
   if (stasis == null) {
     tab.text("stasis tokens  unavailable (ns.dnet stasis API missing)")
     return
@@ -241,10 +233,7 @@ type TimelineEntry =
   | { source: "attempt"; at: number; record: AttemptRecord }
   | { source: "action"; at: number; record: MasterActionRecord }
 
-function buildTimeline(
-  attempts: readonly AttemptRecord[],
-  actions: readonly MasterActionRecord[],
-): TimelineEntry[] {
+function buildTimeline(attempts: readonly AttemptRecord[], actions: readonly MasterActionRecord[]): TimelineEntry[] {
   const rows: TimelineEntry[] = [
     ...attempts.map((record) => ({ source: "attempt" as const, at: record.at, record })),
     ...actions
@@ -357,7 +346,7 @@ function parseCommandHosts(action: string, detail: string | undefined): { actor:
     }
     case "realloc": {
       const priIdx = rest.lastIndexOf(" p")
-      return { actor, remote: priIdx >= 0 ? rest.slice(0, priIdx) : rest.split(" ")[0] ?? rest }
+      return { actor, remote: priIdx >= 0 ? rest.slice(0, priIdx) : (rest.split(" ")[0] ?? rest) }
     }
     case "auth": {
       const guessIdx = rest.indexOf(" ")
@@ -374,11 +363,7 @@ function parseCommandHosts(action: string, detail: string | undefined): { actor:
   }
 }
 
-export async function renderDashboard(
-  ns: NS,
-  dashboard: DnetDashboard,
-  snap: CrawlSnapshot,
-): Promise<void> {
+export async function renderDashboard(ns: NS, dashboard: DnetDashboard, snap: CrawlSnapshot): Promise<void> {
   const log = dashboard.log
   const activeTab = log.getActiveTabId()
 
@@ -422,7 +407,7 @@ function populateOverviewTab(log: TabbedScriptLogBuilder, snap: CrawlSnapshot): 
         `targets ${snap.targets.length}  active ${s.active}  solved ${s.solved}  ` +
         `exhausted ${s.exhausted}  retry ${s.retryWait}  no_solver ${s.noSolver}  ` +
         `unsupported ${s.unsupported}  attempts ${snap.attempts.length}  workers ${snap.workers.length}  ` +
-        `failed ${failed.length}  timeouts ${timeouts.length}`,
+        `failed ${failed.length}  timeouts ${timeouts.length}`
     )
 
   renderStasisOverview(log.tab("overview"), snap.stasis)
@@ -467,17 +452,11 @@ function populateWorkersTab(log: TabbedScriptLogBuilder, snap: CrawlSnapshot): v
   })
 }
 
-function populateFailedTab(
-  log: TabbedScriptLogBuilder,
-  dashboard: DnetDashboard,
-  snap: CrawlSnapshot,
-): void {
+function populateFailedTab(log: TabbedScriptLogBuilder, dashboard: DnetDashboard, snap: CrawlSnapshot): void {
   const failed = snap.failedSessions
   dashboard.applyFailedSelection(failed)
-  const selected =
-    failed.find((f) => f.id === dashboard.selectedFailedSessionId) ?? null
-  const selectedRowIndex =
-    selected != null ? failed.findIndex((f) => f.id === selected.id) : undefined
+  const selected = failed.find((f) => f.id === dashboard.selectedFailedSessionId) ?? null
+  const selectedRowIndex = selected != null ? failed.findIndex((f) => f.id === selected.id) : undefined
   renderFailedTab(log, dashboard, failed, selected, selectedRowIndex)
 }
 
@@ -486,13 +465,13 @@ function renderFailedTab(
   dashboard: DnetDashboard,
   failed: readonly FailedAuthSession[],
   selected: FailedAuthSession | null,
-  selectedRowIndex: number | undefined,
+  selectedRowIndex: number | undefined
 ): void {
   const tab = log.tab("failed")
   tab.text(
     failed.length === 0
       ? "No failed auth sessions archived yet."
-      : `Failed auth sessions (${failed.length}). Click a row to inspect one session.`,
+      : `Failed auth sessions (${failed.length}). Click a row to inspect one session.`
   )
 
   if (failed.length === 0) return
@@ -513,7 +492,7 @@ function renderFailedTab(
 
   tab.text(
     `Session ${selected.host} #${selected.session}  solver ${selected.solverId}  ` +
-      `reason ${selected.reason}  started ${clock(selected.startedAt)}  ended ${clock(selected.archivedAt)}`,
+      `reason ${selected.reason}  started ${clock(selected.startedAt)}  ended ${clock(selected.archivedAt)}`
   )
 
   const a = selected.assignment
@@ -555,14 +534,7 @@ function renderFailedTab(
 
 function failedSessionRow(s: FailedAuthSession): string[] {
   const guesses = s.events.filter((e) => e.kind === "guess_result").length
-  return [
-    s.host,
-    String(s.session),
-    s.solverId,
-    String(guesses),
-    s.reason,
-    clock(s.archivedAt),
-  ]
+  return [s.host, String(s.session), s.solverId, String(guesses), s.reason, clock(s.archivedAt)]
 }
 
 function failedEventRow(e: SessionEvent): string[] {
@@ -576,18 +548,13 @@ function failedEventRow(e: SessionEvent): string[] {
   ]
 }
 
-function populateTimeoutsTab(
-  log: TabbedScriptLogBuilder,
-  dashboard: DnetDashboard,
-  snap: CrawlSnapshot,
-): void {
+function populateTimeoutsTab(log: TabbedScriptLogBuilder, dashboard: DnetDashboard, snap: CrawlSnapshot): void {
   const timeouts = snap.failedDeadlines
   const slipStats = snap.deadlineSlipStats
   const completedCount = snap.completedCommandCount
   dashboard.applyTimeoutSelection(timeouts)
   const selected = timeouts.find((t) => t.id === dashboard.selectedTimeoutId) ?? null
-  const selectedRowIndex =
-    selected != null ? timeouts.findIndex((t) => t.id === selected.id) : undefined
+  const selectedRowIndex = selected != null ? timeouts.findIndex((t) => t.id === selected.id) : undefined
   renderTimeoutsTab(log, dashboard, timeouts, slipStats, completedCount, selected, selectedRowIndex)
 }
 
@@ -598,7 +565,7 @@ function renderTimeoutsTab(
   slipStats: readonly CommandDeadlineSlipStats[],
   completedCount: number,
   selected: FailedCommandDeadline | null,
-  selectedRowIndex: number | undefined,
+  selectedRowIndex: number | undefined
 ): void {
   const tab = log.tab("timeouts")
   tab.text(
@@ -606,7 +573,7 @@ function renderTimeoutsTab(
       ? completedCount === 0
         ? "No command deadline data yet."
         : `No coordinator timeouts yet (${completedCount} completed commands tracked).`
-      : `Command deadline timeouts (${timeouts.length}). Click a row to inspect estimated vs actual timing.`,
+      : `Command deadline timeouts (${timeouts.length}). Click a row to inspect estimated vs actual timing.`
   )
 
   if (slipStats.length > 0) {
@@ -637,7 +604,7 @@ function renderTimeoutsTab(
   tab.text(
     `${selected.workerHost}  ${selected.command}  ` +
       `dispatched ${clock(selected.dispatchedAt)}  failed ${clock(selected.failedAt)}  ` +
-      `reason ${selected.reason}`,
+      `reason ${selected.reason}`
   )
 
   tab.keyValueTable({
@@ -698,13 +665,7 @@ function timeoutListRow(t: FailedCommandDeadline): string[] {
 }
 
 function deadlineSlipStatsRow(s: CommandDeadlineSlipStats): string[] {
-  return [
-    s.commandType,
-    String(s.count),
-    formatDuration(s.minMs),
-    formatDuration(s.avgMs),
-    formatDuration(s.maxMs),
-  ]
+  return [s.commandType, String(s.count), formatDuration(s.minMs), formatDuration(s.avgMs), formatDuration(s.maxMs)]
 }
 
 function timeoutEventRow(event: DeadlineTimelineEvent, dispatchedAt: number): string[] {
@@ -750,15 +711,8 @@ function timelineRow(entry: TimelineEntry, timings: Map<number, OpTiming>): stri
   return attemptRow(entry.record, timings, now)
 }
 
-function attemptRow(
-  a: AttemptRecord,
-  timings: Map<number, OpTiming>,
-  now: number,
-): string[] {
-  const timing = formatTiming(
-    timings.get(a.id) ?? { startAt: a.at, endAt: a.at, ongoing: false },
-    now,
-  )
+function attemptRow(a: AttemptRecord, timings: Map<number, OpTiming>, now: number): string[] {
+  const timing = formatTiming(timings.get(a.id) ?? { startAt: a.at, endAt: a.at, ongoing: false }, now)
   return [
     String(a.id),
     timing.start,

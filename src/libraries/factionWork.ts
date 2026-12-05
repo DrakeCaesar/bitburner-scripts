@@ -128,11 +128,7 @@ function focusMultiplier(ns: NS): number {
   return ns.singularity.isFocused() ? 1 : UNFOCUSED_FOCUS_MULT
 }
 
-export function factionRepPerSecond(
-  ns: NS,
-  workType: FactionWorkType,
-  favor: number
-): number | null {
+export function factionRepPerSecond(ns: NS, workType: FactionWorkType, favor: number): number | null {
   try {
     const gains = ns.formulas.work.factionGains(ns.getPlayer(), workType, favor)
     return gains.reputation * CYCLES_PER_SECOND * focusMultiplier(ns)
@@ -188,12 +184,7 @@ export function isWorkingForFactionOrCompany(ns: NS): boolean {
 }
 
 /** ETA to reach augment rep target via hacking contracts (assumes continuous work). */
-export function estimateAugmentRepEta(
-  ns: NS,
-  faction: FactionName,
-  repGap: number,
-  favor: number
-): WorkTargetEta {
+export function estimateAugmentRepEta(ns: NS, faction: FactionName, repGap: number, favor: number): WorkTargetEta {
   if (repGap <= 0) {
     return { durationMs: 0, durationLabel: "done", atLabel: "—" }
   }
@@ -213,11 +204,7 @@ export function estimateAugmentRepEta(
 }
 
 /** ETA to reach donation favor target (assumes continuous work on best job). */
-export function estimateFavorTargetEta(
-  ns: NS,
-  faction: FactionName,
-  targetFavor: number
-): WorkTargetEta {
+export function estimateFavorTargetEta(ns: NS, faction: FactionName, targetFavor: number): WorkTargetEta {
   const favor = ns.singularity.getFactionFavor(faction)
   const currentRep = ns.singularity.getFactionRep(faction)
   const predictedFavor = favor + ns.singularity.getFactionFavorGain(faction)
@@ -324,9 +311,7 @@ export function prioritizeTargets(
 
   const favorTargets = targets.filter((t) => t.predictedFavor < targetFavor)
   if (favorTargets.length > 0) {
-    return [...favorTargets].sort(
-      (a, b) => targetFavor - a.predictedFavor - (targetFavor - b.predictedFavor)
-    )
+    return [...favorTargets].sort((a, b) => targetFavor - a.predictedFavor - (targetFavor - b.predictedFavor))
   }
   return [...targets].sort((a, b) => a.repGap - b.repGap)
 }
@@ -373,9 +358,7 @@ function getPendingAugmentsInBucket(
 ): AugmentInfo[] {
   const repForDonation = repForTargetFavor(ns)
   const { allAugs } = getAugmentData(ns, [...purchaseFactions])
-  return allAugs.filter(
-    (aug) => augmentInBucket(aug, repForDonation, bucket) && isPurchasePlannedAugment(aug)
-  )
+  return allAugs.filter((aug) => augmentInBucket(aug, repForDonation, bucket) && isPurchasePlannedAugment(aug))
 }
 
 type BucketGrindNeed = "rep" | "money"
@@ -441,11 +424,7 @@ function buildInfiltrationTargetForAugment(
 }
 
 /** Unowned augments from this faction that need rep at or above the donation-favor threshold. */
-function factionHasPendingPostFavorAugments(
-  ns: NS,
-  faction: FactionName,
-  repForDonation: number
-): boolean {
+function factionHasPendingPostFavorAugments(ns: NS, faction: FactionName, repForDonation: number): boolean {
   const owned = getOwnedAugmentationNames(ns)
   const catalog = getAugmentCatalog(ns)
 
@@ -472,8 +451,7 @@ function hasPendingFavorGrind(
   for (const faction of playerFactions) {
     if (!factionOffersWork(ns, faction)) continue
     if (!factionHasPendingPostFavorAugments(ns, faction, repForDonation)) continue
-    const predictedFavor =
-      ns.singularity.getFactionFavor(faction) + ns.singularity.getFactionFavorGain(faction)
+    const predictedFavor = ns.singularity.getFactionFavor(faction) + ns.singularity.getFactionFavorGain(faction)
     if (predictedFavor < targetFavor) return true
   }
   return false
@@ -563,10 +541,7 @@ export interface InfiltrationMoneyGoal {
   moneyNeeded: number
 }
 
-function getRepQualifiedPendingAugments(
-  ns: NS,
-  purchaseFactions: readonly FactionName[]
-): AugmentInfo[] {
+function getRepQualifiedPendingAugments(ns: NS, purchaseFactions: readonly FactionName[]): AugmentInfo[] {
   const { affordableSorted, tooExpensiveCumulative } = getAugmentData(ns, [...purchaseFactions])
   return [...affordableSorted, ...tooExpensiveCumulative]
 }
@@ -575,10 +550,7 @@ function augmentMoneyTier(aug: AugmentInfo, repForDonation: number): Infiltratio
   return aug.repReq >= repForDonation ? "post-favor-aug" : "pre-favor-aug"
 }
 
-function augmentMoneyGoal(
-  ns: NS,
-  purchaseFactions: readonly FactionName[]
-): InfiltrationMoneyGoal | null {
+function augmentMoneyGoal(ns: NS, purchaseFactions: readonly FactionName[]): InfiltrationMoneyGoal | null {
   const repForDonation = repForTargetFavor(ns)
   const repQualified = getRepQualifiedPendingAugments(ns, purchaseFactions)
   const { playerMoney } = getAugmentData(ns, [...purchaseFactions])
@@ -594,10 +566,7 @@ function augmentMoneyGoal(
   }
 }
 
-function neuroFluxMoneyGoal(
-  ns: NS,
-  workableFactions: readonly FactionName[]
-): InfiltrationMoneyGoal | null {
+function neuroFluxMoneyGoal(ns: NS, workableFactions: readonly FactionName[]): InfiltrationMoneyGoal | null {
   const purchaseFactions = getInfiltrationPurchaseFactions(ns)
   const grindFactions = infiltrationNeuroFluxGrindFactions(workableFactions, purchaseFactions)
   const next = getNextNeuroFluxLevel(ns, purchaseFactions, grindFactions)
@@ -654,10 +623,7 @@ function infiltrationNeuroFluxGrindFactions(
   return grind
 }
 
-export function needsInfiltrationMoneyForAugments(
-  ns: NS,
-  playerFactions: readonly FactionName[]
-): boolean {
+export function needsInfiltrationMoneyForAugments(ns: NS, playerFactions: readonly FactionName[]): boolean {
   return getInfiltrationMoneyTier(ns, playerFactions) != null
 }
 
@@ -679,12 +645,7 @@ export function prioritizeInfiltrationRepTargets(
 
   const preFavorHead = getBucketGrindHead(ns, purchaseFactions, "pre-favor")
   if (preFavorHead?.need === "rep") {
-    const target = buildInfiltrationTargetForAugment(
-      ns,
-      preFavorHead.aug,
-      workableFactions,
-      "pre-favor-aug"
-    )
+    const target = buildInfiltrationTargetForAugment(ns, preFavorHead.aug, workableFactions, "pre-favor-aug")
     if (target) return [target]
   }
   if (preFavorHead?.need === "money") return []
@@ -693,8 +654,7 @@ export function prioritizeInfiltrationRepTargets(
   for (const faction of workableFactions) {
     if (!factionOffersWork(ns, faction)) continue
     if (!factionHasPendingPostFavorAugments(ns, faction, repForDonation)) continue
-    const predictedFavor =
-      ns.singularity.getFactionFavor(faction) + ns.singularity.getFactionFavorGain(faction)
+    const predictedFavor = ns.singularity.getFactionFavor(faction) + ns.singularity.getFactionFavorGain(faction)
     if (predictedFavor >= targetFavor) continue
     favorTargets.push({ ...buildFavorGrindTarget(ns, faction, targetFavor), tier: "favor" })
   }
@@ -703,25 +663,12 @@ export function prioritizeInfiltrationRepTargets(
 
   const postFavorHead = getBucketGrindHead(ns, purchaseFactions, "post-favor")
   if (postFavorHead?.need === "rep") {
-    const target = buildInfiltrationTargetForAugment(
-      ns,
-      postFavorHead.aug,
-      workableFactions,
-      "post-favor-aug"
-    )
+    const target = buildInfiltrationTargetForAugment(ns, postFavorHead.aug, workableFactions, "post-favor-aug")
     if (target) return [target]
   }
   if (postFavorHead?.need === "money") return []
 
-  if (
-    !isRegularAugmentPipelineComplete(
-      ns,
-      workableFactions,
-      purchaseFactions,
-      targetFavor,
-      repForDonation
-    )
-  ) {
+  if (!isRegularAugmentPipelineComplete(ns, workableFactions, purchaseFactions, targetFavor, repForDonation)) {
     return []
   }
 
@@ -754,10 +701,7 @@ export function getPreferredFactionForInfiltrationRep(ns: NS): FactionName | nul
 }
 
 /** Faction that needs reputation next, using the same rules as autoWorkFactions. */
-export function getPreferredFactionForRep(
-  ns: NS,
-  priority: FactionWorkPriority = "favor"
-): FactionName | null {
+export function getPreferredFactionForRep(ns: NS, priority: FactionWorkPriority = "favor"): FactionName | null {
   const workableFactions = filterWorkableFactions(ns, ns.getPlayer().factions)
   const bestTarget = findAugmentTargets(ns, workableFactions, priority)[0]
   return bestTarget?.faction ?? null
@@ -792,9 +736,7 @@ function primaryTargetInFaction(
   }
   const favorNeed = factionTargets.filter((t) => t.predictedFavor < targetFavor)
   if (globalFavorGrind && favorNeed.length > 0) {
-    return [...favorNeed].sort(
-      (a, b) => targetFavor - a.predictedFavor - (targetFavor - b.predictedFavor)
-    )[0]
+    return [...favorNeed].sort((a, b) => targetFavor - a.predictedFavor - (targetFavor - b.predictedFavor))[0]
   }
   return [...factionTargets].sort((a, b) => a.repGap - b.repGap)[0]
 }
@@ -819,9 +761,7 @@ function buildReason(
     if (priority === "augments") {
       return `Smallest rep gap — ${bestJob} work`
     }
-    return globalFavorGrind
-      ? `Lowest favor gap to ${targetFavor} (${bestJob})`
-      : `Lowest rep gap — ${bestJob} work`
+    return globalFavorGrind ? `Lowest favor gap to ${targetFavor} (${bestJob})` : `Lowest rep gap — ${bestJob} work`
   }
 
   if (priority === "augments" && row.predictedFavor < targetFavor) {
@@ -853,8 +793,7 @@ export function buildFactionWorkRows(
   priority: FactionWorkPriority = "favor"
 ): FactionWorkRow[] {
   const targetFavor = getTargetFavor(ns)
-  const globalFavorGrind =
-    priority === "favor" && best != null && best.predictedFavor < targetFavor
+  const globalFavorGrind = priority === "favor" && best != null && best.predictedFavor < targetFavor
   const rows: FactionWorkRow[] = []
 
   for (const faction of playerFactions) {
@@ -906,8 +845,7 @@ export function buildFactionWorkRows(
 
     const primary = primaryTargetInFaction(factionTargets, globalFavorGrind, targetFavor, priority)!
     const favorGap = Math.max(0, targetFavor - primary.predictedFavor)
-    const isSelected =
-      best != null && primary.faction === best.faction && primary.augmentName === best.augmentName
+    const isSelected = best != null && primary.faction === best.faction && primary.augmentName === best.augmentName
 
     const mode: FactionWorkMode =
       priority === "augments"
@@ -918,15 +856,7 @@ export function buildFactionWorkRows(
             ? "idle"
             : "rep"
 
-    const eta = targetEtaForRow(
-      ns,
-      faction,
-      priority,
-      targetFavor,
-      primary.favor,
-      primary.repGap,
-      true
-    )
+    const eta = targetEtaForRow(ns, faction, priority, targetFavor, primary.favor, primary.repGap, true)
     const job = jobLabelForFaction(ns, faction)
     const row: FactionWorkRow = {
       faction,
@@ -992,10 +922,8 @@ export function buildFactionWorkTableConfig(
 ): ReactTableConfig {
   const targetFavor = getTargetFavor(ns)
   const selectedRowIndex = rows.findIndex((r) => r.isSelected)
-  const highlightCells =
-    selectedRowIndex >= 0 ? new Set([`${selectedRowIndex},0`, `${selectedRowIndex},1`]) : undefined
-  const globalFavorGrind =
-    priority === "favor" && best != null && best.predictedFavor < targetFavor
+  const highlightCells = selectedRowIndex >= 0 ? new Set([`${selectedRowIndex},0`, `${selectedRowIndex},1`]) : undefined
+  const globalFavorGrind = priority === "favor" && best != null && best.predictedFavor < targetFavor
   const title = best
     ? priority === "augments"
       ? `Faction work (augments) — ${best.augmentName} @ ${best.faction}`

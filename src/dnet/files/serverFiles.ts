@@ -22,7 +22,7 @@ export function queueArchiveContent(
   content: string,
   replyPort: number,
   lorePort: number,
-  neighbors: string[],
+  neighbors: string[]
 ): void {
   if (isLoreFile(flatFileName(fileName))) {
     if (lorePort > 0) {
@@ -54,7 +54,7 @@ export function reportCacheOpen(
   host: string,
   fileName: string,
   result: { message: string; karmaLoss: number },
-  replyPort: number,
+  replyPort: number
 ): void {
   const entry: CacheOpenRecord = {
     host,
@@ -67,11 +67,7 @@ export function reportCacheOpen(
   ns.writePort(replyPort, JSON.stringify({ type: "cacheOpen", ...entry }))
 }
 
-export async function openCacheFilesOnCurrentHost(
-  ns: NS,
-  dnet: WorkerDnetApi,
-  replyPort: number,
-): Promise<void> {
+export async function openCacheFilesOnCurrentHost(ns: NS, dnet: WorkerDnetApi, replyPort: number): Promise<void> {
   const hostname = ns.getHostname()
   let files: string[]
   try {
@@ -103,7 +99,7 @@ export async function archiveNewTextFilesOnCurrentHost(
   replyPort: number,
   lorePort: number,
   neighbors: string[],
-  state: LocalFileScanState,
+  state: LocalFileScanState
 ): Promise<void> {
   const hostname = ns.getHostname()
   let files: string[]
@@ -127,10 +123,7 @@ export async function archiveNewTextFilesOnCurrentHost(
         if (state.archivedFiles.has(base)) continue
         if (!ns.fileExists(file)) break
         if (!ns.fileExists(base, "home")) {
-          ns.writePort(
-            replyPort,
-            JSON.stringify({ type: "litCopy", file: base, sourceHost: hostname }),
-          )
+          ns.writePort(replyPort, JSON.stringify({ type: "litCopy", file: base, sourceHost: hostname }))
         }
         if (lorePort > 0) {
           const text = sanitizeHtmlToText(ns.read(file))
@@ -150,7 +143,7 @@ export async function scanLocalServerFiles(
   dnet: WorkerDnetApi,
   replyPort: number,
   lorePort: number,
-  state: LocalFileScanState,
+  state: LocalFileScanState
 ): Promise<void> {
   const hostname = ns.getHostname()
   try {

@@ -4,11 +4,7 @@
  */
 
 import { NS } from "@ns"
-import {
-  FloatingWindow,
-  probeFloatingWindowRect,
-  readPrimaryUiColor,
-} from "./floatingWindow.js"
+import { FloatingWindow, probeFloatingWindowRect, readPrimaryUiColor } from "./floatingWindow.js"
 import {
   applyScriptTailWindowRect,
   layoutForTailRender,
@@ -56,10 +52,7 @@ function createScriptLogMountContainer(primaryColor: string): HTMLDivElement {
   return container
 }
 
-export function createAdaptiveTailLog(
-  log: ScriptLogBuilder,
-  options: AdaptiveTailLogOptions
-): AdaptiveTailLogHandle {
+export function createAdaptiveTailLog(log: ScriptLogBuilder, options: AdaptiveTailLogOptions): AdaptiveTailLogHandle {
   let mode: AdaptiveMode = "tail"
   /** Last tail bounds in viewport space (saved while tail is still visible). */
   let savedTailRect: ScriptLogWindowRect | null = null
@@ -132,8 +125,7 @@ export function createAdaptiveTailLog(
   ): { renderLayout: TableLayout; sized: ReturnType<typeof resolveTailSize> } => {
     const painted = measureScriptLogViewportSize(container)
     const merged = mergeLayout(mergedLayout)
-    const headerPx =
-      (floatRoot.querySelector(".drag") as HTMLElement | null)?.offsetHeight ?? merged.tailTitleBarPx
+    const headerPx = (floatRoot.querySelector(".drag") as HTMLElement | null)?.offsetHeight ?? merged.tailTitleBarPx
     const maxTotal = Math.floor(window.innerHeight * 0.95)
     const contentHeightPx = Math.max(mergedLayout.tailContentHeightPx ?? 0, painted.heightPx)
     const renderLayout = layoutForTailRender({

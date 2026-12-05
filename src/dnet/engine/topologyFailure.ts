@@ -6,7 +6,7 @@ function invalidateNeighborLink(
   workerHost: string,
   targetHost: string,
   workerPool: WorkerPool,
-  targets: Map<string, AuthTarget>,
+  targets: Map<string, AuthTarget>
 ): void {
   const wi = workerPool.workers.get(workerHost)
   if (wi) wi.neighbors = wi.neighbors.filter((h) => h !== targetHost)
@@ -28,7 +28,7 @@ export function handleStaleTopologyFailure(
   workerPool: WorkerPool,
   targets: Map<string, AuthTarget>,
   urgentProbeHosts: Set<string>,
-  idleMaintenanceGate: IdleMaintenanceGate,
+  idleMaintenanceGate: IdleMaintenanceGate
 ): void {
   if (targetHost) {
     invalidateNeighborLink(workerHost, targetHost, workerPool, targets)

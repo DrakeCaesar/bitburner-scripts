@@ -8,6 +8,7 @@ import {
   createAcrylicStyle,
   createColorWithTransparency,
   GLOW_CONFIG,
+  glowObserverHost,
   removeGlowFromAllElements,
   replaceOldProgressBars,
   stopObservingMutations,
@@ -23,7 +24,8 @@ export async function main(): Promise<void> {
 
   function toggleGlow() {
     // Check if the observer reference already exists
-    if (!(doc.body as any).mutationObserver) {
+    const observerHost = glowObserverHost()
+    if (!observerHost.mutationObserver) {
       applyGlowEffectToSkillBars()
 
       // Apply the glow effect to all input elements on page load
@@ -92,7 +94,7 @@ export async function main(): Promise<void> {
     })
 
     // Store the observer reference on the DOM
-    ;(doc.body as any).mutationObserver = observer
+    glowObserverHost().mutationObserver = observer
   }
 
   // Function to apply the glow effect to a given text element
@@ -134,24 +136,6 @@ export async function main(): Promise<void> {
   // Function to apply the glow effect to an input element
   function applyGlowEffectToInputElement(element: HTMLInputElement) {
     addStyle(element, calculateInputStyle(element))
-  }
-
-  // Function to apply the glow effect to a skill bar element
-  function updateSkillBars() {
-    const skillBarElements = doc.querySelectorAll(".MuiLinearProgress-bar") as NodeListOf<HTMLElement>
-    if (skillBarElements.length == 0) return
-    const parent = skillBarElements.item(0).parentElement
-    if (parent == null) return
-    skillBarElements.forEach((element) => {
-      const transform = element.style.transform
-      const translateXRegex = /([-0-9]+.[0-9]+)/
-      const translateX: number = parseFloat(transform.match(translateXRegex)?.[1] ?? "")
-      if (translateX < -1 && translateX > -100) {
-        const width = (parent.offsetWidth / 100) * (100 + translateX)
-        element.style.width = `${width}px`
-        element.style.transform = "translateX(0%)"
-      }
-    })
   }
 
   function applyGlowEffectToSkillBars() {
