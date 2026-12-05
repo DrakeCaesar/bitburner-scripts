@@ -240,9 +240,14 @@ export async function main(ns: NS) {
 
     const predictedBatchCycleTime = predictCycleTime(timings, batches)
     const targetMaxMoney = ns.getServerMaxMoney(target.serverName)
+    // A hack lands with `hackChance` — `skillChance x (100 - minDifficulty)/100`, below 1 even on a
+    // prepped target — so a cycle earns that share of what its threads could take. The target's
+    // difficulty is already the floor here, which is where the hacks land.
+    const hackChance = ns.formulas.hacking.hackChance(server, player)
     // Money per cycle is the placed batches' own steals (each batch's hack threads floor differently
-    // as the predicted XP grows), so the per-batch figure is their average.
-    const totalMoneyPerCycle = plan.predictedHackIncome
+    // as the predicted XP grows), priced at the chance the hacks land: the average cycle, not the best
+    // one. The per-batch figure is their average.
+    const totalMoneyPerCycle = plan.predictedHackIncome * hackChance
     const moneyPerBatch = batches > 0 ? totalMoneyPerCycle / batches : 0
     const moneyPerSecond = predictedBatchCycleTime > 0 ? (totalMoneyPerCycle / predictedBatchCycleTime) * 1000 : 0
 
@@ -262,6 +267,7 @@ export async function main(ns: NS) {
       { label: "Money/Batch", value: ns.format.number(moneyPerBatch) },
       { label: "Money/Cycle", value: ns.format.number(totalMoneyPerCycle) },
       { label: "Money/Second", value: `${ns.format.number(moneyPerSecond)}/s` },
+      { label: "Hack Chance", value: `${(hackChance * 100).toFixed(2)}% (money above is the average cycle)` },
       { label: "Parallel Batches", value: batches.toString() },
       { label: "Total Nodes", value: nodes.length.toString() },
       { label: "Total RAM", value: ns.format.ram(totalMaxRam) }
@@ -368,7 +374,7 @@ export async function main(ns: NS) {
     const actualBatchCycleTime = batchEndTime - batchStartTime
   const actualCycleMoney = actualHackIncome
 
-  const predictedCycleMoney = predictedHackIncome
+  const predictedCycleMoney = predictedHackIncome * hackChance
   const showMoneyDelta = !batchOptions.disablePorts
   const moneyDelta = actualCycleMoney - predictedCycleMoney
   const moneyPercentDiff =

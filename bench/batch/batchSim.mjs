@@ -121,7 +121,7 @@ console.log(
 console.log(
   `left = money-left threshold the batch search picked; threads are ${
     options.flags.hgw ? "hack/grow/weaken" : "hack/wkn1/grow/wkn2"
-  }; values are predicted -> simulated`
+  }; values are predicted -> simulated; income is predicted x hackChance (what a cycle earns on average)`
 )
 
 let pipelineFailures = 0
@@ -157,8 +157,11 @@ for (const spec of options.scenarios) {
   console.log(
     `  cycle   ${pad(seconds(result.predictedCycleTime), 10, "right")} -> ${pad(seconds(result.actualCycleTime), 10, "right")}` +
       ` (${signed(cycleOverrun / 1000)}s)` +
-      `   income ${pad(money(result.predictedCycleMoney), 9, "right")} -> ${pad(money(result.actualCycleMoney), 9, "right")}` +
-      ` (${pct(result.actualCycleMoney - result.predictedCycleMoney, result.predictedCycleMoney)}, ${result.stats.hackSuccesses}/${result.stats.hacks} hacks landed)`
+      `   income ${pad(money(result.expectedCycleMoney), 9, "right")} -> ${pad(money(result.actualCycleMoney), 9, "right")}` +
+      ` (${pct(result.actualCycleMoney - result.expectedCycleMoney, result.expectedCycleMoney)}, ${result.stats.hackSuccesses}/${result.stats.hacks} hacks landed, chance ${percent(
+        result.hackChance,
+        1
+      )})`
   )
   console.log(
     `  target  ${pad(percent(result.endMoney / result.moneyMax, 3), 10, "right")} money` +

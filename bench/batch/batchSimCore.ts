@@ -1073,6 +1073,13 @@ export interface ScenarioResult {
   actualCycleTime: number
   /** Summed per-batch steal of the placed hack threads — what the script prints as the cycle income. */
   predictedCycleMoney: number
+  /**
+   * `hackChance` at min security: the fraction of those hacks that land. `hackChance` is
+   * `skillChance × (100 - minDifficulty)/100`, so it is below 1 even when the target is prepped.
+   */
+  hackChance: number
+  /** `predictedCycleMoney × hackChance` — the money a cycle earns on average, which is what to show. */
+  expectedCycleMoney: number
   /** What the launched hack threads really take per batch: threads × hackPercent × moneyMax. */
   achievableCycleMoney: number
   actualCycleMoney: number
@@ -1287,6 +1294,12 @@ export async function runScenario(
   // the gap to `actualCycleMoney` is exactly "was the target grown back in time".
   sim.stats.collected = actualHackIncome
   const stats = { ...sim.stats }
+  // The chance the plan is made with: the target at min security, the player at the start of the
+  // cycle. The roll itself uses the live values at landing time.
+  const hackChance = calculateHackingChance({ ...server, hackDifficulty: server.minDifficulty }, {
+    skills: { hacking: playerLevelBefore },
+    mults: { hacking_chance: sim.player.mults.hacking_chance },
+  } as unknown as SimPlayer)
 
   return {
     spec,
@@ -1307,6 +1320,8 @@ export async function runScenario(
     predictedCycleTime,
     actualCycleTime,
     predictedCycleMoney: predictedHackIncome,
+    hackChance,
+    expectedCycleMoney: predictedHackIncome * hackChance,
     achievableCycleMoney: stats.potential,
     actualCycleMoney: actualHackIncome,
     endMoney: sim.getServer(targetName).moneyAvailable,

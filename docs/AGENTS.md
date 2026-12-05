@@ -497,9 +497,14 @@ number. The packer, the "could only fit N of M" log and the bench's *every plann
 they now only fire when the farm changes between the plan and the exec (another script taking RAM, a node
 losing root), which is exactly the case an exact plan may not assume away.
 
-What that leaves on the money side is failed hacks: `hackChance` is below 1 even at min security, so
-`money/cycle` is a best case and a cycle lands 90-95% of its hacks — the bench reports that as
-`landed/total` and normalises it out of the income check, since no thread math can change it.
+What that leaves on the money side is failed hacks: `hackChance` is `skillChance x (100 - minDifficulty)/100`,
+so it is below 1 even on a prepped target and a cycle earns only that share of what its threads could take.
+The script and the bench now predict `predictedHackIncome x hackChance` — the average cycle, with the chance
+printed next to it — and keep `landed/total` as the report. Over 8 seeds x 10 scenarios the expected total
+lands within 0.4-1.1% of the actual one (slightly low, because the player levels up during a cycle and the
+live chance with them) where the best case was 15-18% too high; one scenario still swings +-2-10%, which is
+the binomial of the 7-139 hacks it lands. The bench's model checks still compare the *best case* with what
+the landed hacks could take, so a thread-math error cannot hide behind a rolled hack.
 
 **Two batch shapes: `batchStrategy`.** HWGW lands hack, weaken, grow, weaken one delay apart, which needs
 four delays per cycle and two weakens per batch. HGW (`batchStrategy: "hgw"`, the default) drops the

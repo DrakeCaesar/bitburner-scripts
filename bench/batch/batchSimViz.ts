@@ -379,10 +379,10 @@ function renderTable(view: View): void {
         : `${result.hackThreads}/${result.wkn1Threads}/${result.growThreads}/${result.wkn2Threads}`,
       `${result.completeBatches}/${result.batches}`,
       `${(result.predictedCycleTime / 1000).toFixed(2)} -> ${(result.actualCycleTime / 1000).toFixed(2)}s`,
-      `${ToolUi.format.number(result.predictedCycleMoney)} -> ${ToolUi.format.number(result.actualCycleMoney)}`,
+      `${ToolUi.format.number(result.expectedCycleMoney)} -> ${ToolUi.format.number(result.actualCycleMoney)}`,
       ToolUi.format.pct(result.endMoney / Math.max(result.moneyMax, 1), 2),
       signed(result.endSecurity - result.minDifficulty, 4),
-      `${result.stats.hackSuccesses}/${result.stats.hacks}`,
+      `${result.stats.hackSuccesses}/${result.stats.hacks} (${ToolUi.format.pct(result.hackChance, 0)})`,
       result.prep
         ? `${(result.prep.predictedTime / 1000).toFixed(1)} -> ${(result.prep.actualTime / 1000).toFixed(1)}s`
         : "-",
@@ -423,9 +423,9 @@ function render(view: View): void {
     { k: "variant", v: flagsShort(current.flags) },
     { k: "cycle pred -> sim", v: `${seconds(current.predictedCycleTime)} -> ${seconds(current.actualCycleTime)}` },
     {
-      k: "income pred -> sim",
-      v: `${ToolUi.format.number(current.predictedCycleMoney)} -> ${ToolUi.format.number(current.actualCycleMoney)}`,
-      tone: current.actualCycleMoney >= current.predictedCycleMoney * 0.95 ? "pos" : "neg",
+      k: "income (expected) -> sim",
+      v: `${ToolUi.format.number(current.expectedCycleMoney)} -> ${ToolUi.format.number(current.actualCycleMoney)}`,
+      tone: current.actualCycleMoney >= current.expectedCycleMoney * 0.95 ? "pos" : "neg",
     },
     { k: "end money", v: ToolUi.format.pct(current.endMoney / Math.max(current.moneyMax, 1), 2) },
     { k: "end security", v: `${current.endSecurity.toFixed(3)} / min ${current.minDifficulty}` },
