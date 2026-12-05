@@ -50,6 +50,10 @@ modules it reads. Prices are cached per module on that basis:
 - **Bitburner RAM: Refresh** drops everything (a settings change does the same, as it reloads the game
   bundle).
 
+A **diff view** gets no margin column at all: the removed lines are drawn by the diff renderer rather
+than by the document, so they could not be padded and the code would jump sideways between the old and
+new sides. The status bar keeps the cached total; open the file itself for the column.
+
 ## Settings
 
 | Setting                        | Default |                                                                             |

@@ -497,6 +497,18 @@ class RamTreeProvider {
 // wiring
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * True when this editor is one side of a diff view. In a diff the removed lines are virtual: they
+ * are drawn by the diff renderer, not by the document, so no decoration can pad them and the code
+ * would jump sideways between the old and new sides.
+ */
+function isDiffView(editor) {
+  const input = vscode.window.tabGroups?.activeTabGroup?.activeTab?.input
+  if (!input || input.modified === undefined) return false
+  const uri = editor.document.uri.toString()
+  return input.modified?.toString?.() === uri || input.original?.toString?.() === uri
+}
+
 /** Re-price the active editor: attribute its module, then repaint margins and status bar. */
 function refreshActive() {
   const editor = vscode.window.activeTextEditor
@@ -513,6 +525,14 @@ function refreshActive() {
   }
 
   const name = moduleName(editor.document.uri.fsPath, srcDir)
+  if (isDiffView(editor)) {
+    // Leave the margin clean and the status bar on numbers we already trust: the document on
+    // screen may be either side of the diff, which is not what the workspace prices.
+    clearDecorations(editor)
+    active = analysisCache.get(name)
+    updateStatusBar(active)
+    return
+  }
   syncDocument(editor.document)
   active = analysisFor(name)
   decorate(editor, active)

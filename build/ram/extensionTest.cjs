@@ -64,12 +64,19 @@ function fakeVscode({ file }) {
   const createdTypes = []
   /** One editor per file, created on demand: switching is `current = editorFor(other)`. */
   const editors = new Map()
+  /** A single diff tab when the fake is showing a diff view. */
+  let diffTab
+  const uriOf = (fsPath) => ({
+    fsPath,
+    scheme: "file",
+    toString: () => `file:///${fsPath.replace(/\\/g, "/")}`,
+  })
   function makeEditor(filePath) {
     let text = fs.readFileSync(filePath, "utf8")
     let lines = text.split(/\r?\n/)
     const editor = {
       document: {
-        uri: { fsPath: filePath, scheme: "file" },
+        uri: uriOf(filePath),
         fileName: filePath,
         get lineCount() {
           return lines.length
@@ -120,7 +127,7 @@ function fakeVscode({ file }) {
     Range,
     MarkdownString,
     EventEmitter,
-    Uri: { file: (fsPath) => ({ fsPath, scheme: "file" }) },
+    Uri: { file: (fsPath) => uriOf(fsPath) },
     ThemeColor: class {
       constructor(id) {
         this.id = id
@@ -143,6 +150,9 @@ function fakeVscode({ file }) {
     window: {
       get activeTextEditor() {
         return current
+      },
+      get tabGroups() {
+        return { all: diffTab ? [diffTab] : [], activeTabGroup: { activeTab: diffTab?.tabs[0] } }
       },
       createTextEditorDecorationType: (options = {}) => {
         const key = decorations.size + Math.random()
@@ -208,6 +218,13 @@ function fakeVscode({ file }) {
     /** Save the active editor. */
     save() {
       saveListener?.(current.document)
+    },
+    /** Show `filePath` as one side of a diff tab, as opening a change does. */
+    showDiff(filePath) {
+      diffTab = { tabs: [{ input: { original: uriOf(filePath), modified: uriOf(filePath) } }] }
+    },
+    hideDiff() {
+      diffTab = undefined
     },
   }
 }
@@ -356,6 +373,16 @@ async function switchScenario({ costOf }) {
   await new Promise((resolve) => setTimeout(resolve, 500))
   assert.deepEqual(calls, ["libraries/stock/trader.js"], `an edit re-prices only that file, got ${calls.join(",")}`)
   console.log("ok  edit: re-prices the edited file only")
+
+  // A diff view draws its removed lines itself, so the column cannot pad them: leave the margin
+  // clean instead of shifting the code sideways between the old and new sides.
+  calls.length = 0
+  fake.showDiff(trader)
+  fake.switchTo(trader)
+  assert.deepEqual(calls, [], `a diff view must not be priced, got ${calls.join(",")}`)
+  assert.deepEqual(labelsOf(fake.decorations), [], "a diff view must not get a margin column")
+  fake.hideDiff()
+  console.log("ok  diff view: margin left clean")
 
   extension.deactivate()
   delete require.cache[path.join(STAGE, "extension.js")]
