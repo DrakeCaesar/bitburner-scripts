@@ -31,9 +31,16 @@ export interface BatchOptions {
    * the way `processSingleServerGrowth` does, instead of one multiplier at the starting security.
    */
   prepGrowRamp: boolean
+  /**
+   * How the thread counts meet the hosts that run them. "ram" (the old behaviour) computes one count
+   * for the whole farm and places ops by free RAM; "perHost" rescales each grow/weaken op by the
+   * cores of the host it lands on, which is what the game actually applies. Hack is never rescaled.
+   */
+  threadPlacement: ThreadPlacement
 }
 
 export type CoreSizing = "primary" | "weakest"
+export type ThreadPlacement = "ram" | "perHost"
 
 export const DEFAULT_HOME_RESERVE_GB = 150
 export const DEFAULT_GROW_THREADS_TOP_UP = 1.1
@@ -54,6 +61,7 @@ export const DEFAULT_BATCH_OPTIONS: BatchOptions = {
   coreSizing: "primary",
   scoreThreadFloor: false,
   prepGrowRamp: false,
+  threadPlacement: "ram",
 }
 
 export function resolveBatchOptions(partial?: Partial<BatchOptions>): BatchOptions {

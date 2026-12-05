@@ -79,6 +79,7 @@ const FIX_COLORS: Record<keyof BenchFlags, string> = {
   coreSizing: "#4c9df0",
   scoreThreadFloor: "#ff9e4a",
   prepGrowRamp: "#3ddc84",
+  perHostThreads: "#c792ea",
 }
 
 /** Short names for a single-fix variant label; the long label is the FLAG_SPECS one. */
@@ -86,6 +87,7 @@ const FIX_SHORT: Record<keyof BenchFlags, string> = {
   coreSizing: "cores only",
   scoreThreadFloor: "floor only",
   prepGrowRamp: "prep-ramp only",
+  perHostThreads: "per-host ops",
 }
 
 /** One word per fix, for the summary card and the selection label, where the long names wrap. */
@@ -93,16 +95,26 @@ const FIX_TAG: Record<keyof BenchFlags, string> = {
   coreSizing: "cores",
   scoreThreadFloor: "floor",
   prepGrowRamp: "ramp",
+  perHostThreads: "per-host",
 }
 
 function flagsShort(flags: BenchFlags): string {
-  const on = FLAG_SPECS.filter((spec) => flags[spec.key]).map((spec) => FIX_TAG[spec.key])
-  if (on.length === 0) return "none"
-  return on.length === FLAG_SPECS.length ? "all three" : on.join(" + ")
+  const count = FLAG_SPECS.filter((spec) => flags[spec.key]).length
+  if (count === 0) return "none"
+  if (count === FLAG_SPECS.length) return "all four"
+  if (sameFlags(flags, ALL_FIXES)) return "all three"
+  return FLAG_SPECS.filter((spec) => flags[spec.key])
+    .map((spec) => FIX_TAG[spec.key])
+    .join(" + ")
 }
 
 function sameFlags(a: BenchFlags, b: BenchFlags): boolean {
-  return a.coreSizing === b.coreSizing && a.scoreThreadFloor === b.scoreThreadFloor && a.prepGrowRamp === b.prepGrowRamp
+  return (
+    a.coreSizing === b.coreSizing &&
+    a.scoreThreadFloor === b.scoreThreadFloor &&
+    a.prepGrowRamp === b.prepGrowRamp &&
+    a.perHostThreads === b.perHostThreads
+  )
 }
 
 function variantFor(key: keyof BenchFlags): Variant {
@@ -162,6 +174,7 @@ const FIX_INPUTS: Record<keyof BenchFlags, string> = {
   coreSizing: "fixCores",
   scoreThreadFloor: "fixFloor",
   prepGrowRamp: "fixPrepRamp",
+  perHostThreads: "fixPerHost",
 }
 
 function selectedFlags(): BenchFlags {
@@ -169,6 +182,7 @@ function selectedFlags(): BenchFlags {
     coreSizing: byId<HTMLInputElement>(FIX_INPUTS.coreSizing).checked,
     scoreThreadFloor: byId<HTMLInputElement>(FIX_INPUTS.scoreThreadFloor).checked,
     prepGrowRamp: byId<HTMLInputElement>(FIX_INPUTS.prepGrowRamp).checked,
+    perHostThreads: byId<HTMLInputElement>(FIX_INPUTS.perHostThreads).checked,
   }
 }
 

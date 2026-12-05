@@ -24,7 +24,7 @@ function parseArgs(argv) {
     world: { ...DEFAULT_WORLD },
     verbose: false,
     strict: false,
-    flags: { coreSizing: false, scoreThreadFloor: false, prepGrowRamp: false },
+    flags: { coreSizing: false, scoreThreadFloor: false, prepGrowRamp: false, perHostThreads: false },
     farm: "purchased",
     farmMinRam: 64,
   }
@@ -64,7 +64,11 @@ function parseArgs(argv) {
     else if (argv[i] === "--fix-cores") options.flags.coreSizing = true
     else if (argv[i] === "--fix-floor") options.flags.scoreThreadFloor = true
     else if (argv[i] === "--fix-prep-ramp") options.flags.prepGrowRamp = true
-    else if (argv[i] === "--fix-all") options.flags = { coreSizing: true, scoreThreadFloor: true, prepGrowRamp: true }
+    else if (argv[i] === "--per-host") options.flags.perHostThreads = true
+    else if (argv[i] === "--fix-all")
+      options.flags = { coreSizing: true, scoreThreadFloor: true, prepGrowRamp: true, perHostThreads: false }
+    else if (argv[i] === "--strategy-all")
+      options.flags = { coreSizing: true, scoreThreadFloor: true, prepGrowRamp: true, perHostThreads: true }
     else if (argv[i] === "--verbose") options.verbose = true
     else if (argv[i] === "--strict") options.strict = true
   }
@@ -114,7 +118,7 @@ if (Math.min(...workerCores) !== Math.max(...workerCores)) {
   )
 }
 console.log(
-  `fixes: ${enabledFixes.length ? enabledFixes.join(", ") : "none"}  (--fix-cores, --fix-floor, --fix-prep-ramp, --fix-all)`
+  `fixes: ${enabledFixes.length ? enabledFixes.join(", ") : "none"}  (--fix-cores, --fix-floor, --fix-prep-ramp, --per-host, --fix-all, --strategy-all)`
 )
 console.log(
   "left = money-left threshold the batch search picked; threads are hack/wkn1/grow/wkn2; values are predicted -> simulated"

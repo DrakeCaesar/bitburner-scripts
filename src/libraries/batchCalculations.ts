@@ -474,6 +474,10 @@ export async function prepareServerMultiNode(
       const totalRam = getEffectiveMaxRam(ns, node, options.homeReserveGb)
       const usedRam = ns.getServerUsedRam(node)
       const availRam = getAvailableRam(ns, node, options.homeReserveGb)
+
+      // Per-host placement is a batch-execution strategy: `distributeBatchesAcrossNodes` rescales each
+      // op to the host that runs it. Prep still sizes and splits for reference cores, so the counts
+      // below are reference threads and the chunks run at exactly that size.
       let nodeGrowThreads = 0
       let nodeWeakenThreads = 0
 
@@ -528,6 +532,9 @@ export async function prepareServerMultiNode(
         availRam,
         growThreads: nodeGrowThreads,
         weakenThreads: nodeWeakenThreads,
+        hostGrowThreads: nodeGrowThreads,
+        hostWeakenThreads: nodeWeakenThreads,
+        cores: ns.getServer(node).cpuCores,
         usedRam,
         totalRam,
       })
@@ -544,8 +551,13 @@ export async function prepareServerMultiNode(
   interface NodeCapacity {
     name: string
     availRam: number
+    /** Reference-core threads, which is what the dry run's aggregate math is written in. */
     growThreads: number
     weakenThreads: number
+    /** Threads actually launched on this host (differs only under `threadPlacement: "perHost"`). */
+    hostGrowThreads: number
+    hostWeakenThreads: number
+    cores: number
     usedRam: number
     totalRam: number
   }
@@ -566,16 +578,16 @@ export async function prepareServerMultiNode(
         { header: "Left", align: "right" },
       ],
       rows: nodeCapacities.map((nc) => {
-        const growRam = nc.growThreads * growScriptRam
-        const weakenRam = nc.weakenThreads * weakenScriptRam
+        const growRam = nc.hostGrowThreads * growScriptRam
+        const weakenRam = nc.hostWeakenThreads * weakenScriptRam
         const remaining = nc.availRam - growRam - weakenRam
 
         return [
           nc.name,
           ns.format.ram(nc.availRam),
-          nc.growThreads.toString(),
+          nc.hostGrowThreads.toString(),
           ns.format.ram(growRam),
-          nc.weakenThreads.toString(),
+          nc.hostWeakenThreads.toString(),
           ns.format.ram(weakenRam),
           ns.format.ram(remaining),
         ]
@@ -584,7 +596,7 @@ export async function prepareServerMultiNode(
   }
 
   const capacityDistributionKey = (nodeCapacities: NodeCapacity[]): string =>
-    nodeCapacities.map((nc) => `${nc.name}:${nc.growThreads}:${nc.weakenThreads}`).join("|")
+    nodeCapacities.map((nc) => `${nc.name}:${nc.hostGrowThreads}:${nc.hostWeakenThreads}`).join("|")
 
   let lastCapacityTableKey: string | null = null
 
@@ -679,12 +691,16 @@ export async function prepareServerMultiNode(
           // The game applies each node's grow in turn, and every grow fortifies the server before
           // the next one is computed, so later threads grow against higher security.
           for (const capacity of nodeCapacities) {
-            if (capacity.growThreads <= 0) continue
-            const chunkCores = ns.getServer(capacity.name).cpuCores
+            if (capacity.hostGrowThreads <= 0) continue
             const chunkServer = { ...server, hackDifficulty: simSec, moneyAvailable: simMoney }
-            const chunkGrowth = ns.formulas.hacking.growPercent(chunkServer, capacity.growThreads, player, chunkCores)
+            const chunkGrowth = ns.formulas.hacking.growPercent(
+              chunkServer,
+              capacity.hostGrowThreads,
+              player,
+              capacity.cores
+            )
             simMoney = Math.min(moneyMax, simMoney * chunkGrowth)
-            simSec += ns.growthAnalyzeSecurity(capacity.growThreads, undefined, chunkCores)
+            simSec += ns.growthAnalyzeSecurity(capacity.hostGrowThreads, undefined, capacity.cores)
           }
         } else {
           const growMultiplier = ns.formulas.hacking.growPercent(iterationServer, actualGrowThreads, player, myCores)
@@ -797,12 +813,12 @@ export async function prepareServerMultiNode(
 
       // Execute on each node based on distribution
       for (const nodeCapacity of nodeCapacities) {
-        if (nodeCapacity.growThreads > 0) {
-          const pid = ns.exec("/hacking/grow.js", nodeCapacity.name, nodeCapacity.growThreads, target, 0)
+        if (nodeCapacity.hostGrowThreads > 0) {
+          const pid = ns.exec("/hacking/grow.js", nodeCapacity.name, nodeCapacity.hostGrowThreads, target, 0)
           if (pid > 0) pids.push(pid)
         }
-        if (nodeCapacity.weakenThreads > 0) {
-          const pid = ns.exec("/hacking/weaken.js", nodeCapacity.name, nodeCapacity.weakenThreads, target, 0)
+        if (nodeCapacity.hostWeakenThreads > 0) {
+          const pid = ns.exec("/hacking/weaken.js", nodeCapacity.name, nodeCapacity.hostWeakenThreads, target, 0)
           if (pid > 0) pids.push(pid)
         }
       }

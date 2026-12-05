@@ -47,3 +47,21 @@ export function getThreadMathCores(ns: NS, nodes: string[], options: BatchOption
   const cores = nodes.map((node) => ns.getServer(node).cpuCores)
   return options.coreSizing === "weakest" ? Math.min(...cores) : (cores[0] ?? 1)
 }
+
+/**
+ * The game's per-core multiplier for grow and weaken (`getCoreBonus` in ServerHelpers.ts). `hack` is
+ * not scaled by cores at all — `calculatePercentMoneyHacked` has no cores term.
+ */
+export function getCoreBonus(cores: number): number {
+  return 1 + (Math.max(1, cores) - 1) / 16
+}
+
+/**
+ * Threads needed on a host with `hostCores` to do what `threads` sized for `refCores` would do.
+ * Grow and weaken effects are both linear in `threads x coreBonus`, so this is exact up to the
+ * rounding: one thread on an 8-core host is worth 1.4375 threads on a 1-core one.
+ */
+export function threadsForHost(threads: number, refCores: number, hostCores: number): number {
+  if (hostCores === refCores || threads === 0) return threads
+  return Math.ceil((threads * getCoreBonus(refCores)) / getCoreBonus(hostCores))
+}

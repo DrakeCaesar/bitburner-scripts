@@ -483,6 +483,39 @@ as the model checks' deviation count:
 | `coreSizing` only | 6 | every target returns to `100.000%` money and `+0.0000` security; the remaining deviations are the threshold floor |
 | all three | 0 | every prediction holds, prep estimated at 70.0s and 70.0s actual |
 
+**A fourth toggle that is not a fix: `threadPlacement: "perHost"`.** The three above change what the
+script *predicts*. This one changes what it *does*: instead of computing one thread count for the farm
+and placing ops by free RAM, it rescales each grow/weaken op to the cores of the host it lands on
+(`threadsForHost`, `ceil(threads x coreBonus(ref) / coreBonus(host))`). Grow and weaken are both linear in
+`threads x coreBonus`, so the rescale reproduces the planned effect up to rounding, and `hack` is never
+touched because `calculatePercentMoneyHacked` has no cores term. It is the exact version of what
+`coreSizing: "weakest"` approximates: no wasted threads on strong hosts, no shortfall on weak ones.
+
+| Farm | none | `perHost` | `coreSizing` | all three | all three + `perHost` |
+|---|---:|---:|---:|---:|---:|
+| purchased (home 8c + 1c nodes) | 32 | 8 | 6 | 0 | 0 |
+| nuked world (cores 2-12) | 10 | 10 | 10 | 0 | 0 |
+| both | 19 | 10 | 10 | 1 | 1 |
+
+`perHost` alone ends every scenario at `100.000%` money, which is the compounding leak gone. It leaves
+up to `+0.157` security on a few scenarios, because grow is only *partly* core-scaled: its money effect
+scales with the runner's cores, but `growthAnalyzeSecurity` is `2 x ServerFortifyAmount x threads` with no
+cores term ([NetscriptFunctions.ts](../bitburner-src/src/NetscriptFunctions.ts)), so a grow scaled up for a
+weak host adds ~`0.00175 x growThreads` security the plan never counted. Sizing wkn2 for that worst case
+was tried and rejected: it inflates batch RAM, which moves the threshold the search picks (93.40% ->
+90.72% on joesguns) and fits *fewer* batches, leaving more residue than it removes. A complete fix has to
+size wkn2 from the grow's actual host, which means teaching the packer about op pairing.
+
+For the same reason the flag stops at batch execution: `prepareServerMultiNode` still sizes and splits
+prep for reference cores. Applying the rescale there too made the prep estimate *worse*
+(`silver-helix --prep`: 223.8s predicted / 509s actual, against 223.8/362.1 unscaled), because the dry
+run's non-ramp branch models the grow's security rise with reference threads. Together with
+`prepGrowRamp` the prep path is already exact, so leave it alone.
+
+On the world farm the toggle makes no difference at all: the whole batch must fit the smallest node
+(64 GB), so the batches are small enough that the `weakenSecurityTopUp`/`growThreadsTopUp` slack absorbs
+the leak, and the only remaining deviations are the threshold floor.
+
 Before and after on the same farm (`--target joesguns --level 200 --prep`): without the fixes the cycle
 predicts 94.91m of income and banks 80.03m, ending at 88.88% money and `+0.4385` security, and prep is
 estimated at 70.0s against 128.8s; with all three it predicts 57.90m and banks 56.49m with 7 of 7 hacks
@@ -503,9 +536,11 @@ reaches 1) skips its batch's income. Both are normalised out of the income check
 (including *Farm*, which switches the worker pool between purchased, nuked world and both);
 the three fix checkboxes decide which variants run — every run measures the baseline (no fixes), all
 three, each checked fix on its own, and the exact combination the checkboxes describe, in module workers.
-The prep ramp is the one fix with a precondition — it only changes the prep estimate, so ticking it turns
-*Prep first* on and unticking *Prep first* drops it again, which keeps "every ticked fix has a standalone
-row" true.
+They are grouped on the page as *model fixes* (they make the prediction match the game) and *strategy*
+(`threadPlacement: perHost`, which changes the placement instead), so the table does not imply the
+strategy is a fourth bug. The prep ramp is the one fix with a precondition — it only changes the prep
+estimate, so ticking it turns *Prep first* on and unticking *Prep first* drops it again, which keeps
+"every ticked fix has a standalone row" true.
 The charts are the target's money (share of moneyMax) and security over the cycle with one line per
 variant, drawn as steps because a server only moves when an operation lands; the x axis starts at the
 first operation, since a HWGW cycle waits out the whole weaken time and then lands inside a few hundred

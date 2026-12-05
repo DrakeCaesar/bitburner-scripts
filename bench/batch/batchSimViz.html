@@ -148,6 +148,12 @@
 
       <section>
         <h2>Fixes</h2>
+        <div
+          class="switchHead"
+          title="These three make the pipeline's prediction match the game: they change what it says, not what it does."
+        >
+          model fixes
+        </div>
         <div class="fields">
           <label
             class="field"
@@ -171,15 +177,32 @@
             <span class="fieldToggle"><input id="fixPrepRamp" type="checkbox" data-checked="0" /></span>
           </label>
         </div>
+        <div class="switchGroup">
+          <div
+            class="switchHead"
+            title="This one is not a model fix: the prediction stays as it is, and the placement changes instead."
+          >
+            strategy
+          </div>
+          <div class="fields">
+            <label
+              class="field"
+              title="threadPlacement: perHost. grow and weaken are scaled by the running host's cores, so an op sized for the reference host needs more threads on a weaker one to do the same work — 1 thread on an 8-core host is worth 1.4375 on a 1-core one. Exact up to rounding, because both effects are linear in threads x coreBonus; hack has no cores term and is never rescaled."
+            >
+              <span>size each op for its host</span>
+              <span class="fieldToggle"><input id="fixPerHost" type="checkbox" data-checked="0" /></span>
+            </label>
+          </div>
+        </div>
         <div class="buttons">
           <button id="runBtn" class="primary">Run</button>
           <button id="resetBtn" class="ghost">Reset to defaults</button>
         </div>
         <div class="hint">
-          Every run measures the baseline (no fixes), all three, each checked fix on its own, and the exact combination
-          the checkboxes describe. In the results table, click a row to hide or show its line, or use to load that
-          combination here. The prep ramp is the one fix that needs Prep first (it only changes the prep estimate), so
-          the two tick together.
+          Every run measures the baseline (no fixes), all three model fixes, each checked fix on its own, and the exact
+          combination the checkboxes describe. In the results table, click a row to hide or show its line, or use to
+          load that combination here. The prep ramp is the one fix that needs Prep first (it only changes the prep
+          estimate), so the two tick together.
         </div>
       </section>
 

@@ -1087,7 +1087,12 @@ export interface ScenarioResult {
   timeline: SimOp[]
 }
 
-/** The three simulator-found fixes, as toggles: labels, what each one does. */
+/**
+ * What the page and the CLI toggle. The first three are model fixes — places where the pipeline's
+ * prediction does not survive the game's formulas. `perHostThreads` is a strategy: it changes what
+ * the script does (scale each grow/weaken op to the cores of the host that runs it) rather than
+ * what it predicts, so the GUI shows it in its own group.
+ */
 export interface BenchFlags {
   /** Size weaken/grow threads with the weakest worker's cores (`getThreadMathCores`). */
   coreSizing: boolean
@@ -1095,12 +1100,16 @@ export interface BenchFlags {
   scoreThreadFloor: boolean
   /** Prep dry run: per-grow security ramp (`prepareServerMultiNode`). */
   prepGrowRamp: boolean
+  /** Rescale grow/weaken ops to the cores of the host they land on (`threadPlacement: "perHost"`). */
+  perHostThreads: boolean
 }
 
 export interface FlagSpec {
   key: keyof BenchFlags
   label: string
   detail: string
+  /** "model" fixes a prediction; "strategy" changes what the script does. */
+  group: "model" | "strategy"
 }
 
 export const FLAG_SPECS: FlagSpec[] = [
@@ -1109,23 +1118,44 @@ export const FLAG_SPECS: FlagSpec[] = [
     label: "size for the weakest worker",
     detail:
       "coreSizing: weakest. Thread math uses the minimum core count across the batch nodes instead of nodes[0] (home), so a grow/weaken landing on a 1-core cloud server does what the thread count says.",
+    group: "model",
   },
   {
     key: "scoreThreadFloor",
     label: "price the banked thread floor",
     detail:
       "scoreThreadFloor: hackThreads is floored, so moneyMax x (1 - threshold) overstates a batch; score and report hackThreads x hackPercent x moneyMax instead.",
+    group: "model",
   },
   {
     key: "prepGrowRamp",
     label: "prep grow security ramp",
     detail:
       "prepGrowRamp: the prep dry run applies each node's grow in turn, each fortifying before the next lands, as processSingleServerGrowth does.",
+    group: "model",
+  },
+  {
+    key: "perHostThreads",
+    label: "size each op for its host",
+    detail:
+      "threadPlacement: perHost. grow and weaken scale by the running host's cores, so an op sized for the reference host gets more threads on a weaker one to do the same work. Exact up to rounding, because both effects are linear in threads x getCoreBonus(cores); hack is never rescaled.",
+    group: "strategy",
   },
 ]
 
-export const NO_FIXES: BenchFlags = { coreSizing: false, scoreThreadFloor: false, prepGrowRamp: false }
-export const ALL_FIXES: BenchFlags = { coreSizing: true, scoreThreadFloor: true, prepGrowRamp: true }
+export const NO_FIXES: BenchFlags = {
+  coreSizing: false,
+  scoreThreadFloor: false,
+  prepGrowRamp: false,
+  perHostThreads: false,
+}
+/** The three model fixes only — the "is the prediction honest" baseline. */
+export const ALL_FIXES: BenchFlags = {
+  coreSizing: true,
+  scoreThreadFloor: true,
+  prepGrowRamp: true,
+  perHostThreads: false,
+}
 
 /** `BatchOptions` with the flags applied on top of the world's base options. */
 export function optionsFor(base: BatchOptions, flags: BenchFlags): BatchOptions {
@@ -1134,6 +1164,7 @@ export function optionsFor(base: BatchOptions, flags: BenchFlags): BatchOptions 
     coreSizing: flags.coreSizing ? "weakest" : "primary",
     scoreThreadFloor: flags.scoreThreadFloor,
     prepGrowRamp: flags.prepGrowRamp,
+    threadPlacement: flags.perHostThreads ? "perHost" : "ram",
   }
 }
 

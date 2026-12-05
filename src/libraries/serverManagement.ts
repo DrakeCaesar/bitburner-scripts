@@ -1,6 +1,6 @@
 import { NS } from "@ns"
 import { crawl } from "./crawl.js"
-import { getEffectiveMaxRam } from "./ramUtils.js"
+import { getEffectiveMaxRam, threadsForHost } from "./ramUtils.js"
 
 /** How batch/analyzeTargets choose worker hosts (args: home, nuked, purchased, no-hacknet, or a hack level number). */
 export type BatchWorkerMode = "auto" | "home" | "nuked" | "purchased"
@@ -219,19 +219,39 @@ export function findNodeWithRam(ns: NS, nodes: string[], requiredRam: number): s
   return null
 }
 
+/** One operation of a batch: the script, its exec arguments, and the RAM it needs. */
+export interface BatchOperation {
+  ram: number
+  /** RAM per thread, so the op can be resized for the host it lands on. */
+  ramPerThread: number
+  scriptPath: string
+  args: (string | number | boolean)[]
+  threads: number
+  batchIndex: number
+  /** False for hack, whose effect does not depend on the runner's cores. */
+  coreSensitive: boolean
+}
+
 /**
  * Distributes batches across nodes using a greedy knapsack approach.
  * Fast O(n*m) algorithm that fits as many COMPLETE batches (sets of 4 operations) as possible.
  * If we can only fit partial batches, we exclude the incomplete set.
  *
  * This is a first-fit descending heuristic - fast but not guaranteed optimal.
+ *
+ * With `placement.perHost` the operation's thread count is rescaled to the cores of the host it is
+ * being placed on: grow and weaken are linear in `threads x getCoreBonus(cores)`, so a count sized
+ * for the reference host needs more threads on a weaker one to do the same work. An op that does
+ * not fit at the rescaled size goes to the next host, and if no host fits it the batch is trimmed —
+ * everything that runs then delivers exactly what was planned.
  */
 export function distributeBatchesAcrossNodes(
   ns: NS,
   nodes: string[],
-  allOperations: Array<{ ram: number; scriptPath: string; args: any[]; threads: number; batchIndex: number }>
+  allOperations: BatchOperation[],
+  placement: { refCores: number; perHost: boolean } = { refCores: 1, perHost: false }
 ): {
-  assignments: Array<{ node: string; operation: { ram: number; scriptPath: string; args: any[]; threads: number } }>
+  assignments: Array<{ node: string; operation: BatchOperation }>
   completeBatches: number
 } {
   const operationsPerBatch = 4
@@ -239,25 +259,28 @@ export function distributeBatchesAcrossNodes(
   // Get available RAM for each node
   const nodeCapacity = nodes.map((node) => ({
     name: node,
+    cores: placement.perHost ? ns.getServer(node).cpuCores : placement.refCores,
     available: getEffectiveMaxRam(ns, node) - ns.getServerUsedRam(node),
   }))
 
   // Sort nodes by available RAM (descending) for greedy allocation
   nodeCapacity.sort((a, b) => b.available - a.available)
 
-  const assignments: Array<{
-    node: string
-    operation: { ram: number; scriptPath: string; args: any[]; threads: number }
-  }> = []
+  const assignments: Array<{ node: string; operation: BatchOperation }> = []
   let operationsFitted = 0
 
   // Try to fit operations one by one
   for (const operation of allOperations) {
     let assigned = false
     for (const node of nodeCapacity) {
-      if (node.available >= operation.ram) {
-        assignments.push({ node: node.name, operation })
-        node.available -= operation.ram
+      const threads =
+        placement.perHost && operation.coreSensitive
+          ? threadsForHost(operation.threads, placement.refCores, node.cores)
+          : operation.threads
+      const ram = threads * operation.ramPerThread
+      if (node.available >= ram) {
+        assignments.push({ node: node.name, operation: { ...operation, threads, ram } })
+        node.available -= ram
         assigned = true
         operationsFitted++
         break

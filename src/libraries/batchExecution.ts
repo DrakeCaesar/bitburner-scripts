@@ -15,7 +15,7 @@ import {
 import { DEFAULT_BATCH_OPTIONS, type BatchOptions } from "./batchOptions.js"
 import { getEffectiveMaxRam } from "./ramUtils.js"
 import type { LogFn } from "./logFn.js"
-import { distributeBatchesAcrossNodes } from "./serverManagement.js"
+import { distributeBatchesAcrossNodes, type BatchOperation } from "./serverManagement.js"
 import { BATCH_HACK_INCOME_PORT, HACK_INCOME_PORT_CAPACITY } from "./ports.js"
 
 export { BATCH_HACK_INCOME_PORT, HACK_INCOME_PORT_CAPACITY }
@@ -288,7 +288,7 @@ export async function executeBatches(
   let xpKahan = createKahanSum(player.exp.hacking)
 
   // Pre-plan all operations for all batches
-  const allOperations: Array<{ ram: number; scriptPath: string; args: any[]; threads: number; batchIndex: number }> = []
+  const allOperations: BatchOperation[] = []
 
   for (let batchCounter = 0; batchCounter < batches; batchCounter++) {
     const batchOffset = batchCounter * effectiveBatchDelay * 4
@@ -345,6 +345,7 @@ export async function executeBatches(
     allOperations.push(
       {
         ram: hackTotalRam,
+        ramPerThread: hackScriptRam,
         scriptPath: scripts.hack,
         args: [
           target,
@@ -356,9 +357,12 @@ export async function executeBatches(
         ],
         threads: hackThreads,
         batchIndex: batchCounter,
+        // hackPercent has no cores term, so only grow and weaken scale with the runner's cores
+        coreSensitive: false,
       },
       {
         ram: wkn1TotalRam,
+        ramPerThread: weakenScriptRam,
         scriptPath: scripts.weaken,
         args: [
           target,
@@ -369,9 +373,11 @@ export async function executeBatches(
         ],
         threads: wkn1Threads,
         batchIndex: batchCounter,
+        coreSensitive: true,
       },
       {
         ram: growTotalRam,
+        ramPerThread: growScriptRam,
         scriptPath: scripts.grow,
         args: [
           target,
@@ -382,9 +388,11 @@ export async function executeBatches(
         ],
         threads: growThreads,
         batchIndex: batchCounter,
+        coreSensitive: true,
       },
       {
         ram: wkn2TotalRam,
+        ramPerThread: weakenScriptRam,
         scriptPath: scripts.weaken,
         args: [
           target,
@@ -395,13 +403,17 @@ export async function executeBatches(
         ],
         threads: wkn2Threads,
         batchIndex: batchCounter,
+        coreSensitive: true,
       }
     )
   }
 
   // Now distribute all operations across nodes using knapsack approach
   // This will fit as many COMPLETE batches as possible
-  const { assignments, completeBatches } = distributeBatchesAcrossNodes(ns, nodes, allOperations)
+  const { assignments, completeBatches } = distributeBatchesAcrossNodes(ns, nodes, allOperations, {
+    refCores: myCores,
+    perHost: options.threadPlacement === "perHost",
+  })
 
   if (completeBatches < batches) {
     log(`INFO: Could only fit ${completeBatches} complete batches out of ${batches} requested (${assignments.length} operations)`)
