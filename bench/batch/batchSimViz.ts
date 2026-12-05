@@ -66,65 +66,30 @@ interface Variant {
   flags: BenchFlags
 }
 
-// The baseline is deliberately the greyest thing on the chart. The fully-fixed run is white and
-// drawn last, so it is always the line on top, and the three single fixes take the blue/orange/green
-// triad: far apart in hue and lightness, where blue and violet were not.
-const NONE: Variant = { id: "none", label: "no fixes", color: "#5f5f5f", rank: 0, flags: NO_FIXES }
-const ALL: Variant = { id: "all", label: "all three", color: "#ffffff", rank: 3, flags: ALL_FIXES }
-/** Only used when the ticked set is a mix, so it has to stay apart from all five above. */
-const SELECTION_COLOR = "#f472b6"
-
-/** One colour per fix; the chart never draws two series in the same hue. */
-const FIX_COLORS: Record<keyof BenchFlags, string> = {
-  coreSizing: "#4c9df0",
-  scoreThreadFloor: "#ff9e4a",
-  prepGrowRamp: "#3ddc84",
-  perHostThreads: "#c792ea",
+// The two placement strategies the page compares. Everything else the bench used to toggle is now
+// simply how the pipeline works, so the choice is: size the farm once and place by RAM, or size each
+// op for the host that will run it.
+const RAM_PLACEMENT: Variant = {
+  id: "ram",
+  label: "RAM placement",
+  color: "#5f5f5f",
+  rank: 0,
+  flags: NO_FIXES,
 }
-
-/** Short names for a single-fix variant label; the long label is the FLAG_SPECS one. */
-const FIX_SHORT: Record<keyof BenchFlags, string> = {
-  coreSizing: "cores only",
-  scoreThreadFloor: "floor only",
-  prepGrowRamp: "prep-ramp only",
-  perHostThreads: "per-host ops",
-}
-
-/** One word per fix, for the summary card and the selection label, where the long names wrap. */
-const FIX_TAG: Record<keyof BenchFlags, string> = {
-  coreSizing: "cores",
-  scoreThreadFloor: "floor",
-  prepGrowRamp: "ramp",
-  perHostThreads: "per-host",
+const PER_HOST: Variant = {
+  id: "perHost",
+  label: "per-host placement",
+  color: "#ffffff",
+  rank: 1,
+  flags: ALL_FIXES,
 }
 
 function flagsShort(flags: BenchFlags): string {
-  const count = FLAG_SPECS.filter((spec) => flags[spec.key]).length
-  if (count === 0) return "none"
-  if (count === FLAG_SPECS.length) return "all four"
-  if (sameFlags(flags, ALL_FIXES)) return "all three"
-  return FLAG_SPECS.filter((spec) => flags[spec.key])
-    .map((spec) => FIX_TAG[spec.key])
-    .join(" + ")
+  return flags.perHostThreads ? "per-host" : "ram placement"
 }
 
 function sameFlags(a: BenchFlags, b: BenchFlags): boolean {
-  return (
-    a.coreSizing === b.coreSizing &&
-    a.scoreThreadFloor === b.scoreThreadFloor &&
-    a.prepGrowRamp === b.prepGrowRamp &&
-    a.perHostThreads === b.perHostThreads
-  )
-}
-
-function variantFor(key: keyof BenchFlags): Variant {
-  return {
-    id: key,
-    label: FIX_SHORT[key],
-    color: FIX_COLORS[key],
-    rank: 1,
-    flags: { ...NO_FIXES, [key]: true },
-  }
+  return a.perHostThreads === b.perHostThreads
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -171,35 +136,15 @@ function worldFromForm(): WorldConfig {
 }
 
 const FIX_INPUTS: Record<keyof BenchFlags, string> = {
-  coreSizing: "fixCores",
-  scoreThreadFloor: "fixFloor",
-  prepGrowRamp: "fixPrepRamp",
   perHostThreads: "fixPerHost",
 }
 
 function selectedFlags(): BenchFlags {
-  return {
-    coreSizing: byId<HTMLInputElement>(FIX_INPUTS.coreSizing).checked,
-    scoreThreadFloor: byId<HTMLInputElement>(FIX_INPUTS.scoreThreadFloor).checked,
-    prepGrowRamp: byId<HTMLInputElement>(FIX_INPUTS.prepGrowRamp).checked,
-    perHostThreads: byId<HTMLInputElement>(FIX_INPUTS.perHostThreads).checked,
-  }
+  return { perHostThreads: byId<HTMLInputElement>(FIX_INPUTS.perHostThreads).checked }
 }
 
 function setSelectedFlags(flags: BenchFlags): void {
   for (const spec of FLAG_SPECS) byId<HTMLInputElement>(FIX_INPUTS[spec.key]).checked = flags[spec.key]
-}
-
-/**
- * The prep ramp only changes the prep estimate, so it only exists in a prepped run: ticking it turns
- * Prep first on, and turning Prep first off drops it again. Either way every ticked fix has a
- * standalone row in the results table.
- */
-function applyPrepPrerequisite(source: "prep" | "ramp"): void {
-  const prep = byId<HTMLInputElement>("prep")
-  const ramp = byId<HTMLInputElement>(FIX_INPUTS.prepGrowRamp)
-  if (source === "ramp" && ramp.checked) prep.checked = true
-  if (!prep.checked) ramp.checked = false
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -497,23 +442,9 @@ const visible = new Set<string>()
 let persist: ReturnType<typeof ToolUi.persist>
 let workerFactory: (() => Worker) | null = null
 
-/** Baseline, everything, each checked fix on its own, and the exact selection when it is new. */
-function variantsForSelection(selected: BenchFlags, prep: boolean): Variant[] {
-  const wanted: Variant[] = [NONE, ALL]
-  for (const spec of FLAG_SPECS) {
-    if (!selected[spec.key]) continue
-    // The prep ramp only exists when the target is prepared in the same run.
-    if (spec.key === "prepGrowRamp" && !prep) continue
-    wanted.push(variantFor(spec.key))
-  }
-  wanted.push({
-    id: "selection",
-    label: `selected: ${flagsShort(selected)}`,
-    color: SELECTION_COLOR,
-    rank: 2,
-    flags: selected,
-  })
-  return wanted.filter((variant, index) => wanted.findIndex((other) => sameFlags(other.flags, variant.flags)) === index)
+/** The two placements, so a run always shows both sides of the A/B. */
+function variantsForSelection(): Variant[] {
+  return [RAM_PLACEMENT, PER_HOST]
 }
 
 async function runJobs(
@@ -545,7 +476,7 @@ async function run(): Promise<void> {
     const spec = specFromForm()
     const world = worldFromForm()
     const selected = selectedFlags()
-    const variants = variantsForSelection(selected, Boolean(spec.prep))
+    const variants = variantsForSelection()
     const jobs: BatchSimJob[] = variants.map((variant) => ({ spec, world, flags: variant.flags }))
 
     pool ??= ToolUi.poolFrom(workerFactory, Math.min(variants.length, ToolUi.coreCount()))
@@ -604,7 +535,6 @@ export function initBatchSimViz(createWorker: () => Worker): void {
 
   persist = ToolUi.persist("toolui.batchSim.v1")
   persist.restore()
-  applyPrepPrerequisite("prep")
   applyDefaultLevel()
 
   byId("runBtn").addEventListener("click", () => {
@@ -619,13 +549,11 @@ export function initBatchSimViz(createWorker: () => Worker): void {
   })
   for (const spec of FLAG_SPECS) {
     byId<HTMLInputElement>(FIX_INPUTS[spec.key]).addEventListener("change", () => {
-      if (spec.key === "prepGrowRamp") applyPrepPrerequisite("ramp")
       visible.clear()
       void run()
     })
   }
   byId("prep").addEventListener("change", () => {
-    applyPrepPrerequisite("prep")
     visible.clear()
     void run()
   })

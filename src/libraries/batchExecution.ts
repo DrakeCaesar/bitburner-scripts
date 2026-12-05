@@ -242,8 +242,8 @@ export interface BatchExecutionResult {
   /**
    * What the placed batches' own hack threads should take (`calculateBatchSteal` per batch, summed).
    * `executeBatches` recomputes the hack threads of every batch against the predicted XP growth, so
-   * with `scoreThreadFloor` this is exact where `moneyPerBatch x completeBatches` overstates the
-   * later batches — on a thin batch (one or two hack threads) that is tens of percent.
+   * this is exact where `moneyPerBatch x completeBatches` overstates the later batches — on a thin
+   * batch (one or two hack threads) that is tens of percent.
    */
   predictedHackIncome: number
 }
@@ -306,7 +306,7 @@ export async function executeBatches(
     // Calculate hack threads and XP with current player state (e.g., level 10)
     const { server: hackServer, player: hackPlayer } = hackServerInstance(server, currentPlayer)
     const hackThreads = calculateHackThreads(hackServer, hackPlayer, moneyMax, actualThreshold, ns)
-    batchSteals.push(calculateBatchSteal(ns, hackServer, hackPlayer, hackThreads, actualThreshold, options))
+    batchSteals.push(calculateBatchSteal(ns, hackServer, hackPlayer, hackThreads))
     const hackXp = calculateOperationXp(server, currentPlayer, hackThreads, ns)
     xpKahan = kahanAdd(xpKahan, hackXp)
     const playerAfterHack = updatePlayerWithKahanXp(currentPlayer, xpKahan, ns)

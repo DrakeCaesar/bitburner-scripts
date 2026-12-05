@@ -972,8 +972,7 @@ export function buildWorldFarm(seed: number, count = WORLD_SERVER_SHAPE.length, 
 export type FarmMode = "purchased" | "world" | "both"
 
 /**
- * The full farm: home first (it stays `nodes[0]`, so it is what `coreSizing: "primary"` sizes for),
- * then the purchased nodes, the world servers, or both.
+ * The full farm: home first, then the purchased nodes, the world servers, or both.
  */
 export function buildFarm(
   mode: FarmMode,
@@ -1088,18 +1087,11 @@ export interface ScenarioResult {
 }
 
 /**
- * What the page and the CLI toggle. The first three are model fixes — places where the pipeline's
- * prediction does not survive the game's formulas. `perHostThreads` is a strategy: it changes what
- * the script does (scale each grow/weaken op to the cores of the host that runs it) rather than
- * what it predicts, so the GUI shows it in its own group.
+ * What the page and the CLI toggle. The three model fixes the bench found are now simply how the
+ * pipeline works, so the only remaining choice is a strategy: whether each grow/weaken op is sized
+ * for the host that will run it.
  */
 export interface BenchFlags {
-  /** Size weaken/grow threads with the weakest worker's cores (`getThreadMathCores`). */
-  coreSizing: boolean
-  /** Price batches by the steal the floored hack threads can take (`calculateBatchSteal`). */
-  scoreThreadFloor: boolean
-  /** Prep dry run: per-grow security ramp (`prepareServerMultiNode`). */
-  prepGrowRamp: boolean
   /** Rescale grow/weaken ops to the cores of the host they land on (`threadPlacement: "perHost"`). */
   perHostThreads: boolean
 }
@@ -1108,62 +1100,25 @@ export interface FlagSpec {
   key: keyof BenchFlags
   label: string
   detail: string
-  /** "model" fixes a prediction; "strategy" changes what the script does. */
-  group: "model" | "strategy"
 }
 
 export const FLAG_SPECS: FlagSpec[] = [
   {
-    key: "coreSizing",
-    label: "size for the weakest worker",
-    detail:
-      "coreSizing: weakest. Thread math uses the minimum core count across the batch nodes instead of nodes[0] (home), so a grow/weaken landing on a 1-core cloud server does what the thread count says.",
-    group: "model",
-  },
-  {
-    key: "scoreThreadFloor",
-    label: "price the banked thread floor",
-    detail:
-      "scoreThreadFloor: hackThreads is floored, so moneyMax x (1 - threshold) overstates a batch; score and report hackThreads x hackPercent x moneyMax instead.",
-    group: "model",
-  },
-  {
-    key: "prepGrowRamp",
-    label: "prep grow security ramp",
-    detail:
-      "prepGrowRamp: the prep dry run applies each node's grow in turn, each fortifying before the next lands, as processSingleServerGrowth does.",
-    group: "model",
-  },
-  {
     key: "perHostThreads",
     label: "size each op for its host",
     detail:
-      "threadPlacement: perHost. grow and weaken scale by the running host's cores, so an op sized for the reference host gets more threads on a weaker one to do the same work. Exact up to rounding, because both effects are linear in threads x getCoreBonus(cores); hack is never rescaled.",
-    group: "strategy",
+      "threadPlacement: perHost. The thread math sizes for the weakest worker, so an op placed on a stronger host over-delivers; this rescales each grow/weaken op to the cores of the host that runs it, which is what the game actually applies. Exact up to rounding, because both effects are linear in threads x getCoreBonus(cores); hack is never rescaled.",
   },
 ]
 
-export const NO_FIXES: BenchFlags = {
-  coreSizing: false,
-  scoreThreadFloor: false,
-  prepGrowRamp: false,
-  perHostThreads: false,
-}
-/** The three model fixes only — the "is the prediction honest" baseline. */
-export const ALL_FIXES: BenchFlags = {
-  coreSizing: true,
-  scoreThreadFloor: true,
-  prepGrowRamp: true,
-  perHostThreads: false,
-}
+export const NO_FIXES: BenchFlags = { perHostThreads: false }
+/** The configured strategy: size each op for the host that runs it. */
+export const ALL_FIXES: BenchFlags = { perHostThreads: true }
 
 /** `BatchOptions` with the flags applied on top of the world's base options. */
 export function optionsFor(base: BatchOptions, flags: BenchFlags): BatchOptions {
   return {
     ...base,
-    coreSizing: flags.coreSizing ? "weakest" : "primary",
-    scoreThreadFloor: flags.scoreThreadFloor,
-    prepGrowRamp: flags.prepGrowRamp,
     threadPlacement: flags.perHostThreads ? "perHost" : "ram",
   }
 }
@@ -1259,7 +1214,7 @@ export async function runScenario(
   const player = sim.player as unknown as Player
 
   const { totalMaxRam, nodeRamLimit } = ramBudget(sim, nodes, world.homeReserveGb)
-  const myCores = getThreadMathCores(ns, nodes, options)
+  const myCores = getThreadMathCores(ns, nodes)
 
   const analysis = analyzeServerThresholds(ns, serverCopy(server), {
     totalMaxRam,

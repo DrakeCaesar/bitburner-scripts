@@ -1,5 +1,5 @@
 import { NS } from "@ns"
-import { DEFAULT_BATCH_OPTIONS, type BatchOptions } from "./batchOptions.js"
+import { DEFAULT_BATCH_OPTIONS } from "./batchOptions.js"
 
 /**
  * Gets the effective max RAM for a server, with special handling for "home".
@@ -39,13 +39,15 @@ export function sumBatchWorkerRam(
 }
 
 /**
- * Cores the thread math should assume. The game scales weaken and grow by the cores of the host that
- * runs the op, and batches are placed by RAM alone, so `nodes[0]`'s count only holds for every batch
- * when the workers match it; `coreSizing: "weakest"` sizes for the smallest node instead.
+ * Cores the thread math should assume: the weakest worker's. The game scales weaken and grow by the
+ * cores of the host that *runs* the op, and batches are placed by RAM alone, so sizing for
+ * `nodes[0]` (home, usually the strongest) under-sizes everything that lands on a 1-core cloud
+ * server — a weaken thread there removes 0.05 instead of 0.0719 and the leak compounds. Sizing for
+ * the minimum holds on every host; stronger hosts then just over-deliver, and the final weaken
+ * clamps at min security.
  */
-export function getThreadMathCores(ns: NS, nodes: string[], options: BatchOptions = DEFAULT_BATCH_OPTIONS): number {
-  const cores = nodes.map((node) => ns.getServer(node).cpuCores)
-  return options.coreSizing === "weakest" ? Math.min(...cores) : (cores[0] ?? 1)
+export function getThreadMathCores(ns: NS, nodes: string[]): number {
+  return Math.min(...nodes.map((node) => ns.getServer(node).cpuCores), 1)
 }
 
 /**

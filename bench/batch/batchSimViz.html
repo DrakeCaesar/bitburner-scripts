@@ -147,62 +147,25 @@
       </section>
 
       <section>
-        <h2>Fixes</h2>
-        <div
-          class="switchHead"
-          title="These three make the pipeline's prediction match the game: they change what it says, not what it does."
-        >
-          model fixes
-        </div>
+        <h2>Strategy</h2>
         <div class="fields">
           <label
             class="field"
-            title="coreSizing: thread math uses the minimum core count across the batch nodes instead of nodes[0] (home). The game scales weaken and grow by the cores of the host that runs the op, and batches are placed by RAM alone."
+            title="threadPlacement. The thread math sizes for the weakest worker, because the game scales grow and weaken by the cores of the host that runs the op. Off: one count for the whole farm, placed by free RAM, so a stronger host over-delivers and a weaker one is covered. On: each grow/weaken op is rescaled to the cores of the host it lands on — exact up to rounding, because both effects are linear in threads x coreBonus, and hack is never rescaled."
           >
-            <span>size for the weakest worker</span>
-            <span class="fieldToggle"><input id="fixCores" type="checkbox" data-checked="0" /></span>
+            <span>size each op for its host</span>
+            <span class="fieldToggle"><input id="fixPerHost" type="checkbox" data-checked="0" /></span>
           </label>
-          <label
-            class="field"
-            title="scoreThreadFloor: hackThreads is floored, so moneyMax x (1 - threshold) claims up to one thread's worth more than a batch steals. Score and report hackThreads x hackPercent x moneyMax instead."
-          >
-            <span>price the banked thread floor</span>
-            <span class="fieldToggle"><input id="fixFloor" type="checkbox" data-checked="0" /></span>
-          </label>
-          <label
-            class="field"
-            title="prepGrowRamp: the prep dry run applies each node's grow in turn, each fortifying the server before the next lands, as processSingleServerGrowth does. Only the prep estimate changes, so ticking this turns Prep first on (and unticking Prep first drops it)."
-          >
-            <span>prep grow security ramp</span>
-            <span class="fieldToggle"><input id="fixPrepRamp" type="checkbox" data-checked="0" /></span>
-          </label>
-        </div>
-        <div class="switchGroup">
-          <div
-            class="switchHead"
-            title="This one is not a model fix: the prediction stays as it is, and the placement changes instead."
-          >
-            strategy
-          </div>
-          <div class="fields">
-            <label
-              class="field"
-              title="threadPlacement: perHost. grow and weaken are scaled by the running host's cores, so an op sized for the reference host needs more threads on a weaker one to do the same work — 1 thread on an 8-core host is worth 1.4375 on a 1-core one. Exact up to rounding, because both effects are linear in threads x coreBonus; hack has no cores term and is never rescaled."
-            >
-              <span>size each op for its host</span>
-              <span class="fieldToggle"><input id="fixPerHost" type="checkbox" data-checked="0" /></span>
-            </label>
-          </div>
         </div>
         <div class="buttons">
           <button id="runBtn" class="primary">Run</button>
           <button id="resetBtn" class="ghost">Reset to defaults</button>
         </div>
         <div class="hint">
-          Every run measures the baseline (no fixes), all three model fixes, each checked fix on its own, and the exact
-          combination the checkboxes describe. In the results table, click a row to hide or show its line, or use to
-          load that combination here. The prep ramp is the one fix that needs Prep first (it only changes the prep
-          estimate), so the two tick together.
+          Every run measures both placements on the farm above. In the results table, click a row to hide or show its
+          line in both charts, or use to load that placement. The three model fixes the bench found — sizing for the
+          weakest worker, pricing each batch by its own hack threads, and the prep grow ramp — are now how the pipeline
+          works, so there is nothing left to switch off.
         </div>
       </section>
 

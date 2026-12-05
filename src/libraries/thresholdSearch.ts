@@ -167,7 +167,7 @@ export function analyzeServerThresholds(
     //   batches = distributeBatchesAcrossNodes(ns, nodes, testOperations).completeBatches
     // }
 
-    const moneyPerBatch = calculateBatchSteal(ns, server, player, hackThreads, testThreshold, options)
+    const moneyPerBatch = calculateBatchSteal(ns, server, player, hackThreads)
     const moneyPerCycle = moneyPerBatch * batches
     const lastBatchOffset = (batches - 1) * effectiveBatchDelay * 4
     const cycleTime = timings.weakenTime + 2 * effectiveBatchDelay + lastBatchOffset

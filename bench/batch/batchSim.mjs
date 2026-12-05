@@ -24,7 +24,7 @@ function parseArgs(argv) {
     world: { ...DEFAULT_WORLD },
     verbose: false,
     strict: false,
-    flags: { coreSizing: false, scoreThreadFloor: false, prepGrowRamp: false, perHostThreads: false },
+    flags: { perHostThreads: false },
     farm: "purchased",
     farmMinRam: 64,
   }
@@ -61,14 +61,7 @@ function parseArgs(argv) {
     } else if (argv[i] === "--reserve" && next) options.world.homeReserveGb = Number(argv[++i])
     else if (argv[i] === "--delay" && next) options.world.batchDelay = Number(argv[++i])
     else if (argv[i] === "--prep") options.scenarios = options.scenarios.map((s) => ({ ...s, prep: true }))
-    else if (argv[i] === "--fix-cores") options.flags.coreSizing = true
-    else if (argv[i] === "--fix-floor") options.flags.scoreThreadFloor = true
-    else if (argv[i] === "--fix-prep-ramp") options.flags.prepGrowRamp = true
     else if (argv[i] === "--per-host") options.flags.perHostThreads = true
-    else if (argv[i] === "--fix-all")
-      options.flags = { coreSizing: true, scoreThreadFloor: true, prepGrowRamp: true, perHostThreads: false }
-    else if (argv[i] === "--strategy-all")
-      options.flags = { coreSizing: true, scoreThreadFloor: true, prepGrowRamp: true, perHostThreads: true }
     else if (argv[i] === "--verbose") options.verbose = true
     else if (argv[i] === "--strict") options.strict = true
   }
@@ -97,9 +90,7 @@ const { world } = options
 const homeNode = world.nodes[0]
 world.nodes = buildFarm(options.farm, homeNode, world.nodes.slice(1), world.seed, options.farmMinRam)
 world.farm = options.farm
-const enabledFixes = Object.entries(options.flags)
-  .filter(([, on]) => on)
-  .map(([key]) => key)
+const strategyLabel = options.flags.perHostThreads ? "per-host placement" : "RAM placement (default)"
 const workerCores = world.nodes.map((node) => node.cores)
 const totalRam = world.nodes.reduce((sum, node) => sum + node.ram, 0)
 const workerLabel =
@@ -117,9 +108,7 @@ if (Math.min(...workerCores) !== Math.max(...workerCores)) {
     `note: worker cores differ (${workerCores.join(",")}); the batch code sizes grow/weaken threads with nodes[0]'s cores`
   )
 }
-console.log(
-  `fixes: ${enabledFixes.length ? enabledFixes.join(", ") : "none"}  (--fix-cores, --fix-floor, --fix-prep-ramp, --per-host, --fix-all, --strategy-all)`
-)
+console.log(`strategy: ${strategyLabel}  (--per-host sizes each op for the host that runs it)`)
 console.log(
   "left = money-left threshold the batch search picked; threads are hack/wkn1/grow/wkn2; values are predicted -> simulated"
 )

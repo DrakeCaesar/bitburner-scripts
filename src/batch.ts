@@ -112,7 +112,7 @@ export async function main(ns: NS) {
     const ramThreshold = options.ramThreshold
     const nodeRamLimit = Math.min(...nodes.map((node) => getEffectiveMaxRam(ns, node, options.homeReserveGb)))
 
-    const myCores = getThreadMathCores(ns, nodes, options)
+    const myCores = getThreadMathCores(ns, nodes)
     killAllHackingScriptsOnNodes(ns, nodes)
     const target = await findBestTarget(
       ns,
@@ -243,7 +243,7 @@ export async function main(ns: NS) {
     const lastOperationFinishTime = timings.weakenTime + 2 * timings.effectiveBatchDelay + lastBatchOffset
     const predictedBatchCycleTime = lastOperationFinishTime
     const targetMaxMoney = ns.getServerMaxMoney(target.serverName)
-    const moneyPerBatch = calculateBatchSteal(ns, server, player, threads.hackThreads, threads.actualThreshold, options)
+    const moneyPerBatch = calculateBatchSteal(ns, server, player, threads.hackThreads)
     const totalMoneyPerCycle = moneyPerBatch * batches
     const moneyPerSecond = predictedBatchCycleTime > 0 ? (totalMoneyPerCycle / predictedBatchCycleTime) * 1000 : 0
 

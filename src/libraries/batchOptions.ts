@@ -15,31 +15,13 @@ export interface BatchOptions {
   /** Milliseconds between HWGW operations within a batch. */
   batchDelay: number
   /**
-   * Which worker's core count sizes the weaken/grow threads. The game applies the *running* host's
-   * cores, so "primary" (nodes[0], the old behaviour) under-sizes the work a 1-core cloud server
-   * does; "weakest" uses the minimum across the batch nodes, which holds on any host.
-   */
-  coreSizing: CoreSizing
-  /**
-   * Price a batch by the money its floored hack threads can actually take
-   * (`hackThreads × hackPercent × moneyMax`) instead of `moneyMax × (1 - threshold)`, which claims
-   * up to one thread's worth more than the batch can steal.
-   */
-  scoreThreadFloor: boolean
-  /**
-   * Prep dry run: apply the grow chunks one after another, each fortifying before the next lands,
-   * the way `processSingleServerGrowth` does, instead of one multiplier at the starting security.
-   */
-  prepGrowRamp: boolean
-  /**
-   * How the thread counts meet the hosts that run them. "ram" (the old behaviour) computes one count
-   * for the whole farm and places ops by free RAM; "perHost" rescales each grow/weaken op by the
-   * cores of the host it lands on, which is what the game actually applies. Hack is never rescaled.
+   * How the thread counts meet the hosts that run them. "ram" computes one count for the whole farm
+   * and places ops by free RAM; "perHost" rescales each grow/weaken op by the cores of the host it
+   * lands on, which is what the game actually applies. Hack is never rescaled.
    */
   threadPlacement: ThreadPlacement
 }
 
-export type CoreSizing = "primary" | "weakest"
 export type ThreadPlacement = "ram" | "perHost"
 
 export const DEFAULT_HOME_RESERVE_GB = 150
@@ -58,9 +40,6 @@ export const DEFAULT_BATCH_OPTIONS: BatchOptions = {
   maxParallelBatches: DEFAULT_MAX_PARALLEL_BATCHES,
   prepParallelRamFraction: DEFAULT_PREP_PARALLEL_RAM_FRACTION,
   batchDelay: DEFAULT_BATCH_DELAY_MS,
-  coreSizing: "primary",
-  scoreThreadFloor: false,
-  prepGrowRamp: false,
   threadPlacement: "ram",
 }
 

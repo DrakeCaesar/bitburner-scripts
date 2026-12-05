@@ -185,7 +185,7 @@ one command that serves them all** — it starts the Vite dev server (`http://lo
 |------|------|-------|
 | Stock trader benchmark | `bench/stock/stockTraderViz.html` | imports `stockBenchCore.ts`, module workers |
 | Darknet solver benches | `bench/koth/kingOfTheHillViz.html` | two tabs: KingOfTheHill profiles (`kingOfTheHillCore.ts`) and All solvers (`bench/dnet/allSolversTab.ts`); module workers |
-| Batch (HWGW) simulator | `bench/batch/batchSimViz.html` | imports `batchSimCore.ts`, module workers, one checkbox per model fix |
+| Batch (HWGW) simulator | `bench/batch/batchSimViz.html` | imports `batchSimCore.ts`, module workers, A/B of the two thread placements |
 | IPvGO engine bench | `ipvgo-engine/web/bench.html` (also `/bench`) | `/api` + `/health` proxied to the backend it starts |
 
 How the pages stay current while you edit them: every page is served through Vite, so the injected
@@ -417,7 +417,8 @@ Under churn (`--disconnect 0.005 --loss 0.1 --stagger 10`) the 60x40 labyrinth t
 and the driver; the CLI (`pnpm run test:batch`, `batchSim.mjs`) prints, per target, the numbers
 `batch.ts` shows in its *Results* tab — predicted vs simulated cycle time, hack income, and the target's
 money/security when the cycle ends — and the page (`batchSimViz.html`, served by `pnpm run tools`) draws
-the same run as money and security over time, with one checkbox per model fix.
+the same run as money and security over time. The section below records what the bench found and fixed;
+it is also the regression test for those fixes (`--strict`).
 
 The model is a port of the game (`Hacking.ts`, `Server/formulas/grow.ts`, `ServerHelpers.ts`
 `numCycleForGrowthCorrected` / `getWeakenEffect`, the `Server` constructor's `moneyMax = 25x` and
@@ -450,126 +451,85 @@ together; `--farm-min-ram <GB>` (default 64) drops hosts too small to be useful.
 The floor is not cosmetic. `calculateBatchThreads` refuses a threshold unless the whole batch's four
 operations fit inside the *smallest* node's free RAM, so a pool that still contains n00dles (4 GB)
 throws "cannot find a hack threshold" — the honest outcome of nuking everything, and the reason the
-script's `workers: "auto"` only picks the nuked pool when it beats the purchased one. The core counts
-matter as expected: `purchased` measures 32 deviations unfixed and 6 with `coreSizing`, `world` 10 → 0
-with all three, `both` 19 → 1. That last one is not a core or prep issue — with only 2 hack threads per
-batch, the per-batch recomputation against predicted XP growth drops most batches to 1 thread, so the
-predicted income is 28% high. Tiny batches amplify the level-up effect; see the note below.
+script's `workers: "auto"` only picks the nuked pool when it beats the purchased one. On a nuked farm the
+smallest node therefore caps the batch size, so the batches come out thin (a few hack threads) and the
+income is dominated by how honestly each batch is priced — which is why the world farm is the sharpest
+test of the accounting fix. Every farm holds 0 deviations now; before the fixes it was 32 (purchased),
+10 (world) and 19 (both).
 
 Two kinds of check, reported per scenario: **pipeline** checks fail the run (they mean the simulation and
 the batch code disagree — a refused `exec`, no batch fitting, a cycle that overruns the prediction beyond
 the collector's poll interval, or income that never reaches the port), **model** checks say a prediction
 did not hold and are informational unless `--strict` is passed.
 
-**Three fixes, one `BatchOptions` field each.** The simulator found three places where the scripts'
-prediction does not survive the game's formulas. They ship as options that default to the old behaviour,
-so the page and the CLI can run either way (`--fix-cores`, `--fix-floor`, `--fix-prep-ramp`, `--fix-all`;
-the page has a checkbox each):
+**What the bench found, and what the pipeline does now.** The simulator was built to answer one
+question: does `batch.ts`'s prediction survive the game's formulas? It did not, in three places, and all
+three are now simply how the pipeline works — no option, no legacy branch:
 
-| Option | Fix | What was wrong |
+| Fix | Where | What was wrong |
 |---|---|---|
-| `coreSizing: "weakest"` | `getThreadMathCores` (`ramUtils.ts`) | `batch.ts` and `prepareServerMultiNode` sized weaken/grow threads with `nodes[0]`'s cores, but the game scales both by the *running* host's cores and batches are placed by RAM alone: on a 1-core cloud server a weaken thread removes 0.05 instead of 0.0719 and a grow thread gets 1/1.4375 of the growth log the count assumed. Every batch leaks a little security and money, and the leak compounds with the batch count. |
-| `scoreThreadFloor: true` | `calculateBatchSteal` (`batchCalculations.ts`) | `moneyPerBatch = moneyMax x (1 - threshold)` ignores that `calculateHackThreads` floors, so a batch claims up to one thread's worth more than it steals — up to 10% at high thresholds (steal little), and a threshold that leaves 0 hack threads predicts money it cannot take at all. |
-| `prepGrowRamp: true` | `prepareServerMultiNode` dry run | It applied every grow at the iteration's *starting* security with one multiplier, while in the game the grows land one after another and each fortifies the server before the next (`processSingleServerGrowth`), so later threads grow against higher security. |
+| Size for the weakest worker | `getThreadMathCores` (`ramUtils.ts`) | The thread math used `nodes[0]`'s cores (home, usually the strongest), but the game scales weaken and grow by the cores of the host that *runs* the op, and batches are placed by RAM alone. On a 1-core cloud server a weaken thread removes 0.05 instead of 0.0719 and a grow thread gets 1/1.4375 of the growth log the count assumed, so every batch leaked a little security and money and the leak compounded with the batch count. The math now uses `min(cores)`, which holds on every host; stronger hosts then over-deliver. |
+| Price each batch by its own hack threads | `calculateBatchSteal` (`batchCalculations.ts`), `executeBatches` | `moneyPerBatch = moneyMax x (1 - threshold)` ignores that `calculateHackThreads` floors, so a batch claimed up to one thread's worth more than it steals — 10% at high thresholds, and a threshold that floors to zero hack threads claimed money it could not take at all. Worse, the cycle's income was priced at the *first* batch's thread count, while `executeBatches` recomputes each batch against predicted XP growth and later batches need fewer threads. `executeBatches` now returns `predictedHackIncome`: the sum of `calculateBatchSteal` over the batches it placed, each with its own count. |
+| Ramp the prep grow | `prepareServerMultiNode` dry run | It applied every grow at the iteration's *starting* security with one multiplier; in the game the grows land one after another and each fortifies the server before the next (`processSingleServerGrowth`), so later threads grow against higher security and against their own host's cores. |
 
-Measured on the default farm (an 8-core home and 1-core purchased servers, the realistic case), reported
-as the model checks' deviation count:
+Measured on the default farm (8-core home, 1-core purchased nodes) as model-check deviations, before and
+after:
 
-| Configuration | Deviations | What it looks like |
+| | Deviations | What it looked like |
 |---|---:|---|
-| none (the old behaviour) | 32 | every target ends short and the prep estimate is 70.0s against 128.8s |
-| `scoreThreadFloor` only | 29 | the income prediction becomes reachable, the target still decays |
-| `prepGrowRamp` only | 32 | prep 70.0s -> 119.8s estimated, first-iteration money drift -7.68m -> +1.9k; the cycle is unchanged |
-| `coreSizing` only | 6 | every target returns to `100.000%` money and `+0.0000` security; the remaining deviations are the threshold floor |
-| all three | 0 | every prediction holds, prep estimated at 70.0s and 70.0s actual |
+| the old pipeline | 32 | every target ended short (88.88% money, +0.4385 security on joesguns) and prep was estimated at 70.0s against 128.8s |
+| now | 0 | 100.000% money, +0.0000 security, prep 70.0s against 70.0s |
 
-**A fourth toggle that is not a fix: `threadPlacement: "perHost"`.** The three above change what the
-script *predicts*. This one changes what it *does*: instead of computing one thread count for the farm
-and placing ops by free RAM, it rescales each grow/weaken op to the cores of the host it lands on
-(`threadsForHost`, `ceil(threads x coreBonus(ref) / coreBonus(host))`). Grow and weaken are both linear in
+The threshold the search picks moved with the fix too (93.40% versus 86.76% on `joesguns --prep`),
+because pricing the batch honestly changes which threshold wins: the fixed run runs fewer, cheaper
+batches, but it starts the next cycle prepped instead of re-prepping. Deviations are 0 on all three farms
+in the *Page* table below, which makes `pnpm run test:batch --strict` a usable regression gate.
+
+**The one strategy left: `threadPlacement`.** Sizing for the weakest worker is safe but pessimistic: an
+op that lands on home does 1.4375x what its thread count assumes, so the farm carries surplus threads.
+`threadPlacement: "perHost"` rescales each grow/weaken op to the cores of the host that runs it
+(`threadsForHost`, `ceil(threads x coreBonus(ref) / coreBonus(host))`). Both effects are linear in
 `threads x coreBonus`, so the rescale reproduces the planned effect up to rounding, and `hack` is never
-touched because `calculatePercentMoneyHacked` has no cores term. It is the exact version of what
-`coreSizing: "weakest"` approximates: no wasted threads on strong hosts, no shortfall on weak ones.
+touched — `calculatePercentMoneyHacked` has no cores term. It is opt-in (default `"ram"`) because it is a
+different way of running the same plan, not a correction.
 
-| Farm | none | `perHost` | `coreSizing` | all three | all three + `perHost` |
-|---|---:|---:|---:|---:|---:|
-| purchased (home 8c + 1c nodes) | 32 | 4 | 6 | 0 | 0 |
-| nuked world (cores 2-12) | 10 | 10 | 10 | 0 | 0 |
-| both | 19 | 10 | 10 | 0 | 0 |
-
-`perHost` alone ends every scenario at `100.000%` money **and** `+0.0000` security: 4 deviations on the
-purchased farm, all of them the threshold floor, against 6 for `coreSizing` and 32 unfixed.
-
-Getting there needed one non-obvious piece: grow is only *partly* core-scaled. Its money effect scales
+Getting it exact needed one non-obvious piece: grow is only *partly* core-scaled. Its money effect scales
 with the runner's cores, but its security cost is per thread — `growthAnalyzeSecurity` is
 `2 x ServerFortifyAmount x threads` with no cores term
 ([NetscriptFunctions.ts](../bitburner-src/src/NetscriptFunctions.ts)) — so a grow rescaled up for a weak
-host adds more security than the plan counted, and `wkn2` sized from the *planned* grow count cannot
-clear it (0.073-0.157 left over on four scenarios). The packer therefore re-derives the batch's last
-weaken from the grow it actually placed: `wkn2ThreadsForGrow` re-runs the same
-`wkn2ServerInstance` + `calculateWeakThreads` pair the plan uses, with the host's real grow count, and
-then scales *that* to the wkn2's own host. Hack needs no such pairing — its fortify and its steal are
-both per thread.
+host adds more security than the plan counted, and a `wkn2` sized from the *planned* count cannot clear
+it (0.073-0.157 left over on four of ten scenarios). The packer places a batch's ops in order, so it
+records the count the grow was actually given and re-derives that batch's last weaken from it
+(`BatchPlacement.wkn2ThreadsForGrow`, which re-runs the same `wkn2ServerInstance` +
+`calculateWeakThreads` pair the plan uses). Hack needs no such pairing: its fortify and its steal are both
+per thread.
 
-The flag stops at batch execution: `prepareServerMultiNode` still sizes and splits prep for reference
-cores, because applying the rescale there without the same pairing made the estimate worse
-(`silver-helix --prep`: 223.8s predicted / 509s actual, against 223.8/362.1 unscaled). Prep is already
-exact with `prepGrowRamp`.
-
-On the world farm the toggle makes no difference at all: the whole batch must fit the smallest node
-(64 GB), so the batches are small enough that the `weakenSecurityTopUp`/`growThreadsTopUp` slack absorbs
-the leak, and the only remaining deviations are the threshold floor.
-
-Before and after on the same farm (`--target joesguns --level 200 --prep`): without the fixes the cycle
-predicts 94.91m of income and banks 80.03m, ending at 88.88% money and `+0.4385` security, and prep is
-estimated at 70.0s against 128.8s; with all three it predicts 57.90m and banks 56.49m with 7 of 7 hacks
-landing, ends at 100.00% money and `+0.0000`, and prep is 70.0s against 70.0s. The threshold the search
-picks differs too (93.40% versus 86.76%), because pricing the batch honestly changes which threshold wins
-— the fixed run runs fewer, cheaper batches, but it starts the next cycle prepped instead of re-prepping.
-
-The prep estimate needed both of its fixes: with `prepGrowRamp` alone the first iteration's money lands
-within 2k of the estimate but the weaken still under-delivers on a 1-core node, which is what the extra
-9s of the 119.8s estimate come from.
+The strategy stops at batch execution: `prepareServerMultiNode` still sizes and splits prep once, because
+applying the rescale there without the same pairing made the estimate *worse* (`silver-helix --prep`:
+223.8s predicted / 509s actual, against 223.8/362.1 unscaled), and prep is already exact.
 
 One thing the bench reports rather than fixes: a failed hack (`hackChance` is `(100 - security)/100` at
 best, so it never reaches 1) skips its batch's income. It is normalised out of the income checks and
 shown per scenario.
 
-The other thing it used to report is now priced: `executeBatches` recomputes every batch's hack threads
-against the *predicted* player XP growth, so later batches take fewer threads than the first — tens of
-percent on a thin batch of one or two. `executeBatches` now returns `predictedHackIncome`, the sum of
-`calculateBatchSteal` over the batches it actually placed, each with its own thread count, and that is
-what `batch.ts` puts in its Results tab and what the bench compares against. With `scoreThreadFloor` off
-the sum is identical to the old `moneyPerBatch x completeBatches` (the per-batch steal is the constant
-`moneyMax x (1 - threshold)`), so in-game reporting does not change until the option is turned on; with
-it on, the ten-scenario run on the combined farm went from 1 deviation to 0.
-
 **Page.** `pnpm run tools` -> *Batch (HWGW) simulator*. The scenario and farm fields are the CLI's flags
-(including *Farm*, which switches the worker pool between purchased, nuked world and both);
-the three fix checkboxes decide which variants run — every run measures the baseline (no fixes), all
-three, each checked fix on its own, and the exact combination the checkboxes describe, in module workers.
-They are grouped on the page as *model fixes* (they make the prediction match the game) and *strategy*
-(`threadPlacement: perHost`, which changes the placement instead), so the table does not imply the
-strategy is a fourth bug. The prep ramp is the one fix with a precondition — it only changes the prep
-estimate, so ticking it turns *Prep first* on and unticking *Prep first* drops it again, which keeps
-"every ticked fix has a standalone row" true.
+(including *Farm*, which switches the worker pool between purchased, nuked world and both). The only
+control left under *Strategy* is *size each op for its host*, and every run measures both placements on
+the chosen farm in module workers.
 The charts are the target's money (share of moneyMax) and security over the cycle with one line per
-variant, drawn as steps because a server only moves when an operation lands; the x axis starts at the
+placement, drawn as steps because a server only moves when an operation lands; the x axis starts at the
 first operation, since a HWGW cycle waits out the whole weaken time and then lands inside a few hundred
 milliseconds. Both y axes are computed from every variant, not just the drawn ones, so switching a line
 off never rescales the picture, and a degenerate range keeps a floor under its span so a target that
 never moves is a visible flat line rather than a blank chart. One table under both charts doubles as the
 legend (the swatch sits in the variant cell, next to its name): a row toggles that line in both charts,
-the last visible line cannot be switched off, and `use` loads the row's combination into the checkboxes.
-The money chart is the demo: with the fixes the sawtooth returns to the dashed `moneyMax` line every
-batch, without them it walks downwards and the security line climbs.
+the last visible line cannot be switched off, and `use` loads that placement into the checkbox.
 
-Series colours are fixed per variant so a line keeps its hue whatever else runs: baseline grey
-`#5f5f5f`, all three white `#ffffff` — drawn last, so the fully-fixed run is always the line on top —
-and the three single fixes on a blue/orange/green triad (cores `#4c9df0`, floor `#ff9e4a`, prep ramp
-`#3ddc84`) because blue against violet did not separate at a 2px stroke. A ticked combination that is
-none of those gets pink `#f472b6`. Lines are stacked by a `rank` on the variant (baseline 0, single
-fixes 1, selection 2, all three 3) rather than by their order in the table.
+Both lines now return to the dashed `moneyMax` line every batch and hold the dashed `minDifficulty` —
+that is the whole point of the fixes, and a run where either sawtooth walks downwards is a regression.
+
+Series colours: RAM placement grey `#5f5f5f`, per-host placement white `#ffffff` (drawn last, so it is
+the line on top). Lines are stacked by a `rank` on the variant rather than by their order in the table.
 
 ### Special considerations
 

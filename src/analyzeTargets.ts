@@ -35,7 +35,7 @@ export async function main(ns: NS) {
     return sum + getEffectiveMaxRam(ns, node)
   }, 0)
   const nodeRamLimit = Math.min(...nodes.map((node: string) => getEffectiveMaxRam(ns, node)))
-  const myCores = getThreadMathCores(ns, nodes, options)
+  const myCores = getThreadMathCores(ns, nodes)
   const batchDelay = 50
 
   // Use the imported function to analyze servers
