@@ -209,12 +209,19 @@ that exists outside the repo, since it needs the native engine).
 
 **Both dev servers start with the editor.** `.vscode/tasks.json` has two `runOn: folderOpen` tasks,
 `tools` (`pnpm run tools`, the page above) and `dev` (`pnpm run dev`, viteburner's file sync — connect
-Bitburner's Remote API to port 12525). VS Code only runs them in a trusted workspace and normally asks
-once per workspace; `task.allowAutomaticTasks` in `bitburner-scripts.code-workspace` answers that up
-front, so opening the `.code-workspace` never prompts while opening the bare folder does. They are not
-`isBackground` tasks: a dev server never exits, so there is nothing to wait for and no problem matcher
-could call it ready — each keeps its own terminal (`reveal: silent`, so they do not steal focus) until
-ctrl-c. The two coexist: `tools` owns 5173 and the 3010 backend, viteburner only listens on 12525.
+Bitburner's Remote API to port 12525). They are not `isBackground` tasks: a dev server never exits, so
+there is nothing to wait for and no problem matcher could call it ready — each keeps its own terminal
+(`reveal: silent`, so they do not steal focus) until ctrl-c. The two coexist: `tools` owns 5173 and the
+3010 backend, viteburner only listens on 12525.
+
+What actually permits them to run is `"task.allowAutomaticTasks": "on"` in **user** settings
+(`%APPDATA%/Code/User/settings.json`, `Preferences: Open User Settings (JSON)`). VS Code declares that
+setting `scope: APPLICATION`, so a workspace or folder file cannot set it — putting it in
+`bitburner-scripts.code-workspace` or `.vscode/settings.json` is silently ignored. Without it, VS Code
+prompts once per workspace and stores `task.hasPromptedForAutomaticTasks.v2`; answering anything but
+*Allow*, or dismissing the notification, declines for good and it never asks again. The same choice is
+reachable from `Tasks: Manage Automatic Tasks`, which writes that user setting. A running window does
+not pick the change up, so reload the window after setting it.
 
 #### Shared UI kit (`webui/`)
 

@@ -1,8 +1,8 @@
 {
   // Both dev servers start when the folder is opened (see docs/AGENTS.md, "HTML tools index").
-  // VS Code only runs automatic tasks in a trusted workspace; the allow prompt is turned off by
-  // `task.allowAutomaticTasks` in bitburner-scripts.code-workspace, so opening the bare folder asks
-  // once and opening the workspace file does not ask at all.
+  // What lets them run is `task.allowAutomaticTasks: "on"` in *user* settings: VS Code declares that
+  // setting APPLICATION-scoped, so a workspace or folder file cannot set it. Without it VS Code asks
+  // once, and answering anything but "Allow" (or dismissing the prompt) declines for good.
   // Run either task by hand from Terminal > Run Task, or ctrl-c it in its terminal.
   "version": "2.0.0",
   "tasks": [
