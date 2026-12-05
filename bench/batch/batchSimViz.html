@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Batch (HWGW) simulator</title>
+    <title>Batch simulator (HWGW / HGW)</title>
     <link rel="stylesheet" href="../../webui/toolUi.css" />
     <style>
       /* Page-specific layout only; the shared kit (webui/toolUi.css) carries the shell. */
@@ -67,7 +67,7 @@
   </head>
   <body>
     <header>
-      <h1>Batch (HWGW) simulator</h1>
+      <h1>Batch simulator (HWGW / HGW)</h1>
       <span class="sub">
         The shipped batch pipeline (src/libraries/batchExecution.ts) against a simulated server farm built from the
         game's own formulas. Every number on this page is predicted -> simulated, the way batch.ts prints its Results
@@ -151,6 +151,13 @@
         <div class="fields">
           <label
             class="field"
+            title="batchStrategy. Off: HWGW — hack, weaken, grow, weaken, four delays wide, the first weaken cleaning up after the hack before the grow lands. On: HGW — hack, grow, one weaken that removes both increases: one operation fewer per batch and a three-delay cycle, but the grow runs while the hack's security is still up, so it needs more threads."
+          >
+            <span>HGW batches (one weaken)</span>
+            <span class="fieldToggle"><input id="fixHgw" type="checkbox" data-checked="0" /></span>
+          </label>
+          <label
+            class="field"
             title="threadPlacement. The thread math sizes for the weakest worker, because the game scales grow and weaken by the cores of the host that runs the op. Off: one count for the whole farm, placed by free RAM, so a stronger host over-delivers and a weaker one is covered. On: each grow/weaken op is rescaled to the cores of the host it lands on — exact up to rounding, because both effects are linear in threads x coreBonus, and hack is never rescaled."
           >
             <span>size each op for its host</span>
@@ -162,10 +169,11 @@
           <button id="resetBtn" class="ghost">Reset to defaults</button>
         </div>
         <div class="hint">
-          Every run measures both placements on the farm above. In the results table, click a row to hide or show its
-          line in both charts, or use to load that placement. The three model fixes the bench found — sizing for the
-          weakest worker, pricing each batch by its own hack threads, and the prep grow ramp — are now how the pipeline
-          works, so there is nothing left to switch off.
+          Every run measures all four combinations of the two choices on the farm above. In the results table, click a
+          row to hide or show its line in both charts, or use to highlight that combination. The three model fixes the
+          bench found — sizing for the weakest worker, pricing each batch by its own hack threads, and the prep grow
+          ramp — are now how the pipeline works, so the two strategy choices above only change the plan's shape and
+          where its ops run, not whether the predictions hold.
         </div>
       </section>
 
@@ -185,7 +193,7 @@
               <tr>
                 <th>variant</th>
                 <th>left</th>
-                <th>threads h/w1/g/w2</th>
+                <th title="hack / wkn / grow, plus wkn2 for HWGW">threads h/w/g(+/w2)</th>
                 <th>batches</th>
                 <th>cycle</th>
                 <th>income</th>

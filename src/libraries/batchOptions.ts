@@ -12,8 +12,15 @@ export interface BatchOptions {
   maxParallelBatches: number
   /** Max fraction of total prep RAM used when adding parallel prep targets. */
   prepParallelRamFraction: number
-  /** Milliseconds between HWGW operations within a batch. */
+  /** Milliseconds between the operations of a batch. */
   batchDelay: number
+  /**
+   * Batch shape. "hwgw" is hack, weaken, grow, weaken: the first weaken cleans up after the hack
+   * before the grow lands, and the cycle is four delays wide. "hgw" is hack, grow, and one weaken
+   * that covers both — one operation fewer per batch and a three-delay cycle, at the cost of running
+   * the grow while the hack's security is still up.
+   */
+  batchStrategy: BatchStrategy
   /**
    * How the thread counts meet the hosts that run them. "ram" computes one count for the whole farm
    * and places ops by free RAM; "perHost" rescales each grow/weaken op by the cores of the host it
@@ -22,6 +29,7 @@ export interface BatchOptions {
   threadPlacement: ThreadPlacement
 }
 
+export type BatchStrategy = "hwgw" | "hgw"
 export type ThreadPlacement = "ram" | "perHost"
 
 export const DEFAULT_HOME_RESERVE_GB = 150
@@ -40,7 +48,8 @@ export const DEFAULT_BATCH_OPTIONS: BatchOptions = {
   maxParallelBatches: DEFAULT_MAX_PARALLEL_BATCHES,
   prepParallelRamFraction: DEFAULT_PREP_PARALLEL_RAM_FRACTION,
   batchDelay: DEFAULT_BATCH_DELAY_MS,
-  threadPlacement: "ram",
+  batchStrategy: "hgw",
+  threadPlacement: "perHost",
 }
 
 export function resolveBatchOptions(partial?: Partial<BatchOptions>): BatchOptions {

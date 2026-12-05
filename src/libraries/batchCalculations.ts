@@ -105,6 +105,25 @@ export function wkn1ServerInstance(server: Server, player: Player, hackThreads: 
   return { server: serverCopy, player }
 }
 
+/**
+ * HGW: one weaken removes the hack's and the grow's security together, so it is sized against both.
+ */
+export function wknServerInstance(
+  server: Server,
+  player: Player,
+  hackThreads: number,
+  growThreads: number,
+  ns: NS,
+  myCores: number
+) {
+  const serverCopy = { ...server }
+  serverCopy.hackDifficulty =
+    serverCopy.minDifficulty! +
+    ns.hackAnalyzeSecurity(hackThreads, undefined) +
+    ns.growthAnalyzeSecurity(growThreads, undefined, myCores)
+  return { server: serverCopy, player }
+}
+
 export function growServerInstance(server: Server, player: Player, hackThreshold: number) {
   const serverCopy = { ...server }
   serverCopy.moneyAvailable = serverCopy.moneyMax! * hackThreshold

@@ -12,8 +12,9 @@ import {
   updatePlayerWithKahanXp,
   wkn1ServerInstance,
   wkn2ServerInstance,
+  wknServerInstance,
 } from "./batchCalculations.js"
-import { DEFAULT_BATCH_OPTIONS, type BatchOptions } from "./batchOptions.js"
+import { DEFAULT_BATCH_OPTIONS, type BatchOptions, type BatchStrategy } from "./batchOptions.js"
 import { getEffectiveMaxRam } from "./ramUtils.js"
 import type { LogFn } from "./logFn.js"
 import { distributeBatchesAcrossNodes, type BatchOperation } from "./serverManagement.js"
@@ -161,37 +162,50 @@ export function calculateBatchThreads(ns: NS, config: BatchConfig) {
   // Try progressively higher thresholds (steal less money) until operations fit in nodeRamLimit
   let actualThreshold = hackThreshold
   const maxIterations = 1000 // Prevent infinite loops
+  const hgw = options.batchStrategy === "hgw"
 
   for (let i = 0; i < maxIterations; i++) {
     const { server: hackServer, player: hackPlayer } = hackServerInstance(server, player)
     const hackThreads = calculateHackThreads(hackServer, hackPlayer, moneyMax, actualThreshold, ns)
+    const hackSec = ns.hackAnalyzeSecurity(hackThreads, undefined)
 
-    const { server: wkn1Server, player: wkn1Player } = wkn1ServerInstance(server, player, hackThreads, ns)
-    const wkn1Threads = calculateWeakThreads(wkn1Server, wkn1Player, myCores, options)
-
+    // HGW grows while the hack's security is still up, so the grow needs more threads for the same
+    // money. HWGW's first weaken has already cleaned up by the time its grow lands.
     const { server: growServer, player: growPlayer } = growServerInstance(server, player, actualThreshold)
+    if (hgw) growServer.hackDifficulty = growServer.minDifficulty! + hackSec
     const growThreads = calculateGrowThreads(growServer, growPlayer, moneyMax, myCores, ns, options)
 
-    const { server: wkn2Server, player: wkn2Player } = wkn2ServerInstance(server, player, growThreads, ns, myCores)
-    const wkn2Threads = calculateWeakThreads(wkn2Server, wkn2Player, myCores, options)
-
-    const hackServerRam = hackScriptRam * hackThreads
-    const wkn1ServerRam = weakenScriptRam * wkn1Threads
-    const growServerRam = growScriptRam * growThreads
-    const wkn2ServerRam = weakenScriptRam * wkn2Threads
-
-    const maxOperationRam = hackServerRam + wkn1ServerRam + growServerRam + wkn2ServerRam
-    // const maxOperationRam = Math.max(hackServerRam, wkn1ServerRam, growServerRam, wkn2ServerRam)
-    // Check if all operations fit in the smallest node
-    if (maxOperationRam <= nodeRamLimit) {
-      const totalBatchRam = hackServerRam + wkn1ServerRam + growServerRam + wkn2ServerRam
-      return {
+    if (hgw) {
+      const { server: wknServer, player: wknPlayer } = wknServerInstance(
+        server,
+        player,
         hackThreads,
-        wkn1Threads,
         growThreads,
-        wkn2Threads,
-        totalBatchRam,
-        actualThreshold,
+        ns,
+        myCores
+      )
+      const wknThreads = calculateWeakThreads(wknServer, wknPlayer, myCores, options)
+      const totalBatchRam = hackScriptRam * hackThreads + growScriptRam * growThreads + weakenScriptRam * wknThreads
+
+      if (totalBatchRam <= nodeRamLimit) {
+        return { hackThreads, wkn1Threads: 0, growThreads, wkn2Threads: 0, wknThreads, totalBatchRam, actualThreshold }
+      }
+    } else {
+      const { server: wkn1Server, player: wkn1Player } = wkn1ServerInstance(server, player, hackThreads, ns)
+      const wkn1Threads = calculateWeakThreads(wkn1Server, wkn1Player, myCores, options)
+
+      const { server: wkn2Server, player: wkn2Player } = wkn2ServerInstance(server, player, growThreads, ns, myCores)
+      const wkn2Threads = calculateWeakThreads(wkn2Server, wkn2Player, myCores, options)
+
+      const totalBatchRam =
+        hackScriptRam * hackThreads +
+        weakenScriptRam * wkn1Threads +
+        growScriptRam * growThreads +
+        weakenScriptRam * wkn2Threads
+
+      // Check if all operations fit in the smallest node
+      if (totalBatchRam <= nodeRamLimit) {
+        return { hackThreads, wkn1Threads, growThreads, wkn2Threads, wknThreads: 0, totalBatchRam, actualThreshold }
       }
     }
 
@@ -207,33 +221,83 @@ export function calculateBatchThreads(ns: NS, config: BatchConfig) {
   )
 }
 
-export function calculateBatchTimings(ns: NS, server: Server, player: Player, batchDelay: number) {
+export interface BatchTimings {
+  weakenTime: number
+  hackTime: number
+  growTime: number
+  /** Operations per batch: 4 for HWGW, 3 for HGW. */
+  operationsPerBatch: number
+  hackAdditionalMsec: number
+  growAdditionalMsec: number
+  /** HWGW: the weaken that lands right after the hack, and the one after the grow. */
+  wkn1AdditionalMsec: number
+  wkn2AdditionalMsec: number
+  /** HGW: the single weaken, landing after the grow. */
+  wknAdditionalMsec: number
+  effectiveBatchDelay: number
+}
+
+/**
+ * Landing order and spacing. HWGW is hack, weaken, grow, weaken — four slots, so the first weaken
+ * cleans up after the hack before the grow lands and the second cleans up after the grow. HGW is
+ * hack, grow, weaken — three slots, the single weaken removing both increases at once.
+ */
+export function calculateBatchTimings(
+  ns: NS,
+  server: Server,
+  player: Player,
+  batchDelay: number,
+  strategy: BatchStrategy = "hwgw"
+): BatchTimings {
   const weakenTime = ns.formulas.hacking.weakenTime(server, player)
   const hackTime = ns.formulas.hacking.hackTime(server, player)
   const growTime = ns.formulas.hacking.growTime(server, player)
+  const operationsPerBatch = strategy === "hgw" ? 3 : 4
 
-  // Adjust batch delay if it's too large for the weaken time
-  // We need at least 4 * batchDelay for all operations to fit
-  const minWeakenTime = 4 * batchDelay
-  const effectiveBatchDelay = weakenTime < minWeakenTime ? Math.floor(weakenTime / 5) : batchDelay
+  // Adjust batch delay if it is too large for the weaken time: the batch needs one delay per
+  // operation, plus the trailing slack the collector relies on.
+  const minWeakenTime = operationsPerBatch * batchDelay
+  const effectiveBatchDelay =
+    weakenTime < minWeakenTime ? Math.floor(weakenTime / (operationsPerBatch + 1)) : batchDelay
 
-  // Calculate additional delays to ensure proper timing
-  // Operations should finish in order: Hack -> Weaken1 -> Grow -> Weaken2
   const hackAdditionalMsec = Math.max(0, weakenTime - effectiveBatchDelay - hackTime)
-  const wkn1AdditionalMsec = 0
-  const growAdditionalMsec = Math.max(0, weakenTime + effectiveBatchDelay - growTime)
-  const wkn2AdditionalMsec = 2 * effectiveBatchDelay
 
+  if (strategy === "hgw") {
+    // hack -> grow -> weaken, one delay apart, the weaken last because it is the longest op.
+    return {
+      weakenTime,
+      hackTime,
+      growTime,
+      operationsPerBatch,
+      hackAdditionalMsec,
+      growAdditionalMsec: Math.max(0, weakenTime - growTime),
+      wkn1AdditionalMsec: 0,
+      wkn2AdditionalMsec: 0,
+      wknAdditionalMsec: effectiveBatchDelay,
+      effectiveBatchDelay,
+    }
+  }
+
+  // hack -> weaken1 -> grow -> weaken2, one delay apart.
   return {
     weakenTime,
     hackTime,
     growTime,
+    operationsPerBatch,
     hackAdditionalMsec,
-    wkn1AdditionalMsec,
-    growAdditionalMsec,
-    wkn2AdditionalMsec,
+    growAdditionalMsec: Math.max(0, weakenTime + effectiveBatchDelay - growTime),
+    wkn1AdditionalMsec: 0,
+    wkn2AdditionalMsec: 2 * effectiveBatchDelay,
+    wknAdditionalMsec: 0,
     effectiveBatchDelay,
   }
+}
+
+/** When the last operation of a cycle lands, relative to the first batch's start. */
+export function predictCycleTime(timings: BatchTimings, batches: number): number {
+  const lastLanding = timings.weakenTime + (timings.operationsPerBatch - 2) * timings.effectiveBatchDelay
+  const lastBatchOffset = Math.max(0, batches - 1) * timings.operationsPerBatch * timings.effectiveBatchDelay
+  return lastLanding + lastBatchOffset
 }
 
 export interface BatchExecutionResult {
@@ -273,8 +337,9 @@ export async function executeBatches(
   } = config
   const log = logMessage ?? (() => {})
   const { totalBatchRam, actualThreshold } = threads
-  const { hackAdditionalMsec, wkn1AdditionalMsec, growAdditionalMsec, wkn2AdditionalMsec, effectiveBatchDelay } =
-    timings
+  const { hackAdditionalMsec, wkn1AdditionalMsec, growAdditionalMsec, wkn2AdditionalMsec, wknAdditionalMsec } = timings
+  const { effectiveBatchDelay, operationsPerBatch } = timings
+  const hgw = options.batchStrategy === "hgw"
   const scripts = getBatchHackingScripts(debug)
 
   const maxBatches = capParallelBatches(Math.floor((totalMaxRam / totalBatchRam) * ramThreshold), options.maxParallelBatches)
@@ -301,7 +366,7 @@ export async function executeBatches(
   const batchSteals: number[] = []
 
   for (let batchCounter = 0; batchCounter < batches; batchCounter++) {
-    const batchOffset = batchCounter * effectiveBatchDelay * 4
+    const batchOffset = batchCounter * effectiveBatchDelay * operationsPerBatch
 
     // Calculate hack threads and XP with current player state (e.g., level 10)
     const { server: hackServer, player: hackPlayer } = hackServerInstance(server, currentPlayer)
@@ -313,44 +378,111 @@ export async function executeBatches(
 
     // Calculate weaken1 threads and XP with player state after hack (e.g., level 11)
     const { server: wkn1Server, player: wkn1Player } = wkn1ServerInstance(server, playerAfterHack, hackThreads, ns)
-    const wkn1Threads = calculateWeakThreads(wkn1Server, wkn1Player, myCores, options)
-    const wkn1Xp = calculateOperationXp(server, playerAfterHack, wkn1Threads, ns)
+    const wkn1Threads = hgw ? 0 : calculateWeakThreads(wkn1Server, wkn1Player, myCores, options)
+    const wkn1Xp = hgw ? 0 : calculateOperationXp(server, playerAfterHack, wkn1Threads, ns)
     xpKahan = kahanAdd(xpKahan, wkn1Xp)
     const playerAfterWkn1 = updatePlayerWithKahanXp(currentPlayer, xpKahan, ns)
 
-    // Calculate grow threads and XP with player state after weaken1 (e.g., level 12)
+    // Calculate grow threads and XP with player state after weaken1 (e.g., level 12). HGW has no
+    // first weaken, so the grow runs while the hack's security is still up.
     const { server: growServer, player: growPlayer } = growServerInstance(server, playerAfterWkn1, actualThreshold)
+    if (hgw) growServer.hackDifficulty = growServer.minDifficulty! + ns.hackAnalyzeSecurity(hackThreads, undefined)
     const growThreads = calculateGrowThreads(growServer, growPlayer, moneyMax, myCores, ns, options)
     const growXp = calculateOperationXp(server, playerAfterWkn1, growThreads, ns)
     xpKahan = kahanAdd(xpKahan, growXp)
     const playerAfterGrow = updatePlayerWithKahanXp(currentPlayer, xpKahan, ns)
 
-    // Calculate weaken2 threads and XP with player state after grow (e.g., level 13)
-    const { server: wkn2Server, player: wkn2Player } = wkn2ServerInstance(
-      server,
-      playerAfterGrow,
-      growThreads,
-      ns,
-      myCores
-    )
-    const wkn2Threads = calculateWeakThreads(wkn2Server, wkn2Player, myCores, options)
-    const wkn2Xp = calculateOperationXp(server, playerAfterGrow, wkn2Threads, ns)
+    // Calculate weaken2 threads and XP with player state after grow (e.g., level 13). HGW folds this
+    // and the first weaken into one op that removes both increases.
+    let wkn2Threads = 0
+    let wknThreads = 0
+    if (hgw) {
+      const { server: wknServer, player: wknPlayer } = wknServerInstance(
+        server,
+        playerAfterGrow,
+        hackThreads,
+        growThreads,
+        ns,
+        myCores
+      )
+      wknThreads = calculateWeakThreads(wknServer, wknPlayer, myCores, options)
+    } else {
+      const { server: wkn2Server, player: wkn2Player } = wkn2ServerInstance(
+        server,
+        playerAfterGrow,
+        growThreads,
+        ns,
+        myCores
+      )
+      wkn2Threads = calculateWeakThreads(wkn2Server, wkn2Player, myCores, options)
+    }
+    const finalWeakenThreads = hgw ? wknThreads : wkn2Threads
+    const wkn2Xp = calculateOperationXp(server, playerAfterGrow, finalWeakenThreads, ns)
     xpKahan = kahanAdd(xpKahan, wkn2Xp)
     const playerAfterWkn2 = updatePlayerWithKahanXp(currentPlayer, xpKahan, ns)
 
     currentPlayer = playerAfterWkn2
 
-    // Find nodes for each operation
-    // ns.tprint(
-    //   `Launching batch ${batchCounter + 1}/${batches}: H:${hackThreads} W1:${wkn1Threads} G:${growThreads} W2:${wkn2Threads} (Total RAM: ${totalBatchRam.toFixed(2)} GB)`
-    // )
-    // print nodes and their ram
-    // ns.tprint(`Nodes: ${nodes.map((n) => `${n} (${ns.getServerMaxRam(n)} GB)`).join(", ")}`)
-
     const hackTotalRam = hackThreads * hackScriptRam
     const wkn1TotalRam = wkn1Threads * weakenScriptRam
     const growTotalRam = growThreads * growScriptRam
-    const wkn2TotalRam = wkn2Threads * weakenScriptRam
+    const wkn2TotalRam = (hgw ? wknThreads : wkn2Threads) * weakenScriptRam
+
+    if (hgw) {
+      // hack -> grow -> weaken, and the weaken is the one that has to cover the grow's security.
+      allOperations.push(
+        {
+          ram: hackTotalRam,
+          ramPerThread: hackScriptRam,
+          scriptPath: scripts.hack,
+          args: [
+            target,
+            hackAdditionalMsec + batchOffset,
+            0,
+            playerAfterHack.skills.hacking,
+            playerAfterHack.exp.hacking,
+            ...(usePorts ? [BATCH_HACK_INCOME_PORT] : []),
+          ],
+          threads: hackThreads,
+          batchIndex: batchCounter,
+          coreSensitive: false,
+        },
+        {
+          ram: growTotalRam,
+          ramPerThread: growScriptRam,
+          scriptPath: scripts.grow,
+          args: [
+            target,
+            growAdditionalMsec + batchOffset,
+            0,
+            playerAfterGrow.skills.hacking,
+            playerAfterGrow.exp.hacking,
+          ],
+          threads: growThreads,
+          batchIndex: batchCounter,
+          coreSensitive: true,
+          isGrow: true,
+        },
+        {
+          ram: wkn2TotalRam,
+          ramPerThread: weakenScriptRam,
+          scriptPath: scripts.weaken,
+          args: [
+            target,
+            wknAdditionalMsec + batchOffset,
+            0,
+            playerAfterWkn2.skills.hacking,
+            playerAfterWkn2.exp.hacking,
+          ],
+          threads: wknThreads,
+          batchIndex: batchCounter,
+          coreSensitive: true,
+          // Covers the hack's and the grow's security, so it follows the grow's placed count.
+          coversGrow: true,
+        }
+      )
+      continue
+    }
 
     // Add all 4 operations for this batch to the operations array
     allOperations.push(
@@ -368,7 +500,6 @@ export async function executeBatches(
         ],
         threads: hackThreads,
         batchIndex: batchCounter,
-        step: 0,
         // hackPercent has no cores term, so only grow and weaken scale with the runner's cores
         coreSensitive: false,
       },
@@ -385,7 +516,6 @@ export async function executeBatches(
         ],
         threads: wkn1Threads,
         batchIndex: batchCounter,
-        step: 1,
         coreSensitive: true,
       },
       {
@@ -401,8 +531,8 @@ export async function executeBatches(
         ],
         threads: growThreads,
         batchIndex: batchCounter,
-        step: 2,
         coreSensitive: true,
+        isGrow: true,
       },
       {
         ram: wkn2TotalRam,
@@ -417,8 +547,8 @@ export async function executeBatches(
         ],
         threads: wkn2Threads,
         batchIndex: batchCounter,
-        step: 3,
         coreSensitive: true,
+        coversGrow: true,
       }
     )
   }
@@ -428,11 +558,15 @@ export async function executeBatches(
   const { assignments, completeBatches } = distributeBatchesAcrossNodes(ns, nodes, allOperations, {
     refCores: myCores,
     perHost: options.threadPlacement === "perHost",
+    operationsPerBatch,
     // Grow's security cost is per thread and not core-scaled, so a grow rescaled up for a weak host
-    // needs a correspondingly larger wkn2. Same sizing the plan uses, with the grow's real count.
-    wkn2ThreadsForGrow: (grownThreads) => {
-      const { server: grownServer, player: grownPlayer } = wkn2ServerInstance(server, player, grownThreads, ns, myCores)
-      return calculateWeakThreads(grownServer, grownPlayer, myCores, options)
+    // needs a correspondingly larger weaken. Same sizing the plan uses, with the grow's real count
+    // and — for HGW, where the single weaken also covers the hack — the batch's hack threads.
+    weakenThreadsForGrow: (grownThreads, hackThreadsOfBatch) => {
+      const sized = hgw
+        ? wknServerInstance(server, player, hackThreadsOfBatch, grownThreads, ns, myCores)
+        : wkn2ServerInstance(server, player, grownThreads, ns, myCores)
+      return calculateWeakThreads(sized.server, sized.player, myCores, options)
     },
   })
 
@@ -480,7 +614,7 @@ export async function executeBatches(
       : undefined
 
     if (usePorts) {
-      const batchIntervalMs = effectiveBatchDelay * 4
+      const batchIntervalMs = effectiveBatchDelay * operationsPerBatch
       actualHackIncome = await collectHackIncomeWhileBatchRuns(
         ns,
         expectedHackReports,

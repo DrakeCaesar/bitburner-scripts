@@ -228,10 +228,12 @@ export interface BatchOperation {
   args: (string | number | boolean)[]
   threads: number
   batchIndex: number
-  /** Which op of the batch: 0 hack, 1 wkn1, 2 grow, 3 wkn2. */
-  step: 0 | 1 | 2 | 3
   /** False for hack, whose effect does not depend on the runner's cores. */
   coreSensitive: boolean
+  /** This op is the batch's grow, so the packer records the count it was actually given. */
+  isGrow?: boolean
+  /** This weaken has to clean up after the grow, so it is resized from the grow's placed count. */
+  coversGrow?: boolean
 }
 
 /** How the packer should adapt thread counts to the host an op lands on. */
@@ -240,29 +242,32 @@ export interface BatchPlacement {
   refCores: number
   /** Rescale each core-sensitive op to the cores of the host that runs it. */
   perHost: boolean
+  /** Operations per batch: 4 for HWGW, 3 for HGW. */
+  operationsPerBatch?: number
   /**
-   * wkn2 threads (in reference cores) that clean up after a grow of `growThreads` on any host.
-   * Grow's money effect scales with the runner's cores but its security cost does not
-   * (`growthAnalyzeSecurity` is `2 x ServerFortifyAmount x threads`), so an op rescaled up for a weak
-   * host adds more security than the pair was planned for: wkn2 has to follow the grow's real count.
+   * Weaken threads (in reference cores) that clean up after a grow of `growThreads` on any host,
+   * given that batch's hack threads. Grow's money effect scales with the runner's cores but its
+   * security cost does not (`growthAnalyzeSecurity` is `2 x ServerFortifyAmount x threads`), so an
+   * op rescaled up for a weak host adds more security than the pair was planned for: the weaken has
+   * to follow the grow's real count.
    */
-  wkn2ThreadsForGrow?: (growThreads: number) => number
+  weakenThreadsForGrow?: (growThreads: number, hackThreads: number) => number
 }
 
 /**
  * Distributes batches across nodes using a greedy knapsack approach.
- * Fast O(n*m) algorithm that fits as many COMPLETE batches (sets of 4 operations) as possible.
+ * Fast O(n*m) algorithm that fits as many COMPLETE batches (sets of 4 or 3 operations) as possible.
  * If we can only fit partial batches, we exclude the incomplete set.
  *
  * This is a first-fit descending heuristic - fast but not guaranteed optimal.
  *
  * With `placement.perHost` the operation's thread count is rescaled to the cores of the host it is
  * being placed on: grow and weaken are linear in `threads x getCoreBonus(cores)`, so a count sized
- * for the reference host needs more threads on a weaker one to do the same work. The batch's last
- * weaken is re-derived from the grow's host thread count, because the security a grow adds is per
- * thread and not core-scaled. An op that does not fit at the rescaled size goes to the next host,
- * and if no host fits it the batch is trimmed — everything that runs then delivers exactly what was
- * planned.
+ * for the reference host needs more threads on a weaker one to do the same work. The weaken that
+ * covers the grow is re-derived from the grow's host thread count, because the security a grow adds
+ * is per thread and not core-scaled. An op that does not fit at the rescaled size goes to the next
+ * host, and if no host fits it the batch is trimmed — everything that runs then delivers exactly
+ * what was planned.
  */
 export function distributeBatchesAcrossNodes(
   ns: NS,
@@ -273,7 +278,7 @@ export function distributeBatchesAcrossNodes(
   assignments: Array<{ node: string; operation: BatchOperation }>
   completeBatches: number
 } {
-  const operationsPerBatch = 4
+  const operationsPerBatch = placement.operationsPerBatch ?? 4
 
   // Get available RAM for each node
   const nodeCapacity = nodes.map((node) => ({
@@ -287,8 +292,9 @@ export function distributeBatchesAcrossNodes(
 
   const assignments: Array<{ node: string; operation: BatchOperation }> = []
   let operationsFitted = 0
-  // Grow threads as the batch's grow actually ran them, so wkn2 can be sized against that count.
+  // What each batch's grow and hack actually ran, so the weaken that covers the grow can follow it.
   const growThreadsByBatch = new Map<number, number>()
+  const hackThreadsByBatch = new Map<number, number>()
 
   // Try to fit operations one by one
   for (const operation of allOperations) {
@@ -298,13 +304,15 @@ export function distributeBatchesAcrossNodes(
         placement.perHost && operation.coreSensitive
           ? threadsForHost(operation.threads, placement.refCores, node.cores)
           : operation.threads
-      // The last weaken cleans up after the grow that was actually placed, not the planned one.
+      // The weaken that covers the grow cleans up after the grow that was actually placed, not the
+      // planned one.
       let threads = scaled
-      if (operation.step === 3 && placement.wkn2ThreadsForGrow) {
+      if (operation.coversGrow && placement.weakenThreadsForGrow) {
         const grown = growThreadsByBatch.get(operation.batchIndex)
         if (grown !== undefined) {
-          const refWkn2 = placement.wkn2ThreadsForGrow(grown)
-          threads = placement.perHost ? threadsForHost(refWkn2, placement.refCores, node.cores) : refWkn2
+          const hackThreads = hackThreadsByBatch.get(operation.batchIndex) ?? 0
+          const refWeaken = placement.weakenThreadsForGrow(grown, hackThreads)
+          threads = placement.perHost ? threadsForHost(refWeaken, placement.refCores, node.cores) : refWeaken
         }
       }
       const ram = threads * operation.ramPerThread
@@ -313,7 +321,8 @@ export function distributeBatchesAcrossNodes(
         node.available -= ram
         assigned = true
         operationsFitted++
-        if (operation.step === 2) growThreadsByBatch.set(operation.batchIndex, threads)
+        if (operation.isGrow) growThreadsByBatch.set(operation.batchIndex, threads)
+        if (!operation.coreSensitive) hackThreadsByBatch.set(operation.batchIndex, threads)
         break
       }
     }

@@ -31,7 +31,7 @@ This repository contains scripts for the Bitburner programming game. Scripts run
 - `bench/` — Non-shipping code that measures or analyses:
   - `bench/stock/` — stock market model + benchmark CLI and GUI
   - `bench/koth/` — KingOfTheHill simulation, benchmark, viz and the `koth_tune/` C++/Python tuner
-  - `bench/batch/` — HWGW batch simulator: the shipped batch pipeline against simulated servers
+  - `bench/batch/` — batch simulator (HWGW and HGW): the shipped batch pipeline against simulated servers
   - `bench/scratch/` — one-off sims and coding-contract solvers, not wired to any script
 - `build/` — Bundlers and watch/sync tooling
 - `docs/` — Markdown documentation, including this guide
@@ -185,7 +185,7 @@ one command that serves them all** — it starts the Vite dev server (`http://lo
 |------|------|-------|
 | Stock trader benchmark | `bench/stock/stockTraderViz.html` | imports `stockBenchCore.ts`, module workers |
 | Darknet solver benches | `bench/koth/kingOfTheHillViz.html` | two tabs: KingOfTheHill profiles (`kingOfTheHillCore.ts`) and All solvers (`bench/dnet/allSolversTab.ts`); module workers |
-| Batch (HWGW) simulator | `bench/batch/batchSimViz.html` | imports `batchSimCore.ts`, module workers, A/B of the two thread placements |
+| Batch simulator | `bench/batch/batchSimViz.html` | imports `batchSimCore.ts`, module workers, A/B of both batch shapes x both thread placements |
 | IPvGO engine bench | `ipvgo-engine/web/bench.html` (also `/bench`) | `/api` + `/health` proxied to the backend it starts |
 
 How the pages stay current while you edit them: every page is served through Vite, so the injected
@@ -411,7 +411,7 @@ Rules the layout knowledge follows: it is soft. An observation that cannot happe
 
 Under churn (`--disconnect 0.005 --loss 0.1 --stagger 10`) the 60x40 labyrinth takes 269 / 772 ticks with one worker and 188 / 363 with four. A worker that comes back as a new script starts over at the start and has to walk the known route again, which the solver cannot shorten: a stasis-linked neighbour is what keeps a walk of 100+ moves alive.
 
-#### Batch (HWGW) simulator
+#### Batch (HWGW / HGW) simulator
 
 `bench/batch/` runs the shipped batch pipeline against simulated servers. `batchSimCore.ts` is the model
 and the driver; the CLI (`pnpm run test:batch`, `batchSim.mjs`) prints, per target, the numbers
@@ -438,8 +438,9 @@ Defaults: nine foreign servers from `servers.ts` (BitNode 1 values) at the hack 
 interesting at, plus one unprepped run that exercises the prep estimate; home `1024GB/8c` and six
 `512GB/1c` purchased nodes, `homeReserveGb` 150, `batchDelay` 5 ms. `--target`, `--level`, `--prep`,
 `--seed`, `--home-ram`, `--home-cores`, `--node-ram`, `--node-cores`, `--node-count`, `--reserve`,
-`--delay`, `--verbose` (first cycle's op timeline) narrow or re-shape it; the page has the same fields
-and persists them in localStorage.
+`--delay`, `--verbose` (first cycle's op timeline) narrow or re-shape it, and `--hwgw`, `--ram-placement`
+switch the two strategy flags off (both default on); the page has the same fields and persists them in
+localStorage.
 
 **Worker farms.** `--farm purchased` (the default) is the cloud pool above: home 8 cores and 1-core
 nodes. `--farm world` uses the servers the game itself builds — `WORLD_SERVER_SHAPE` is the
@@ -485,24 +486,49 @@ because pricing the batch honestly changes which threshold wins: the fixed run r
 batches, but it starts the next cycle prepped instead of re-prepping. Deviations are 0 on all three farms
 in the *Page* table below, which makes `pnpm run test:batch --strict` a usable regression gate.
 
-**The one strategy left: `threadPlacement`.** Sizing for the weakest worker is safe but pessimistic: an
-op that lands on home does 1.4375x what its thread count assumes, so the farm carries surplus threads.
-`threadPlacement: "perHost"` rescales each grow/weaken op to the cores of the host that runs it
-(`threadsForHost`, `ceil(threads x coreBonus(ref) / coreBonus(host))`). Both effects are linear in
+**Two batch shapes: `batchStrategy`.** HWGW lands hack, weaken, grow, weaken one delay apart, which
+needs four delays per cycle and two weakens per batch. HGW (`batchStrategy: "hgw"`, the default) drops the
+first weaken: hack at `T - 2d`, grow at `T - d`, and a single weaken at `T` that clears *both* operations'
+security. It is three delays per cycle and one operation fewer per batch. The catch is the grow: it has to
+run while the hack's security is still up (and before the weaken removes it), so it is sized at
+`minDifficulty + hackSec` instead of at the floor (`wknServerInstance`, `calculateBatchTimings`). Both
+shapes share the same thread sizing, the same packer and the same cycle prediction —
+`calculateBatchTimings` returns three or four slots and `predictCycleTime` accounts for
+`operationsPerBatch` delays.
+
+The trade is threads against operations: HGW carries a fatter grow and one weaken instead of two, so it
+fits in less RAM per batch and can afford more batches per cycle on a RAM-bound farm. Measured as total
+money/second over the ten scenarios, every farm, both shapes x both placements, all at 0 deviations:
+
+| Farm | HWGW / RAM | HWGW / per-host | HGW / RAM | HGW / per-host |
+|---|---:|---:|---:|---:|
+| purchased | 4.274m/s | 4.443m/s | 4.534m/s | **4.779m/s** |
+| nuked world | 3.716m/s | 3.802m/s | 3.914m/s | **4.004m/s** |
+| both | 6.891m/s | 6.956m/s | 7.133m/s | **7.249m/s** |
+
+HGW wins on every farm and so does per-host placement, which is why the shipped defaults are
+`batchStrategy: "hgw"` and `threadPlacement: "perHost"` ([batchOptions.ts](../src/libraries/batchOptions.ts)).
+Neither changes what the pipeline does — both change how the same plan is shaped and placed, and both are
+single fields swapped from the bench, so `--hwgw` and `--ram-placement` still run the old combination as a
+comparison.
+
+**`threadPlacement`: size for the weakest worker, then rescale.** Sizing for the weakest worker is safe
+but pessimistic: an op that lands on home does 1.4375x what its thread count assumes, so the farm carries
+surplus threads. `threadPlacement: "perHost"` rescales each grow/weaken op to the cores of the host that
+runs it (`threadsForHost`, `ceil(threads x coreBonus(ref) / coreBonus(host))`). Both effects are linear in
 `threads x coreBonus`, so the rescale reproduces the planned effect up to rounding, and `hack` is never
-touched — `calculatePercentMoneyHacked` has no cores term. It is opt-in (default `"ram"`) because it is a
-different way of running the same plan, not a correction.
+touched — `calculatePercentMoneyHacked` has no cores term.
 
 Getting it exact needed one non-obvious piece: grow is only *partly* core-scaled. Its money effect scales
 with the runner's cores, but its security cost is per thread — `growthAnalyzeSecurity` is
 `2 x ServerFortifyAmount x threads` with no cores term
 ([NetscriptFunctions.ts](../bitburner-src/src/NetscriptFunctions.ts)) — so a grow rescaled up for a weak
-host adds more security than the plan counted, and a `wkn2` sized from the *planned* count cannot clear
+host adds more security than the plan counted, and a weaken sized from the *planned* count cannot clear
 it (0.073-0.157 left over on four of ten scenarios). The packer places a batch's ops in order, so it
-records the count the grow was actually given and re-derives that batch's last weaken from it
-(`BatchPlacement.wkn2ThreadsForGrow`, which re-runs the same `wkn2ServerInstance` +
-`calculateWeakThreads` pair the plan uses). Hack needs no such pairing: its fortify and its steal are both
-per thread.
+records the count each grow was actually given and re-derives the weaken that covers it from that count
+(`BatchPlacement.weakenThreadsForGrow`, which re-runs the same `wknServerInstance` +
+`calculateWeakThreads` pair the plan uses). In HWGW that is the batch's second weaken; in HGW it is the
+only one. Hack needs no such pairing: its fortify and its steal are both per thread.
 
 The strategy stops at batch execution: `prepareServerMultiNode` still sizes and splits prep once, because
 applying the rescale there without the same pairing made the estimate *worse* (`silver-helix --prep`:
@@ -512,21 +538,25 @@ One thing the bench reports rather than fixes: a failed hack (`hackChance` is `(
 best, so it never reaches 1) skips its batch's income. It is normalised out of the income checks and
 shown per scenario.
 
-**Page.** `pnpm run tools` -> *Batch (HWGW) simulator*. The scenario and farm fields are the CLI's flags
-(including *Farm*, which switches the worker pool between purchased, nuked world and both). The only
-control left under *Strategy* is *size each op for its host*, and every run measures both placements on
-the chosen farm in module workers.
+**Page.** `pnpm run tools` -> *Batch simulator (HWGW / HGW)*. The scenario and farm fields are the CLI's
+flags (including *Farm*, which switches the worker pool between purchased, nuked world and both). Under
+*Strategy* two checkboxes — *HGW batches (one weaken)* and *size each op for its host* — pick what the
+shipped pipeline runs, and every run measures all four combinations on the chosen farm in module workers,
+so the charts show the two shapes and the two placements side by side whatever is selected; the selected
+combination is highlighted in the table and named on the *variant* card.
+
 The charts are the target's money (share of moneyMax) and security over the cycle with one line per
-placement, drawn as steps because a server only moves when an operation lands; the x axis starts at the
-first operation, since a HWGW cycle waits out the whole weaken time and then lands inside a few hundred
+variant, drawn as steps because a server only moves when an operation lands; the x axis starts at the
+first operation, since a cycle waits out the whole weaken time and then lands inside a few hundred
 milliseconds. Both y axes are computed from every variant, not just the drawn ones, so switching a line
 off never rescales the picture, and a degenerate range keeps a floor under its span so a target that
 never moves is a visible flat line rather than a blank chart. One table under both charts doubles as the
 legend (the swatch sits in the variant cell, next to its name): a row toggles that line in both charts,
-the last visible line cannot be switched off, and `use` loads that placement into the checkbox.
+the last visible line cannot be switched off, and `use` loads that variant into the checkboxes.
 
-Both lines now return to the dashed `moneyMax` line every batch and hold the dashed `minDifficulty` —
-that is the whole point of the fixes, and a run where either sawtooth walks downwards is a regression.
+Every line returns to the dashed `moneyMax` line every batch and holds the dashed `minDifficulty` — that
+is the whole point of the fixes, and a run where either sawtooth walks downwards is a regression. The
+four lines differ in *how much* they steal per cycle, not in whether they land cleanly.
 
 Series colours: RAM placement grey `#5f5f5f`, per-host placement white `#ffffff` (drawn last, so it is
 the line on top). Lines are stacked by a `rank` on the variant rather than by their order in the table.

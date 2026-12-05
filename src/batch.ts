@@ -8,6 +8,7 @@ import {
 import {
   calculateBatchThreads,
   calculateBatchTimings,
+  predictCycleTime,
   BATCH_HACK_INCOME_PORT,
   capParallelBatches,
   executeBatches,
@@ -228,7 +229,7 @@ export async function main(ns: NS) {
 
     const hackingScripts = getBatchHackingScripts(debug)
     const threads = calculateBatchThreads(ns, batchConfig)
-    const timings = calculateBatchTimings(ns, server, player, batchDelay)
+    const timings = calculateBatchTimings(ns, server, player, batchDelay, options.batchStrategy)
     const batchConfigEndTime = Date.now()
     const batchConfigDuration = batchConfigEndTime - batchConfigStartTime
     const prepToBatchGap = batchConfigStartTime - prepEndTime
@@ -239,62 +240,81 @@ export async function main(ns: NS) {
     )
     const batches = maxBatches
 
-    const lastBatchOffset = (batches - 1) * timings.effectiveBatchDelay * 4
-    const lastOperationFinishTime = timings.weakenTime + 2 * timings.effectiveBatchDelay + lastBatchOffset
-    const predictedBatchCycleTime = lastOperationFinishTime
+    const predictedBatchCycleTime = predictCycleTime(timings, batches)
     const targetMaxMoney = ns.getServerMaxMoney(target.serverName)
     const moneyPerBatch = calculateBatchSteal(ns, server, player, threads.hackThreads)
     const totalMoneyPerCycle = moneyPerBatch * batches
     const moneyPerSecond = predictedBatchCycleTime > 0 ? (totalMoneyPerCycle / predictedBatchCycleTime) * 1000 : 0
 
-    const configRows = [
+    const configRows: Array<{ label: string; value: string }> = [
       { label: "Target Server", value: target.serverName },
+      { label: "Batch Shape", value: options.batchStrategy === "hgw" ? "HGW" : "HWGW" },
       { label: "Hack Threshold", value: `${(threads.actualThreshold * 100).toFixed(2)}%` },
+    ]
+    if (threads.actualThreshold !== target.hackThreshold) {
+      configRows.push({
+        label: "Original Threshold",
+        value: `${(target.hackThreshold * 100).toFixed(2)}% (adjusted to fit)`,
+      })
+    }
+    configRows.push(
       { label: "Max Money", value: ns.format.number(targetMaxMoney) },
       { label: "Money/Batch", value: ns.format.number(moneyPerBatch) },
       { label: "Money/Cycle", value: ns.format.number(totalMoneyPerCycle) },
       { label: "Money/Second", value: `${ns.format.number(moneyPerSecond)}/s` },
       { label: "Parallel Batches", value: batches.toString() },
       { label: "Total Nodes", value: nodes.length.toString() },
-      { label: "Total RAM", value: ns.format.ram(totalMaxRam) },
-    ]
+      { label: "Total RAM", value: ns.format.ram(totalMaxRam) }
+    )
 
-    if (threads.actualThreshold !== target.hackThreshold) {
-      configRows.splice(1, 0, {
-        label: "Original Threshold",
-        value: `${(target.hackThreshold * 100).toFixed(2)}% (adjusted to fit)`,
-      })
-    }
+    const hackRow: [string, string, string] = [
+      "Hack Threads",
+      threads.hackThreads.toString(),
+      ns.format.ram(ns.getScriptRam(hackingScripts.hack) * threads.hackThreads),
+    ]
+    const growRow: [string, string, string] = [
+      "Grow Threads",
+      threads.growThreads.toString(),
+      ns.format.ram(ns.getScriptRam(hackingScripts.grow) * threads.growThreads),
+    ]
+    const weakenRows: Array<[string, string, string]> =
+      options.batchStrategy === "hgw"
+        ? [
+            [
+              "Weaken Threads",
+              threads.wknThreads.toString(),
+              ns.format.ram(ns.getScriptRam(hackingScripts.weaken) * threads.wknThreads),
+            ],
+          ]
+        : [
+            [
+              "Weaken 1 Threads",
+              threads.wkn1Threads.toString(),
+              ns.format.ram(ns.getScriptRam(hackingScripts.weaken) * threads.wkn1Threads),
+            ],
+            [
+              "Weaken 2 Threads",
+              threads.wkn2Threads.toString(),
+              ns.format.ram(ns.getScriptRam(hackingScripts.weaken) * threads.wkn2Threads),
+            ],
+          ]
+    // HWGW reads hack, weaken1, grow, weaken2 in landing order; HGW has no leading weaken, so the
+    // single one sits after the grow.
+    const threadRows =
+      options.batchStrategy === "hgw"
+        ? [hackRow, growRow, ...weakenRows]
+        : [hackRow, weakenRows[0]!, growRow, weakenRows[1]!]
 
     tabbedLog.tab("batch").reset().keyValueTable({
       title: debug ? "Batch Configuration (debug scripts)" : "Batch Configuration",
       rows: configRows,
-      separatorAfter: [5],
+      separatorAfter: [configRows.findIndex((row) => row.label === "Money/Second")],
     })
     tabbedLog.tab("batch").threeColumnTable({
       title: "Thread Distribution & Timing",
       headers: ["Operation", "Threads", "RAM"],
       rows: [
-        [
-          "Hack Threads",
-          threads.hackThreads.toString(),
-          ns.format.ram(ns.getScriptRam(hackingScripts.hack) * threads.hackThreads),
-        ],
-        [
-          "Weaken 1 Threads",
-          threads.wkn1Threads.toString(),
-          ns.format.ram(ns.getScriptRam(hackingScripts.weaken) * threads.wkn1Threads),
-        ],
-        [
-          "Grow Threads",
-          threads.growThreads.toString(),
-          ns.format.ram(ns.getScriptRam(hackingScripts.grow) * threads.growThreads),
-        ],
-        [
-          "Weaken 2 Threads",
-          threads.wkn2Threads.toString(),
-          ns.format.ram(ns.getScriptRam(hackingScripts.weaken) * threads.wkn2Threads),
-        ],
+        ...threadRows,
         ["Total Batch RAM", "", ns.format.ram(threads.totalBatchRam)],
         ["Weaken Time", fmtTime(timings.weakenTime), ""],
         [

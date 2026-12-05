@@ -1,6 +1,6 @@
 /**
- * Batch (HWGW) simulator page: run the shipped batch pipeline against simulated servers and compare
- * the three model fixes the CLI found — no fixes, all three, and each checked fix on its own.
+ * Batch simulator page: run the shipped batch pipeline against simulated servers and compare the two
+ * strategy choices — batch shape (HWGW or HGW) and thread placement — in every combination.
  *
  * Markup and styles live in batchSimViz.html; this module finds its controls by id. Runs happen in
  * module workers (batchSimWorker.ts) that import the same core the CLI uses, so there is one copy of
@@ -8,10 +8,9 @@
  * type-checks in a page script and not in this module.
  */
 import {
-  ALL_FIXES,
   FLAG_SPECS,
-  NO_FIXES,
   SERVER_SPECS,
+  SHIPPED_DEFAULTS,
   buildFarm,
   modelChecks,
   pipelineChecks,
@@ -66,30 +65,45 @@ interface Variant {
   flags: BenchFlags
 }
 
-// The two placement strategies the page compares. Everything else the bench used to toggle is now
-// simply how the pipeline works, so the choice is: size the farm once and place by RAM, or size each
-// op for the host that will run it.
-const RAM_PLACEMENT: Variant = {
-  id: "ram",
-  label: "RAM placement",
-  color: "#5f5f5f",
-  rank: 0,
-  flags: NO_FIXES,
-}
-const PER_HOST: Variant = {
-  id: "perHost",
-  label: "per-host placement",
-  color: "#ffffff",
-  rank: 1,
-  flags: ALL_FIXES,
-}
+// The four combinations of the two strategy choices. Everything else the bench used to toggle is now
+// simply how the pipeline works, so this is what is left to compare: batch shape x thread placement.
+const VARIANTS: Variant[] = [
+  {
+    id: "hwgw-ram",
+    label: "HWGW / RAM placement",
+    color: "#5f5f5f",
+    rank: 0,
+    flags: { hgw: false, perHostThreads: false },
+  },
+  {
+    id: "hwgw-host",
+    label: "HWGW / per-host",
+    color: "#4c9df0",
+    rank: 1,
+    flags: { hgw: false, perHostThreads: true },
+  },
+  {
+    id: "hgw-ram",
+    label: "HGW / RAM placement",
+    color: "#ff9e4a",
+    rank: 2,
+    flags: { hgw: true, perHostThreads: false },
+  },
+  {
+    id: "hgw-host",
+    label: "HGW / per-host",
+    color: "#3ddc84",
+    rank: 3,
+    flags: { hgw: true, perHostThreads: true },
+  },
+]
 
 function flagsShort(flags: BenchFlags): string {
-  return flags.perHostThreads ? "per-host" : "ram placement"
+  return `${flags.hgw ? "HGW" : "HWGW"} / ${flags.perHostThreads ? "per-host" : "RAM placement"}`
 }
 
 function sameFlags(a: BenchFlags, b: BenchFlags): boolean {
-  return a.perHostThreads === b.perHostThreads
+  return a.hgw === b.hgw && a.perHostThreads === b.perHostThreads
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -136,11 +150,15 @@ function worldFromForm(): WorldConfig {
 }
 
 const FIX_INPUTS: Record<keyof BenchFlags, string> = {
+  hgw: "fixHgw",
   perHostThreads: "fixPerHost",
 }
 
 function selectedFlags(): BenchFlags {
-  return { perHostThreads: byId<HTMLInputElement>(FIX_INPUTS.perHostThreads).checked }
+  return {
+    hgw: byId<HTMLInputElement>(FIX_INPUTS.hgw).checked,
+    perHostThreads: byId<HTMLInputElement>(FIX_INPUTS.perHostThreads).checked,
+  }
 }
 
 function setSelectedFlags(flags: BenchFlags): void {
@@ -356,7 +374,9 @@ function renderTable(view: View): void {
     name.append(swatch, result.variantLabel)
     const cells = [
       `${(result.threshold * 100).toFixed(2)}%`,
-      `${result.hackThreads}/${result.wkn1Threads}/${result.growThreads}/${result.wkn2Threads}`,
+      result.flags.hgw
+        ? `${result.hackThreads}/${result.growThreads}/${result.wknThreads}`
+        : `${result.hackThreads}/${result.wkn1Threads}/${result.growThreads}/${result.wkn2Threads}`,
       `${result.completeBatches}/${result.batches}`,
       `${(result.predictedCycleTime / 1000).toFixed(2)} -> ${(result.actualCycleTime / 1000).toFixed(2)}s`,
       `${ToolUi.format.number(result.predictedCycleMoney)} -> ${ToolUi.format.number(result.actualCycleMoney)}`,
@@ -375,7 +395,7 @@ function renderTable(view: View): void {
     })
     const use = document.createElement("button")
     use.textContent = "use"
-    use.title = "Load this combination into the fixes and run it"
+    use.title = "Load this combination into the strategy checkboxes and highlight it"
     use.addEventListener("click", (event) => {
       event.stopPropagation()
       setSelectedFlags(result.flags)
@@ -442,9 +462,9 @@ const visible = new Set<string>()
 let persist: ReturnType<typeof ToolUi.persist>
 let workerFactory: (() => Worker) | null = null
 
-/** The two placements, so a run always shows both sides of the A/B. */
+/** The four strategy combinations, so a run always shows them side by side. */
 function variantsForSelection(): Variant[] {
-  return [RAM_PLACEMENT, PER_HOST]
+  return VARIANTS
 }
 
 async function runJobs(
@@ -534,7 +554,7 @@ export function initBatchSimViz(createWorker: () => Worker): void {
   }
 
   persist = ToolUi.persist("toolui.batchSim.v1")
-  persist.restore()
+  if (!persist.restore()) setSelectedFlags(SHIPPED_DEFAULTS)
   applyDefaultLevel()
 
   byId("runBtn").addEventListener("click", () => {
@@ -543,7 +563,7 @@ export function initBatchSimViz(createWorker: () => Worker): void {
   })
   byId("resetBtn").addEventListener("click", () => {
     persist.clear()
-    setSelectedFlags(NO_FIXES)
+    setSelectedFlags(SHIPPED_DEFAULTS)
     visible.clear()
     void run()
   })

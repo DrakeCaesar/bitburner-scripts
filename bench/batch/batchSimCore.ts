@@ -24,6 +24,8 @@ import { DEFAULT_BATCH_OPTIONS, type BatchOptions } from "../../src/libraries/ba
 import {
   calculateBatchThreads,
   calculateBatchTimings,
+  getPortDrainIntervalMs,
+  predictCycleTime,
   capParallelBatches,
   executeBatches,
 } from "../../src/libraries/batchExecution.js"
@@ -1058,14 +1060,18 @@ export interface ScenarioResult {
   wkn1Threads: number
   growThreads: number
   wkn2Threads: number
+  /** HGW's single weaken (0 for HWGW). */
+  wknThreads: number
   totalBatchRam: number
   weakenTime: number
   effectiveBatchDelay: number
+  /** 4 for HWGW, 3 for HGW. */
+  operationsPerBatch: number
   batches: number
   completeBatches: number
   predictedCycleTime: number
   actualCycleTime: number
-  /** moneyMax × (1 - threshold) × completeBatches — what the script prints as the cycle income. */
+  /** Summed per-batch steal of the placed hack threads — what the script prints as the cycle income. */
   predictedCycleMoney: number
   /** What the launched hack threads really take per batch: threads × hackPercent × moneyMax. */
   achievableCycleMoney: number
@@ -1088,11 +1094,13 @@ export interface ScenarioResult {
 
 /**
  * What the page and the CLI toggle. The three model fixes the bench found are now simply how the
- * pipeline works, so the only remaining choice is a strategy: whether each grow/weaken op is sized
- * for the host that will run it.
+ * pipeline works, so what is left is the two strategy choices: the batch shape and whether each op is
+ * sized for the host that will run it.
  */
 export interface BenchFlags {
-  /** Rescale grow/weaken ops to the cores of the host they land on (`threadPlacement: "perHost"`). */
+  /** `batchStrategy: "hgw"`: hack, grow, one weaken, on a three-delay cycle. */
+  hgw: boolean
+  /** `threadPlacement: "perHost"`: rescale grow/weaken to the cores of the host that runs them. */
   perHostThreads: boolean
 }
 
@@ -1104,6 +1112,12 @@ export interface FlagSpec {
 
 export const FLAG_SPECS: FlagSpec[] = [
   {
+    key: "hgw",
+    label: "HGW (one weaken)",
+    detail:
+      "batchStrategy: hgw. hack -> grow -> weaken, with the single weaken removing both security increases. One operation fewer per batch and a three-delay cycle instead of four, but the grow runs while the hack's security is still up, so it needs more threads.",
+  },
+  {
     key: "perHostThreads",
     label: "size each op for its host",
     detail:
@@ -1111,14 +1125,14 @@ export const FLAG_SPECS: FlagSpec[] = [
   },
 ]
 
-export const NO_FIXES: BenchFlags = { perHostThreads: false }
-/** The configured strategy: size each op for the host that runs it. */
-export const ALL_FIXES: BenchFlags = { perHostThreads: true }
+/** The shipped defaults: HGW batches, sized for the host that runs each op. */
+export const SHIPPED_DEFAULTS: BenchFlags = { hgw: true, perHostThreads: true }
 
 /** `BatchOptions` with the flags applied on top of the world's base options. */
 export function optionsFor(base: BatchOptions, flags: BenchFlags): BatchOptions {
   return {
     ...base,
+    batchStrategy: flags.hgw ? "hgw" : "hwgw",
     threadPlacement: flags.perHostThreads ? "perHost" : "ram",
   }
 }
@@ -1171,7 +1185,7 @@ export interface ScenarioHooks {
 export async function runScenario(
   spec: ScenarioSpec,
   world: WorldConfig,
-  flags: BenchFlags = NO_FIXES,
+  flags: BenchFlags = SHIPPED_DEFAULTS,
   hooks: ScenarioHooks = {}
 ): Promise<ScenarioResult> {
   const batchWorld = createWorld(spec, world)
@@ -1250,14 +1264,13 @@ export async function runScenario(
   }
 
   const threads = calculateBatchThreads(ns, config)
-  const timings = calculateBatchTimings(ns, config.server, player, world.batchDelay)
+  const timings = calculateBatchTimings(ns, config.server, player, world.batchDelay, options.batchStrategy)
   const batches = capParallelBatches(
     Math.floor((totalMaxRam / threads.totalBatchRam) * options.ramThreshold),
     options.maxParallelBatches
   )
 
-  const lastBatchOffset = (batches - 1) * timings.effectiveBatchDelay * 4
-  const predictedCycleTime = timings.weakenTime + 2 * timings.effectiveBatchDelay + lastBatchOffset
+  const predictedCycleTime = predictCycleTime(timings, batches)
   sim.trackTarget(targetName)
   const batchStart = sim.now
   const { completeBatches, actualHackIncome, predictedHackIncome } = await executeBatches(
@@ -1284,9 +1297,11 @@ export async function runScenario(
     wkn1Threads: threads.wkn1Threads,
     growThreads: threads.growThreads,
     wkn2Threads: threads.wkn2Threads,
+    wknThreads: threads.wknThreads,
     totalBatchRam: threads.totalBatchRam,
     weakenTime: timings.weakenTime,
     effectiveBatchDelay: timings.effectiveBatchDelay,
+    operationsPerBatch: timings.operationsPerBatch,
     batches,
     completeBatches,
     predictedCycleTime,
@@ -1345,8 +1360,8 @@ function fmtCheck(label: string, kind: Check["kind"], ok: boolean, detail: strin
  */
 export function pipelineChecks(result: ScenarioResult): Check[] {
   const overrun = result.actualCycleTime - result.predictedCycleTime
-  // The collector polls, so a measured cycle can only overrun by one drain interval (25 batches).
-  const tolerance = 4 * result.effectiveBatchDelay * 25
+  // The collector polls, so the measured cycle overshoots by up to one drain interval; allow two.
+  const tolerance = 2 * getPortDrainIntervalMs(result.operationsPerBatch * result.effectiveBatchDelay)
   const lostToPort = result.actualCycleMoney - (result.stats.stolen - result.stats.droppedValue)
 
   return [

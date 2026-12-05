@@ -1,11 +1,12 @@
 /**
- * Batch HWGW simulator: runs the shipped batch pipeline (src/libraries/batchExecution.ts) against a
+ * Batch simulator: runs the shipped batch pipeline (src/libraries/batchExecution.ts) against a
  * simulated server farm built from the game's formulas, and reports predicted vs simulated numbers.
  *
  * Run: pnpm run test:batch
  *      pnpm run test:batch -- --target joesguns --level 250 --prep
  *      pnpm run test:batch -- --node-ram 256 --node-count 4 --home-cores 1
  *      pnpm run test:batch -- --farm world        (nuked servers, random cores like the game)
+ *      pnpm run test:batch -- --hwgw --ram-placement   (the old shape and sizing)
  *      pnpm run test:batch -- --verbose
  *      pnpm run test:batch -- --strict      (a prediction that does not hold fails the run)
  */
@@ -13,6 +14,7 @@ import {
   buildFarm,
   DEFAULT_SCENARIOS,
   DEFAULT_WORLD,
+  SHIPPED_DEFAULTS,
   modelChecks,
   pipelineChecks,
   runScenario,
@@ -24,7 +26,7 @@ function parseArgs(argv) {
     world: { ...DEFAULT_WORLD },
     verbose: false,
     strict: false,
-    flags: { perHostThreads: false },
+    flags: { ...SHIPPED_DEFAULTS },
     farm: "purchased",
     farmMinRam: 64,
   }
@@ -62,6 +64,9 @@ function parseArgs(argv) {
     else if (argv[i] === "--delay" && next) options.world.batchDelay = Number(argv[++i])
     else if (argv[i] === "--prep") options.scenarios = options.scenarios.map((s) => ({ ...s, prep: true }))
     else if (argv[i] === "--per-host") options.flags.perHostThreads = true
+    else if (argv[i] === "--hgw") options.flags.hgw = true
+    else if (argv[i] === "--hwgw") options.flags.hgw = false
+    else if (argv[i] === "--ram-placement") options.flags.perHostThreads = false
     else if (argv[i] === "--verbose") options.verbose = true
     else if (argv[i] === "--strict") options.strict = true
   }
@@ -90,7 +95,7 @@ const { world } = options
 const homeNode = world.nodes[0]
 world.nodes = buildFarm(options.farm, homeNode, world.nodes.slice(1), world.seed, options.farmMinRam)
 world.farm = options.farm
-const strategyLabel = options.flags.perHostThreads ? "per-host placement" : "RAM placement (default)"
+const strategyLabel = `${options.flags.hgw ? "HGW" : "HWGW"} / ${options.flags.perHostThreads ? "per-host" : "RAM placement"}`
 const workerCores = world.nodes.map((node) => node.cores)
 const totalRam = world.nodes.reduce((sum, node) => sum + node.ram, 0)
 const workerLabel =
@@ -101,7 +106,7 @@ const workerLabel =
       `cores ${Math.min(...workerCores)}..${Math.max(...workerCores)})`
 
 console.log(
-  `Batch HWGW simulator  seed=${world.seed}  farm=${options.farm}  workers=${workerLabel}  reserve=${world.homeReserveGb}GB  delay=${world.batchDelay}ms`
+  `Batch simulator  seed=${world.seed}  farm=${options.farm}  workers=${workerLabel}  reserve=${world.homeReserveGb}GB  delay=${world.batchDelay}ms`
 )
 if (Math.min(...workerCores) !== Math.max(...workerCores)) {
   console.log(
@@ -109,9 +114,14 @@ if (Math.min(...workerCores) !== Math.max(...workerCores)) {
       (options.flags.perHostThreads ? ", and each op is then rescaled to its host" : ", so stronger hosts over-deliver")
   )
 }
-console.log(`strategy: ${strategyLabel}  (--per-host sizes each op for the host that runs it)`)
+const onNewStrategy = options.flags.hgw || options.flags.perHostThreads
 console.log(
-  "left = money-left threshold the batch search picked; threads are hack/wkn1/grow/wkn2; values are predicted -> simulated"
+  `strategy: ${strategyLabel}${onNewStrategy ? "  (--hwgw / --ram-placement switch back)" : "  (the old shape and sizing)"}`
+)
+console.log(
+  `left = money-left threshold the batch search picked; threads are ${
+    options.flags.hgw ? "hack/grow/weaken" : "hack/wkn1/grow/wkn2"
+  }; values are predicted -> simulated`
 )
 
 let pipelineFailures = 0
@@ -132,11 +142,14 @@ for (const spec of options.scenarios) {
 
   const label = spec.prep ? `${spec.target} (prep)` : spec.target
   console.log("")
+  const threadsLabel = result.flags.hgw
+    ? `${result.hackThreads}/${result.growThreads}/${result.wknThreads}`
+    : `${result.hackThreads}/${result.wkn1Threads}/${result.growThreads}/${result.wkn2Threads}`
   console.log(
     `${pad(label, 24)} lvl ${pad(spec.playerHackLevel, 5, "right")}` +
       `  left ${pad(percent(result.threshold, 2), 7, "right")}` +
       `  MAX ${pad(money(result.moneyMax), 8, "right")}` +
-      `  threads ${result.hackThreads}/${result.wkn1Threads}/${result.growThreads}/${result.wkn2Threads}` +
+      `  threads ${threadsLabel}` +
       `  ram ${result.totalBatchRam.toFixed(0)}GB  batches ${result.completeBatches}/${result.batches}`
   )
 
