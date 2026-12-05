@@ -219,6 +219,17 @@ held-out seeds 201+. Paired against the v4 rules:
 | learn each company's true impact rate | oracle with the exact value: 0.99–1.03×, nothing to learn | no |
 | rank by where the forecast is heading | oracle with the hidden target: 0.93–1.01× | no |
 | trim concentrated positions before a known cycle | 0.76–0.98×, no drawdown gain | no |
+| price stop-loss per position (`stopLossPct`, the same trade a StopSell order makes) | 0.998× at 20% with 4S (worst seed 28.7% → 24.9%, deep-10% unchanged); 0.994× at 10% without 4S; 0.5% stop is a disaster (+1,347% vs +5,022%, drawdown *worse*) | option, off by default |
+
+The stop-loss earns its own paragraph because it looks like it should work and does not. The edge
+exit already *is* a stop: by the time a price has moved 10–20% against us, the forecast behind the
+entry has usually turned and the position is gone. What a price stop adds is the case where the
+forecast stayed wrong longest — and then it sells at the local bottom and pays commission to
+re-enter, which is why tighter stops lose (0.5% turns +5,022% into +1,347% with a *deeper* drawdown:
+it whipsaws). At 20% with 4S it is a genuine risk-preference trade — return neutral within noise
+(0.991–1.005) while the single worst seed of 100 improves — but it never fires at all in the no-4S
+$250m regime, because that tail is not one position falling: it is **every** position falling
+together, which no per-position rule can see.
 
 Two traps found on the way. The idle pass at first bought back, in the same update, the holding that
 rotation had just sold (it was now a weak-but-eligible edge), paying spread and impact every update;
@@ -530,6 +541,24 @@ How it is wired, at no RAM cost to the workers:
 - The effect only happens where the hacking already goes: the batcher and the XP grinder pick their
   targets for money and experience, not for the stock. Pointing some hacking at the servers of held
   companies is what turns this on in earnest. Watchdog Security (WDS) has no server.
+
+### Limit and stop orders
+
+BitNode 8 (and Source-File 8 level 3 elsewhere) unlocks `ns.stock.placeOrder` for limit and stop
+orders, and the trader does not use them. That is deliberate, not an oversight:
+
+- **They fill at the market price, not at your price.** A triggered order in the game's
+  `OrderProcessing.tsx` just calls `buyStock(stock, shares, null, opts)`, and `buyStock` takes no
+  price. A limit buy at $98 waits for the market to reach $98 and then pays the market price plus the
+  usual $100k commission and spread. There is no price improvement to capture.
+- **So they are a timing tool, and our timing is the forecast.** Parking a limit order and hoping for
+  a dip is a mean-reversion bet against the edge the strategy trades on; holding a limit sell above
+  the market exits before the edge is spent.
+- **The one price-based rule worth having is a stop, and it is measured** — see `stopLossPct` in
+  section 5. It is a genuine risk-preference option (return neutral, single worst seed better at 20%
+  with 4S) and it is implemented as a rule rather than an order because the two are the same trade:
+  both fill at market on the update the level crosses. A rule needs no order book to keep in sync
+  after a rotation, cannot leave a stale order behind if the script dies, and works in any BitNode.
 
 ## 13. History
 

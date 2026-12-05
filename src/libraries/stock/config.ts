@@ -47,6 +47,11 @@ export interface StockTraderConfig {
   idleMinOutlook: number
   /** Weight on the variance drag of log growth in the allocation (0 ignores risk, 1 is log-optimal). */
   varianceScale: number
+  /**
+   * Close a position once the price has moved this fraction against its average entry (0 = off).
+   * The one exit that does not look at the forecast: it fires exactly when the forecast was wrong.
+   */
+  stopLossPct: number
   /** Skip orders smaller than this (commission is $100k per transaction). */
   minShares: number
   enableShorts: boolean
@@ -74,6 +79,9 @@ export const DEFAULT_STOCK_TRADER_CONFIG: StockTraderConfig = {
   idleExtraPositions: 8,
   idleMinOutlook: 10,
   varianceScale: 1,
+  // Off by default: unmeasured at the time of writing (the docs' tail drawdowns are the case it
+  // targets, but every other risk control measured so far cost more return than it saved).
+  stopLossPct: 0,
   minShares: 50,
   enableShorts: true,
 }
@@ -109,6 +117,7 @@ export function mergeStockTraderConfig(partial?: Partial<StockTraderConfig>): St
     idleExtraPositions: Math.max(0, Math.round(finiteOrDefault(merged.idleExtraPositions, d.idleExtraPositions))),
     idleMinOutlook: Math.max(0, finiteOrDefault(merged.idleMinOutlook, d.idleMinOutlook)),
     varianceScale: Math.max(0, finiteOrDefault(merged.varianceScale, d.varianceScale)),
+    stopLossPct: clamp(finiteOrDefault(merged.stopLossPct, d.stopLossPct), 0, 0.9),
     minShares: Math.max(0, Math.round(finiteOrDefault(merged.minShares, d.minShares))),
     enableShorts: merged.enableShorts ?? d.enableShorts,
   }

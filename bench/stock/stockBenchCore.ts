@@ -586,6 +586,7 @@ export const NUMERIC_CONFIG_KEYS = [
   "no4sRotationCostFactor",
   "impactScale",
   "varianceScale",
+  "stopLossPct",
   "idleEntryFraction",
   "idleMinOutlook",
   "idleExtraPositions",

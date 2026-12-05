@@ -4,7 +4,7 @@ import { NS } from "@ns"
 // Port and message format: libraries/ports.ts STOCK_INFLUENCE_PORT, libraries/stock/influence.ts.
 // Grow helps a company we are long on, hack one we are short on.
 function stockFlag(ns: NS, host: string, op: "hack" | "grow"): boolean {
-  const message = ns.peek(31)
+  const message = ns.port.peek(31)
   if (typeof message !== "string" || message === "NULL PORT DATA") return false
   try {
     return (JSON.parse(message) as Record<string, string>)[host] === (op === "grow" ? "long" : "short")

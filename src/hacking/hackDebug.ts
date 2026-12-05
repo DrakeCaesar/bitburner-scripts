@@ -12,7 +12,7 @@ export async function main(ns: NS) {
 
   const reportPort = ns.args.length >= 6 ? Number(ns.args[5]) : 0
   if (Number.isInteger(reportPort) && reportPort > 0) {
-    ns.writePort(reportPort, stolen)
+    ns.port.write(reportPort, stolen)
   }
 
   // Validate expected hacking level and XP if provided

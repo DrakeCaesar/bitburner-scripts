@@ -499,9 +499,29 @@ export function runStockTradingTick(
   const edges = estimateEdges(ns, cfg, state, symbols, !blind)
   const toCycle = blind ? null : observeCycle(state, new Map(symbols.map((sym) => [sym, ns.stock.getForecast(sym)])))
 
-  // Phase 1: close anything whose edge has turned.
+  // Phase 1: close anything whose edge has turned, or that has moved against us by the stop.
   for (const sym of symbols) {
-    const [longShares, , shortShares] = ns.stock.getPosition(sym)
+    const [longShares, avgLongPrice, shortShares, avgShortPrice] = ns.stock.getPosition(sym)
+    // The stop is price-based on purpose: it fires in exactly the case the forecast was wrong,
+    // which the edge rule cannot see because the edge *is* what got it wrong. This is the same
+    // trade a StopSell/StopBuy order would make - both fill at market on the update the level
+    // crosses - but it needs no order book and works outside BitNode 8.
+    if (cfg.stopLossPct > 0) {
+      const price = ns.stock.getPrice(sym)
+      if (longShares > 0 && avgLongPrice > 0 && price <= avgLongPrice * (1 - cfg.stopLossPct)) {
+        sell(ns, sym, longShares, POS_LONG, actions, "STOP")
+        continue
+      }
+      if (
+        allowShorts &&
+        shortShares > 0 &&
+        avgShortPrice > 0 &&
+        price >= avgShortPrice * (1 + cfg.stopLossPct)
+      ) {
+        sell(ns, sym, shortShares, POS_SHORT, actions, "STOP")
+        continue
+      }
+    }
     const edge = edges.get(sym)
     // No estimate yet (no 4S and too few samples): leave the position alone.
     if (edge === undefined) continue

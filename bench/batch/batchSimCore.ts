@@ -693,6 +693,16 @@ export interface BatchNsStub {
   writePort(port: number, value: string): void
   peek(port: number): string
   readPort(port: number): string
+  port: {
+    getHandle(port: number): SimPortHandle
+    peek(port: number): string
+    read(port: number): string
+    write(port: number, value: string): void
+    tryWrite(port: number, value: string): boolean
+    clear(port: number): void
+    isFull(port: number): boolean
+    isEmpty(port: number): boolean
+  }
   formulas: {
     hacking: {
       hackChance(server: Server, player: Player): number
@@ -747,6 +757,20 @@ export function serverCopy(server: SimServer): Server {
 }
 
 export function createBatchNs(sim: BatchSim): BatchNsStub {
+  // `NetscriptPort` handle: the in-game code reaches ports through `ns.port.*` now, and the flat
+  // `ns.getPortHandle`/`ns.writePort`/... are only kept here for anything still using them.
+  const portHandle = (port: number): SimPortHandle => ({
+    peek: () => sim.peek(port),
+    read: () => sim.read(port),
+    write: (value: string) => sim.writePort(port, value),
+    tryWrite: (value: string) => {
+      sim.writePort(port, value)
+      return true
+    },
+    full: () => false,
+    empty: () => sim.peek(port) === EMPTY_PORT_DATA,
+    clear: () => sim.clearPort(port),
+  })
   return {
     args: [],
     pid: 1,
@@ -790,21 +814,23 @@ export function createBatchNs(sim: BatchSim): BatchNsStub {
       return 2 * SERVER_FORTIFY_AMOUNT * count
     },
     clearPort: (port) => sim.clearPort(port),
-    getPortHandle: (port) => ({
-      peek: () => sim.peek(port),
-      read: () => sim.read(port),
-      write: (value: string) => sim.writePort(port, value),
-      tryWrite: (value: string) => {
-        sim.writePort(port, value)
-        return true
-      },
-      full: () => false,
-      empty: () => sim.peek(port) === EMPTY_PORT_DATA,
-      clear: () => sim.clearPort(port),
-    }),
+    getPortHandle: portHandle,
     writePort: (port, value) => sim.writePort(port, value),
     peek: (port) => sim.peek(port),
     readPort: (port) => sim.read(port),
+    port: {
+      getHandle: portHandle,
+      peek: (port) => sim.peek(port),
+      read: (port) => sim.read(port),
+      write: (port, value) => sim.writePort(port, value),
+      tryWrite: (port, value) => {
+        sim.writePort(port, value)
+        return true
+      },
+      clear: (port) => sim.clearPort(port),
+      isFull: () => false,
+      isEmpty: (port) => sim.peek(port) === EMPTY_PORT_DATA,
+    },
     formulas: {
       hacking: {
         hackChance: (server, player) => calculateHackingChance(asSimServer(server), asSimPlayer(player)),

@@ -12,6 +12,8 @@
  * and set the flag only when it helps the position. Without a message every flag stays off, which
  * is the old behaviour. Ports cost 0 GB and are global, unlike files, which a worker on another
  * host cannot read. The workers hardcode port 31: keep it in sync with STOCK_INFLUENCE_PORT.
+ * `ns.port.*` is the current port API; the flat `ns.peek`/`ns.writePort`/`ns.clearPort` are
+ * deprecated in game.
  */
 
 import { NS } from "@ns"
@@ -72,6 +74,6 @@ export function stockInfluenceFor(ns: NS): StockInfluence {
 
 /** Replace the broadcast; an empty map tells workers to stop influencing anything. */
 export function publishStockInfluence(ns: NS, influence: StockInfluence): void {
-  ns.clearPort(STOCK_INFLUENCE_PORT)
-  ns.writePort(STOCK_INFLUENCE_PORT, JSON.stringify(influence))
+  ns.port.clear(STOCK_INFLUENCE_PORT)
+  ns.port.write(STOCK_INFLUENCE_PORT, JSON.stringify(influence))
 }

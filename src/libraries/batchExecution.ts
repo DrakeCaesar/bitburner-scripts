@@ -39,7 +39,7 @@ export function getPortDrainIntervalMs(batchIntervalMs: number): number {
 }
 
 export function clearHackIncomePort(ns: NS, port = BATCH_HACK_INCOME_PORT): void {
-  ns.clearPort(port)
+  ns.port.clear(port)
 }
 
 function parsePortMoney(raw: unknown): number {
@@ -51,10 +51,10 @@ export function drainHackIncomePort(
   ns: NS,
   port = BATCH_HACK_INCOME_PORT
 ): { total: number; count: number } {
-  return drainHackIncomePortHandle(ns.getPortHandle(port))
+  return drainHackIncomePortHandle(ns.port.getHandle(port))
 }
 
-function drainHackIncomePortHandle(handle: ReturnType<NS["getPortHandle"]>): { total: number; count: number } {
+function drainHackIncomePortHandle(handle: ReturnType<NS["port"]["getHandle"]>): { total: number; count: number } {
   let total = 0
   let count = 0
   while (handle.peek() !== EMPTY_PORT_DATA) {

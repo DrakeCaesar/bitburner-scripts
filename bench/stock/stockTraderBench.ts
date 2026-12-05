@@ -76,6 +76,7 @@ const CONFIG_FLAGS: Record<string, ConfigFlagSpec> = {
   impact: { key: "impactScale", kind: "number" },
   "idle-fraction": { key: "idleEntryFraction", kind: "number" },
   variance: { key: "varianceScale", kind: "number" },
+  "stop-loss": { key: "stopLossPct", kind: "number" },
   "min-shares": { key: "minShares", kind: "number" },
   shorts: { key: "enableShorts", kind: "boolean" },
 }
@@ -334,6 +335,8 @@ Config overrides (defaults come from src/libraries/stock/config.ts)
   --history-ticks <n>       Updates used to estimate edge and volatility without 4S (default 40)
   --idle-fraction <f>       Entry bar for otherwise idle cash, as a fraction of the entry bar (default 0.6)
   --variance <f>            Weight on the variance drag of log growth in the allocation (default 1)
+  --stop-loss <f>           Close a position once price moves this fraction against its average
+                            entry, e.g. 0.08; 0 disables it (default 0)
   --no-4s                   Model a player without 4S Market Data: no forecasts or volatilities,
                             so they are estimated from the last --history-ticks prices
   --influence <n>           Model hacking influence: n stock-flagged grow (long) or hack (short)
