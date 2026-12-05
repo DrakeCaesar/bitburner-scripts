@@ -15,7 +15,7 @@ import {
   wkn1ServerInstance,
   wkn2ServerInstance,
 } from "./batchCalculations.js"
-import { calculateBatchTimings, capParallelBatches } from "./batchExecution.js"
+import { calculateBatchTimings, capParallelBatches, predictCycleTime } from "./batchExecution.js"
 import { DEFAULT_BATCH_OPTIONS, type BatchOptions } from "./batchOptions.js"
 
 export interface ThresholdComparisonRow {
@@ -102,8 +102,7 @@ export function analyzeServerThresholds(
   } = analyzeOptions
 
   const moneyMax = server.moneyMax!
-  const timings = calculateBatchTimings(ns, server, player, batchDelay)
-  const { effectiveBatchDelay } = timings
+  const timings = calculateBatchTimings(ns, server, player, batchDelay, options.batchStrategy)
 
   const rows: ThresholdComparisonRow[] = []
   const rowByThreshold = new Map<string, ThresholdComparisonRow>()
@@ -169,8 +168,7 @@ export function analyzeServerThresholds(
 
     const moneyPerBatch = calculateBatchSteal(ns, server, player, hackThreads)
     const moneyPerCycle = moneyPerBatch * batches
-    const lastBatchOffset = (batches - 1) * effectiveBatchDelay * 4
-    const cycleTime = timings.weakenTime + 2 * effectiveBatchDelay + lastBatchOffset
+    const cycleTime = predictCycleTime(timings, batches)
 
     const totalTime = prepTime + cycleTime * batchCycles
     const totalMoney = moneyPerCycle * batchCycles

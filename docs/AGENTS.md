@@ -502,7 +502,7 @@ money/second over the ten scenarios, every farm, both shapes x both placements, 
 
 | Farm | HWGW / RAM | HWGW / per-host | HGW / RAM | HGW / per-host |
 |---|---:|---:|---:|---:|
-| purchased | 4.274m/s | 4.443m/s | 4.534m/s | **4.779m/s** |
+| purchased | 4.274m/s | 4.443m/s | 4.534m/s | **4.770m/s** |
 | nuked world | 3.716m/s | 3.802m/s | 3.914m/s | **4.004m/s** |
 | both | 6.891m/s | 6.956m/s | 7.133m/s | **7.249m/s** |
 

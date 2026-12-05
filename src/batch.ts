@@ -322,7 +322,7 @@ export async function main(ns: NS) {
           fmtTime(timings.effectiveBatchDelay),
           timings.effectiveBatchDelay !== batchDelay ? "(adjusted)" : "",
         ],
-        ["Batch Interval", fmtTime(timings.effectiveBatchDelay * 4), ""],
+        ["Batch Interval", fmtTime(timings.effectiveBatchDelay * timings.operationsPerBatch), ""],
         ["Cycle Time", fmtTime(predictedBatchCycleTime), ""],
       ],
       separatorAfter: [4],
