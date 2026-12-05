@@ -4,6 +4,17 @@ Context for AI coding assistants working in this repository.
 
 ## Common development commands
 
+### Prerequisites on this machine
+
+`node` comes from **fnm**, and fnm only puts it on `PATH` per shell, via `fnm env` in the shell's own
+init (`~/.bashrc`, `Microsoft.PowerShell_profile.ps1`). A shell started with `-NoProfile` — which is how
+agent tool calls run PowerShell — never executes that init, so `node`/`npm`/`npx` are missing while
+`pnpm` (a standalone binary in `%PNPM_HOME%\bin`) still works; `pnpm run …` then fails with
+`Command "node" not found`. The fix is a real `PATH` entry instead of per-shell injection:
+`%APPDATA%\fnm\aliases\default` (the junction `fnm default <version>` re-points, so it survives fnm
+upgrades — unlike `%APPDATA%\fnm\node-versions\<version>\installation`, which breaks on every bump).
+Interactive shells are unaffected: `fnm env` prepends its multishell dir, which still wins.
+
 ### Development and file sync
 
 - `pnpm run dev` — Runs **viteburner**, which connects to the game, compiles TypeScript, and syncs scripts with hot reload. **Assume this is always running** — edits in `src/` appear in the game automatically; no manual copy step is needed.
