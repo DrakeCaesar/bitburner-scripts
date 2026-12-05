@@ -105,7 +105,8 @@ console.log(
 )
 if (Math.min(...workerCores) !== Math.max(...workerCores)) {
   console.log(
-    `note: worker cores differ (${workerCores.join(",")}); the batch code sizes grow/weaken threads with nodes[0]'s cores`
+    `note: worker cores differ (${workerCores.join(",")}); the thread math sizes for the weakest (${Math.min(...workerCores)} cores)` +
+      (options.flags.perHostThreads ? ", and each op is then rescaled to its host" : ", so stronger hosts over-deliver")
   )
 }
 console.log(`strategy: ${strategyLabel}  (--per-host sizes each op for the host that runs it)`)
