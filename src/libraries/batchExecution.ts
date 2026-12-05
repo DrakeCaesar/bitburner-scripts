@@ -357,6 +357,7 @@ export async function executeBatches(
         ],
         threads: hackThreads,
         batchIndex: batchCounter,
+        step: 0,
         // hackPercent has no cores term, so only grow and weaken scale with the runner's cores
         coreSensitive: false,
       },
@@ -373,6 +374,7 @@ export async function executeBatches(
         ],
         threads: wkn1Threads,
         batchIndex: batchCounter,
+        step: 1,
         coreSensitive: true,
       },
       {
@@ -388,6 +390,7 @@ export async function executeBatches(
         ],
         threads: growThreads,
         batchIndex: batchCounter,
+        step: 2,
         coreSensitive: true,
       },
       {
@@ -403,6 +406,7 @@ export async function executeBatches(
         ],
         threads: wkn2Threads,
         batchIndex: batchCounter,
+        step: 3,
         coreSensitive: true,
       }
     )
@@ -413,6 +417,12 @@ export async function executeBatches(
   const { assignments, completeBatches } = distributeBatchesAcrossNodes(ns, nodes, allOperations, {
     refCores: myCores,
     perHost: options.threadPlacement === "perHost",
+    // Grow's security cost is per thread and not core-scaled, so a grow rescaled up for a weak host
+    // needs a correspondingly larger wkn2. Same sizing the plan uses, with the grow's real count.
+    wkn2ThreadsForGrow: (grownThreads) => {
+      const { server: grownServer, player: grownPlayer } = wkn2ServerInstance(server, player, grownThreads, ns, myCores)
+      return calculateWeakThreads(grownServer, grownPlayer, myCores, options)
+    },
   })
 
   if (completeBatches < batches) {

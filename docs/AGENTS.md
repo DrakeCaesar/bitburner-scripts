@@ -493,24 +493,28 @@ touched because `calculatePercentMoneyHacked` has no cores term. It is the exact
 
 | Farm | none | `perHost` | `coreSizing` | all three | all three + `perHost` |
 |---|---:|---:|---:|---:|---:|
-| purchased (home 8c + 1c nodes) | 32 | 8 | 6 | 0 | 0 |
+| purchased (home 8c + 1c nodes) | 32 | 4 | 6 | 0 | 0 |
 | nuked world (cores 2-12) | 10 | 10 | 10 | 0 | 0 |
 | both | 19 | 10 | 10 | 1 | 1 |
 
-`perHost` alone ends every scenario at `100.000%` money, which is the compounding leak gone. It leaves
-up to `+0.157` security on a few scenarios, because grow is only *partly* core-scaled: its money effect
-scales with the runner's cores, but `growthAnalyzeSecurity` is `2 x ServerFortifyAmount x threads` with no
-cores term ([NetscriptFunctions.ts](../bitburner-src/src/NetscriptFunctions.ts)), so a grow scaled up for a
-weak host adds ~`0.00175 x growThreads` security the plan never counted. Sizing wkn2 for that worst case
-was tried and rejected: it inflates batch RAM, which moves the threshold the search picks (93.40% ->
-90.72% on joesguns) and fits *fewer* batches, leaving more residue than it removes. A complete fix has to
-size wkn2 from the grow's actual host, which means teaching the packer about op pairing.
+`perHost` alone ends every scenario at `100.000%` money **and** `+0.0000` security: 4 deviations on the
+purchased farm, all of them the threshold floor, against 6 for `coreSizing` and 32 unfixed.
 
-For the same reason the flag stops at batch execution: `prepareServerMultiNode` still sizes and splits
-prep for reference cores. Applying the rescale there too made the prep estimate *worse*
-(`silver-helix --prep`: 223.8s predicted / 509s actual, against 223.8/362.1 unscaled), because the dry
-run's non-ramp branch models the grow's security rise with reference threads. Together with
-`prepGrowRamp` the prep path is already exact, so leave it alone.
+Getting there needed one non-obvious piece: grow is only *partly* core-scaled. Its money effect scales
+with the runner's cores, but its security cost is per thread — `growthAnalyzeSecurity` is
+`2 x ServerFortifyAmount x threads` with no cores term
+([NetscriptFunctions.ts](../bitburner-src/src/NetscriptFunctions.ts)) — so a grow rescaled up for a weak
+host adds more security than the plan counted, and `wkn2` sized from the *planned* grow count cannot
+clear it (0.073-0.157 left over on four scenarios). The packer therefore re-derives the batch's last
+weaken from the grow it actually placed: `wkn2ThreadsForGrow` re-runs the same
+`wkn2ServerInstance` + `calculateWeakThreads` pair the plan uses, with the host's real grow count, and
+then scales *that* to the wkn2's own host. Hack needs no such pairing — its fortify and its steal are
+both per thread.
+
+The flag stops at batch execution: `prepareServerMultiNode` still sizes and splits prep for reference
+cores, because applying the rescale there without the same pairing made the estimate worse
+(`silver-helix --prep`: 223.8s predicted / 509s actual, against 223.8/362.1 unscaled). Prep is already
+exact with `prepGrowRamp`.
 
 On the world farm the toggle makes no difference at all: the whole batch must fit the smallest node
 (64 GB), so the batches are small enough that the `weakenSecurityTopUp`/`growThreadsTopUp` slack absorbs
