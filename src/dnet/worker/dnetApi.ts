@@ -15,7 +15,7 @@ export interface WorkerDnetApi {
   ): Promise<{ success: boolean; code?: number; message?: string; data?: unknown }>
   heartbleed(
     host: string,
-    options?: { peek?: boolean }
+    options?: { peek?: boolean; logsToCapture?: number }
   ): Promise<{ success: boolean; logs: string[]; message?: string; code?: number }>
   getServerDetails(host?: string): WorkerServerDetails
   /** Darknet depth of host (defaults to current server). Returns -1 when unknown. */

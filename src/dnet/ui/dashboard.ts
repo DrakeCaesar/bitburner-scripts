@@ -46,6 +46,7 @@ const TARGET_COLUMNS = [
   col("Solver", "left"),
   col("Worker", "left"),
   col("Password", "left"),
+  col("Last error", "left"),
 ]
 
 const ATTEMPT_COLUMNS = [
@@ -739,6 +740,7 @@ function targetRow(t: AuthTarget): string[] {
     t.solverId ?? "-",
     t.workerHost ?? "-",
     t.password ?? "-",
+    dashCell(t.lastError),
   ]
 }
 

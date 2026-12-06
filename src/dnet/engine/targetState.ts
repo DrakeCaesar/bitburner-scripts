@@ -85,7 +85,9 @@ export function markBlockedOnWorker(
 
 /**
  * Align coordinator status with game auth truth (hasSession / known password).
- * Also detects session loss on solved targets without a stored password.
+ * Also detects session loss on solved targets without a stored password, and revives offline
+ * targets: the game deletes darknet servers when they go offline and reuses their hostnames, so
+ * "offline" is only a snapshot and a host can reappear as a different server.
  */
 export function syncTargetAuthState(
   target: AuthTarget,
@@ -93,16 +95,34 @@ export function syncTargetAuthState(
   passwords: Map<string, string>,
   sessionArchive?: SessionArchive
 ): void {
-  if (target.status === "unsupported" || target.status === "offline") return
+  if (target.status === "unsupported") return
 
-  if (isTargetAuthed(target, dnet, passwords)) {
+  const details = getServerDetails(dnet, target.host)
+
+  if (target.status === "offline") {
+    if (!details?.isOnline) return
+    if (target.password != null && !tryConnect(dnet, target.host, target.password)) {
+      target.password = null
+      passwords.delete(target.host)
+    }
+    target.modelId = details.modelId
+    target.format = details.passwordFormat
+    target.solverId = null
+    target.solverState = null
+    target.retryAt = null
+    target.lastError = null
+    clearAuthDispatch(target)
+    target.status = "queued"
+    return
+  }
+
+  if (knownPassword(target, passwords) != null || (details?.isOnline === true && details.hasSession)) {
     markTargetAuthed(target, dnet, { passwords, sessionArchive })
     return
   }
 
-  if (target.status !== "solved" || knownPassword(target, passwords) != null) return
+  if (target.status !== "solved") return
 
-  const details = getServerDetails(dnet, target.host)
   if (details?.isOnline && details.isConnectedToCurrentServer && !details.hasSession) {
     markTargetSessionLost(target)
   }

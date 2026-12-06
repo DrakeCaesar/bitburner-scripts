@@ -69,5 +69,7 @@ export interface LabyrinthSnapshot {
   status: string
   pendingWorker: string | null
   pendingCommand: string | null
+  /** Coordinator note (e.g. the charisma the labyrinth still needs), shown in the dashboard. */
+  lastError: string | null
   state: LabyrinthState
 }

@@ -666,12 +666,18 @@ export function applyLabradar(
  * The next action for an idle worker, or null when it has nothing to do. `explorers` are all
  * workers that can currently reach the labyrinth, busy ones included, so that each keeps its cell.
  */
+export interface LabyrinthPlanOptions {
+  /** Report and scan only, never move (the player's charisma is below the lab's requirement). */
+  scanOnly?: boolean
+}
+
 export function planLabyrinthAction(
   state: LabyrinthState,
   workerHost: string,
   explorers: readonly string[],
   stasisLinked: ReadonlySet<string> = new Set(),
-  tuning: LabyrinthTuning = DEFAULT_LABYRINTH_TUNING
+  tuning: LabyrinthTuning = DEFAULT_LABYRINTH_TUNING,
+  options: LabyrinthPlanOptions = {}
 ): LabyrinthAction | null {
   repairState(state)
   if (state.pending[workerHost]) return null
@@ -680,6 +686,10 @@ export function planLabyrinthAction(
   if (!sess.coords) return { type: "labreport" }
   const [x, y] = sess.coords
   if (wantsRadar(state, x, y, tuning)) return { type: "labradar", origin: [x, y] }
+  if (options.scanOnly) {
+    // Moves are gated, so this position is the only view the worker can still add (once).
+    return state.radared?.[radarKey(x, y)] === true ? null : { type: "labradar", origin: [x, y] }
+  }
   const hosts = explorers.includes(workerHost) ? explorers : [...explorers, workerHost]
   const target = cachedAssignment(state, hosts, stasisLinked, tuning).get(workerHost)
   return target ? { type: "move", dir: target.first } : null
@@ -869,6 +879,7 @@ export function buildLabyrinthSnapshots(
       solverState: unknown | null
       workerHost: string | null
       pendingGuess: string | null
+      lastError?: string | null
     }
   >
 ): LabyrinthSnapshot[] {
@@ -884,6 +895,7 @@ export function buildLabyrinthSnapshots(
       status: target.status,
       pendingWorker: target.workerHost,
       pendingCommand: target.pendingGuess,
+      lastError: target.lastError ?? null,
       state: row,
     })
   }

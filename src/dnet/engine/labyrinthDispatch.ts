@@ -1,5 +1,8 @@
+import type { NS } from "@ns"
 import { LABYRINTH_MODEL } from "../constants.js"
+import { getServerDetails } from "../api/server.js"
 import type { AttemptLog } from "../history/attemptLog.js"
+import type { AuthTarget, DnetApi } from "../types.js"
 import {
   buildLabyrinthSnapshots,
   labyrinthWorkerPending,
@@ -73,6 +76,8 @@ function keepLabyrinthPending(targets: Map<string, AuthTarget>): void {
 }
 
 export interface LabyrinthDispatchDeps {
+  ns: NS
+  dnet: DnetApi
   workerPool: WorkerPool
   targets: Map<string, AuthTarget>
   attemptLog: AttemptLog
@@ -82,9 +87,10 @@ export interface LabyrinthDispatchDeps {
 }
 
 export function dispatchLabyrinth(deps: LabyrinthDispatchDeps): void {
-  const { workerPool, targets, attemptLog, stasisLinked, sendCommand, cloneState } = deps
+  const { ns, dnet, workerPool, targets, attemptLog, stasisLinked, sendCommand, cloneState } = deps
 
   keepLabyrinthPending(targets)
+  const charisma = ns.getPlayer().skills.charisma
 
   for (const target of targets.values()) {
     if (target.modelId !== LABYRINTH_MODEL) continue
@@ -96,6 +102,20 @@ export function dispatchLabyrinth(deps: LabyrinthDispatchDeps): void {
 
     repairState(lab)
     reconcileLabyrinthPending(lab, workerPool)
+
+    // The game gates every lab move on the player's charisma; reports and radar still answer, so
+    // keep mapping from each position a worker has while the moves wait.
+    const requiredCharisma = getServerDetails(dnet, target.host)?.requiredCharismaSkill ?? 0
+    const canMove = charisma >= requiredCharisma
+    if (!canMove) {
+      target.status = "waiting_worker"
+      target.lastError = `needs charisma ${requiredCharisma} (have ${charisma}), scanning`
+      target.pendingGuess = null
+      target.pendingDetail = null
+      target.workerHost = null
+    } else if (target.lastError?.startsWith("needs charisma")) {
+      target.lastError = null
+    }
 
     const adjacentHosts = labyrinthAdjacentWorkerHosts(workerPool, target.host)
     const explorers = sortExplorers(labyrinthExplorers(workerPool, target.host), stasisLinked)
@@ -117,7 +137,9 @@ export function dispatchLabyrinth(deps: LabyrinthDispatchDeps): void {
       const workerHost = wi.host
       if (labyrinthWorkerPending(lab, workerHost)) continue
 
-      const action = planLabyrinthAction(lab, workerHost, planHosts, stasisLinked)
+      const action = planLabyrinthAction(lab, workerHost, planHosts, stasisLinked, undefined, {
+        scanOnly: !canMove,
+      })
       if (!action) continue
 
       let payload: WorkerCommandPayload
@@ -175,6 +197,7 @@ export function snapshotLabyrinths(targets: Map<string, AuthTarget>): ReturnType
       solverState: unknown | null
       workerHost: string | null
       pendingGuess: string | null
+      lastError: string | null
     }
   >()
   for (const t of targets.values()) {
@@ -185,6 +208,7 @@ export function snapshotLabyrinths(targets: Map<string, AuthTarget>): ReturnType
       solverState: t.solverState,
       workerHost: t.workerHost,
       pendingGuess: t.pendingGuess,
+      lastError: t.lastError,
     })
   }
   return buildLabyrinthSnapshots(mapped)

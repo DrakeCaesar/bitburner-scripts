@@ -365,6 +365,7 @@ function renderStats(
     `explorers ${explorers}`,
     state.goal != null ? `goal ${state.goal.join(",")}` : "goal ?",
   ]
+  if (snapshot.lastError) parts.push(snapshot.lastError)
 
   return React.createElement(
     "div",

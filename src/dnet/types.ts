@@ -28,7 +28,7 @@ export interface DnetApi {
   ): Promise<{ success: boolean; code?: number; message?: string; data?: unknown }>
   heartbleed(
     host: string,
-    options?: { peek?: boolean }
+    options?: { peek?: boolean; logsToCapture?: number }
   ): Promise<{ success: boolean; logs: string[]; message?: string; code?: number }>
   connectToSession?(host: string, password: string): { success: boolean }
   getServerDetails(host?: string): ServerDetails
@@ -245,6 +245,7 @@ export interface LabyrinthMapSnapshot {
   status: string
   pendingWorker: string | null
   pendingCommand: string | null
+  lastError: string | null
   state: unknown
 }
 

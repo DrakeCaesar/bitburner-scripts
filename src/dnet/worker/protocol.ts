@@ -25,7 +25,7 @@ export function noAuthFeedbackMessage(hb: { success: boolean; logs: string[]; me
     }
     return "no auth feedback (heartbleed failed)"
   }
-  return "no auth feedback (empty log)"
+  return hb.logs.length === 0 ? "no auth feedback (empty log)" : "no auth feedback (log rotated)"
 }
 
 export function parseAuthFeedback(data: unknown): string | undefined {

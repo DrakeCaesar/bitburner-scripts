@@ -186,10 +186,14 @@ function hasPendingP2Work(ctx: IdleMaintenanceCtx): boolean {
 }
 
 function hasPendingLabyrinthWork(ctx: IdleMaintenanceCtx): boolean {
+  const charisma = ctx.ns.getPlayer().skills.charisma
   for (const target of ctx.targets.values()) {
     if (target.modelId !== LABYRINTH_MODEL) continue
     if (target.status !== "active" && target.status !== "waiting_worker") continue
     if (target.awaitProbeAfter) continue
+    // A labyrinth the player cannot enter yet must not keep the coordinator from probing/migrating.
+    const requiredCharisma = getServerDetails(ctx.dnet, target.host)?.requiredCharismaSkill ?? 0
+    if (charisma < requiredCharisma) continue
     if (labyrinthExplorers(ctx.workerPool, target.host).length > 0) return true
   }
   return false

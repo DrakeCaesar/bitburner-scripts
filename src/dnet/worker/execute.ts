@@ -49,6 +49,10 @@ function isLabyrinthMoveGuess(guess: string): boolean {
   return guess === "n" || guess === "e" || guess === "s" || guess === "w"
 }
 
+/** Heartbeat reads per auth attempt and how many rounds before the worker gives up on the log. */
+const AUTH_FEEDBACK_LOGS = 10
+const AUTH_FEEDBACK_ROUNDS = 3
+
 function labyrinthMoveMessage(message: string | undefined): boolean {
   if (!message) return false
   return (
@@ -151,18 +155,16 @@ export async function runAuthCommand(ns: NS, dnet: WorkerDnetApi, cmd: AuthComma
       return
     }
 
-    while (true) {
+    // Model feedback ("Higher"/"Lower", charsets, ...) exists only in the server's log. Noise traffic
+    // can outpace one-at-a-time peeks on busy servers, which would pin this worker (and every target
+    // sharing it) in an endless heartbeat loop, so read a batch and bound the attempts.
+    let lastHeartbleed: { success: boolean; logs: string[]; message?: string } | null = null
+    for (let round = 0; round < AUTH_FEEDBACK_ROUNDS; round++) {
       writeDeadline(Date.now() + estimateHeartbleedMs(ns, details))
 
-      const hb = await dnet.heartbleed(cmd.target, { peek: true })
-      if (!hb.success || hb.logs.length === 0) {
-        writeResult({
-          success: false,
-          message: noAuthFeedbackMessage(hb),
-          code: result.code,
-        })
-        return
-      }
+      const hb = await dnet.heartbleed(cmd.target, { peek: true, logsToCapture: AUTH_FEEDBACK_LOGS })
+      lastHeartbleed = hb
+      if (!hb.success || hb.logs.length === 0) break
 
       const matched = hb.logs.map((log) => parseAuthLog(log, cmd.guess)).find((row) => row != null)
       if (matched) {
@@ -175,8 +177,16 @@ export async function runAuthCommand(ns: NS, dnet: WorkerDnetApi, cmd: AuthComma
         return
       }
 
-      await dnet.heartbleed(cmd.target)
+      if (hb.logs.length < AUTH_FEEDBACK_LOGS) break
+      // Discard the inspected noise so the next peek moves toward the auth entry.
+      await dnet.heartbleed(cmd.target, { logsToCapture: AUTH_FEEDBACK_LOGS })
     }
+
+    writeResult({
+      success: false,
+      message: lastHeartbleed ? noAuthFeedbackMessage(lastHeartbleed) : "no auth feedback (heartbleed failed)",
+      code: result.code,
+    })
   } catch {
     writeResult({ success: false, message: "auth command error" })
   }

@@ -295,17 +295,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
       deadlineArchive,
       sessionRestoreQueue
     )
-    pruneWorkers(
-      ns,
-      workerPool,
-      portPool,
-      targets,
-      pendingSpawns,
-      spawnPlans,
-      masterLog,
-      idleMaintenanceGate,
-      deadlineArchive
-    )
+    pruneWorkers(ns, masterLog, dispatchCtx)
     mutationSync.tick(ns, workerPool, targets, (ts) => {
       masterLog.append("sync", `mutation ${ts} (background probes)`)
     })
@@ -370,6 +360,8 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
     )
     dispatchP2Reallocs(ns, dnet, workerPool, masterLog, dispatchCtx)
     dispatchLabyrinth({
+      ns,
+      dnet,
       workerPool,
       targets,
       attemptLog,
@@ -488,7 +480,7 @@ function buildSnapshot(
 }
 
 function finishUrgentProbe(workerHost: string, targets: Map<string, AuthTarget>, urgentProbeHosts: Set<string>): void {
-  if (!urgentProbeHosts.delete(workerHost)) return
+  urgentProbeHosts.delete(workerHost)
   for (const target of targets.values()) {
     if (!target.awaitProbeAfter || target.awaitProbeWorker !== workerHost) continue
     target.awaitProbeAfter = false
@@ -1755,6 +1747,7 @@ function spawnWorkers(
       ctx.idleMaintenanceGate,
       ctx.deadlineArchive
     )
+    clearTargetWorkerRefs(ctx, target.host)
   }
 
   type Candidate = { target: AuthTarget; existingPlan: SpawnPlan | undefined }
@@ -1937,6 +1930,14 @@ function abortSpawnPlan(
 function clearTargetWorkerRefs(ctx: WorkerDispatchCtx, workerHost: string): void {
   if (!ctx.targets) return
   for (const t of ctx.targets.values()) {
+    // A probe this target waits for can never arrive from a worker that left the pool.
+    if (t.awaitProbeAfter && t.awaitProbeWorker === workerHost) {
+      t.awaitProbeAfter = false
+      t.awaitProbeWorker = null
+      if (t.status === "waiting_worker" && t.lastError === "neighbor link lost") {
+        t.status = "active"
+      }
+    }
     if (t.modelId === LABYRINTH_MODEL && t.solverState != null && typeof t.solverState === "object") {
       const lab = t.solverState as LabyrinthState
       if (lab.type === "labyrinth") {
@@ -1979,6 +1980,7 @@ function sendCommand(
       ctx.idleMaintenanceGate,
       ctx.deadlineArchive
     )
+    clearTargetWorkerRefs(ctx, wi.host)
     return false
   }
   if (wi.pid > 0 && !ns.isRunning(wi.pid)) {
@@ -2243,62 +2245,34 @@ function checkCommandDeadlines(
   }
 }
 
-function pruneWorkers(
-  ns: NS,
-  workerPool: WorkerPool,
-  portPool: PortPool,
-  targets: Map<string, AuthTarget>,
-  pendingSpawns: Set<string>,
-  spawnPlans: Map<string, SpawnPlan>,
-  masterLog: MasterActionLog,
-  idleMaintenanceGate: IdleMaintenanceGate,
-  deadlineArchive: DeadlineArchive
-): void {
+function pruneWorkers(ns: NS, masterLog: MasterActionLog, ctx: WorkerDispatchCtx): void {
   const now = Date.now()
-  for (const [host, wi] of workerPool.workers) {
+  const drop = (host: string, reason: string): void => {
+    dropWorker(
+      ns,
+      host,
+      ctx.workerPool,
+      ctx.portPool,
+      ctx.pendingSpawns,
+      ctx.spawnPlans,
+      masterLog,
+      reason,
+      ctx.idleMaintenanceGate,
+      ctx.deadlineArchive
+    )
+    clearTargetWorkerRefs(ctx, host)
+  }
+  for (const [host, wi] of ctx.workerPool.workers) {
     if (wi.commandPort <= 0) {
-      dropWorker(
-        ns,
-        host,
-        workerPool,
-        portPool,
-        pendingSpawns,
-        spawnPlans,
-        masterLog,
-        "no port",
-        idleMaintenanceGate,
-        deadlineArchive
-      )
+      drop(host, "no port")
       continue
     }
     if (wi.pid <= 0 && now - wi.lastActivityAt > WORKER_TIMEOUT_MS) {
-      dropWorker(
-        ns,
-        host,
-        workerPool,
-        portPool,
-        pendingSpawns,
-        spawnPlans,
-        masterLog,
-        "spawn timeout",
-        idleMaintenanceGate,
-        deadlineArchive
-      )
+      drop(host, "spawn timeout")
       continue
     }
     if (wi.pid > 0 && !isWorkerAlive(ns, wi)) {
-      dropWorker(
-        ns,
-        host,
-        workerPool,
-        portPool,
-        pendingSpawns,
-        spawnPlans,
-        masterLog,
-        "dead",
-        idleMaintenanceGate,
-        deadlineArchive
-      )
+      drop(host, "dead")
       continue
     }
   }
