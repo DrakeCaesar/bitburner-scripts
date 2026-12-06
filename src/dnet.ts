@@ -2,10 +2,14 @@ import { NS } from "@ns"
 import { runCoordinator } from "./dnet/engine/coordinator.js"
 import { createDashboard, renderDashboard } from "./dnet/ui/dashboard.js"
 import { openTailLog, renderTabbedTailLog } from "@/libraries/scriptLogUiLayout.js"
+import { killOtherInstances } from "./libraries/batchCalculations.js"
 
 export async function main(ns: NS): Promise<void> {
   ns.disableLog("ALL")
   ns.clearLog()
+  // Every other long-running entry script does this: two coordinators double the ns.sleep timer
+  // load, the registry syncs and the tail renders, which is what shows up as a laggy game.
+  await killOtherInstances(ns)
   openTailLog(ns, "dnet")
 
   const dashboard = createDashboard()
