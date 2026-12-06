@@ -660,6 +660,12 @@ export class StockMarketSim {
   cash: number
   tick = 0
   ticksUntilCycle: number
+  /**
+   * Money spent on the 4S TIX API, which the strategy can buy for itself. It is a real purchase, so
+   * the account value drops, but it buys an asset rather than being lost — drawdown treats it that
+   * way so a deliberate investment does not read as an 80% collapse.
+   */
+  marketDataSpend = 0
 
   constructor(options: { seed: number; cash: number; rng?: Rng }) {
     this.rng = options.rng ?? mulberry32(options.seed)
@@ -930,6 +936,8 @@ export interface StockTraderNsStub {
     getConstants(): Record<string, number>
     hasTixApiAccess(): boolean
     has4SDataTixApi(): boolean
+    /** Buy the 4S Market Data TIX API: false when the simulated player cannot afford it. */
+    purchase4SMarketDataTixApi(): boolean
     buyStock(symbol: string, shares: number): number
     sellStock(symbol: string, shares: number): number
     buyShort(symbol: string, shares: number): number
@@ -952,10 +960,12 @@ export interface NsStubOptions {
 export function createNsStub(sim: StockMarketSim, options: NsStubOptions = {}): StockTraderNsStub {
   const bitNode = options.bitNode ?? 8
   const ownedSf8 = options.ownedSf8 ?? 3
-  const marketData = options.marketData ?? true
+  // Mutable: the strategy may buy the 4S API itself (buy4sAtNetWorth), which is what makes that
+  // option measurable here rather than only in game.
+  let hasMarketData = options.marketData ?? true
   const requireMarketData = (name: string): void => {
     // The game throws rather than returning a placeholder, so the strategy must never call these.
-    if (!marketData) throw new Error(`You don't have 4S Market Data TIX API Access! (${name})`)
+    if (!hasMarketData) throw new Error(`You don't have 4S Market Data TIX API Access! (${name})`)
   }
   const constants = {
     msPerStockUpdate: MS_PER_STOCK_UPDATE,
@@ -992,7 +1002,17 @@ export function createNsStub(sim: StockMarketSim, options: NsStubOptions = {}): 
       getSaleGain: (symbol, shares, side) => sim.getSaleGain(symbol, shares, side),
       getConstants: () => ({ ...constants }),
       hasTixApiAccess: () => true,
-      has4SDataTixApi: () => marketData,
+      has4SDataTixApi: () => hasMarketData,
+      purchase4SMarketDataTixApi: () => {
+        if (hasMarketData) return true
+        const cost = constants.MarketDataTixApi4SCost
+        if (sim.cash < cost) return false
+        // The game's loseMoney, which is all the purchase does to the account.
+        sim.cash -= cost
+        sim.marketDataSpend += cost
+        hasMarketData = true
+        return true
+      },
       buyStock: (symbol, shares) => sim.buyLong(symbol, shares),
       sellStock: (symbol, shares) => sim.sellLong(symbol, shares),
       buyShort: (symbol, shares) => sim.openShort(symbol, shares),

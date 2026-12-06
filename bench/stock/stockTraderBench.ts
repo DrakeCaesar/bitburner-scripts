@@ -88,6 +88,7 @@ const CONFIG_FLAGS: Record<string, ConfigFlagSpec> = {
   "pooled-vol": { key: "pooledVolatility", kind: "boolean" },
   "outlook-filter": { key: "outlookFilter", kind: "boolean" },
   "edge-confidence": { key: "edgeConfidence", kind: "number" },
+  "buy-4s-at": { key: "buy4sAtNetWorth", kind: "number" },
 }
 
 interface CliOptions {
@@ -308,6 +309,12 @@ function parseArgs(argv: readonly string[]): CliOptions {
     }
   }
 
+  // `--no-4s` models a player who never buys the API, which is what every earlier comparison meant.
+  // Ask for the purchase explicitly with `--buy-4s-at <amount>` to measure it.
+  if (!options.marketData && options.config.buy4sAtNetWorth === undefined) {
+    options.config.buy4sAtNetWorth = 0
+  }
+
   return options
 }
 
@@ -350,6 +357,8 @@ Config overrides (defaults come from src/libraries/stock/config.ts)
   --outlook-filter <0|1>    Without 4S, filter otlkMag from direction bits (v6); with
                             --pooled-vol this is v6
   --edge-confidence <f>     Shrink a filtered edge by f posterior standard deviations (default 0)
+  --buy-4s-at <n>           Buy the 4S TIX API once net worth reaches n (default 30b in game,
+                            0 under --no-4s)
   --no4s-entry-edge <f>     Entry threshold when there is no 4S data (default 0.003)
   --no4s-rotation <f>       Rotation hurdle when there is no 4S data (default 64)
   --history-ticks <n>       Updates used to estimate edge and volatility without 4S (default 40)
@@ -513,6 +522,9 @@ function printRun(result: BenchResult, options: CliOptions): void {
       `${count(result.shorts)} short, ${count(result.covers)} cover)`
   )
   console.log(`commission       ${money(result.commissionPaid)}`)
+  if (result.marketDataSpend > 0) {
+    console.log(`4S API bought    ${money(result.marketDataSpend)} (spent, so it is not in net worth)`)
+  }
   console.log(`realized / unreal ${signedMoney(result.realizedProfit)} / ${signedMoney(result.unrealizedProfit)}`)
   console.log(
     `win rate         ${result.winRate === null ? "n/a" : pct(result.winRate)} of ${result.sells + result.covers} closed legs`

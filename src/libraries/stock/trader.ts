@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Stock trader: allocate by the edge that will be left *after* our own trades.
  *
  * The game moves a stock's forecast toward 50% whenever anyone trades it
@@ -31,10 +31,8 @@ import {
 } from "@/libraries/stock/config.js"
 import { createBlindCycleState, observeBlindCycle, type BlindCycleState } from "@/libraries/stock/blindCycle.js"
 import { createDerivedState, observeDerived, type DerivedState } from "@/libraries/stock/derived.js"
+import { POS_LONG, POS_SHORT, liquidateAllPositions, sell } from "@/libraries/stock/positions.js"
 import type { StockPositionSide, StockSymbolSnapshot, StockTraderSnapshot } from "@/libraries/stock/types.js"
-
-const POS_LONG: StockPositionSide = "L"
-const POS_SHORT: StockPositionSide = "S"
 
 /** Updates between market cycles (StockMarketConstants.TicksPerCycle). */
 export const STOCK_TICKS_PER_CYCLE = 75
@@ -182,7 +180,7 @@ export function estimateEdge(prices: readonly number[], ticks: number): number |
 
 /**
  * Volatility estimated from price history. One update moves the price by a factor of
- * `1 ± v * volatility` with `v` uniform on [0, 1], so the mean absolute log return is half the
+ * `1 Â± v * volatility` with `v` uniform on [0, 1], so the mean absolute log return is half the
  * volatility.
  */
 export function estimateVolatility(prices: readonly number[], ticks: number): number {
@@ -451,6 +449,7 @@ export function buildConfigSummary(ns: NS, config: StockTraderConfig): string {
     if (cfg.outlookFilter) derived += ", v6 outlook filter"
     else if (cfg.no4sCycleAware) derived += ", cycle-aware"
     if (cfg.pooledVolatility) derived += ", pooled volatility"
+    if (cfg.buy4sAtNetWorth > 0) derived += `, buys 4S at ${formatMoney(ns, cfg.buy4sAtNetWorth)}`
   }
   const source = thresholds.fromPrices ? `prices (${cfg.historyTicks} updates)` : "4S forecast"
   return (
@@ -497,35 +496,6 @@ export function collectTraderSnapshot(
   }
 }
 
-export function hasAnyStockPosition(ns: NS): boolean {
-  for (const sym of ns.stock.getSymbols()) {
-    const [longShares, , shortShares] = ns.stock.getPosition(sym)
-    if (longShares > 0 || shortShares > 0) return true
-  }
-  return false
-}
-
-function sell(ns: NS, symbol: string, shares: number, side: StockPositionSide, actions: string[], label: string): void {
-  if (shares < 1) return
-  if (side === POS_LONG) ns.stock.sellStock(symbol, shares)
-  else ns.stock.sellShort(symbol, shares)
-  actions.push(`${label} ${symbol} x${shares}`)
-}
-
-/** Sell all longs and cover all shorts (one pass over every symbol). */
-export function liquidateAllPositions(ns: NS): string[] {
-  const actions: string[] = []
-  for (const sym of ns.stock.getSymbols()) {
-    const [longShares, , shortShares] = ns.stock.getPosition(sym)
-    if (longShares > 0) sell(ns, sym, longShares, POS_LONG, actions, "SELL")
-    if (shortShares > 0) sell(ns, sym, shortShares, POS_SHORT, actions, "COVER")
-  }
-  if (actions.length === 0) {
-    actions.push(hasAnyStockPosition(ns) ? "(no trades this pass)" : "(flat — no positions)")
-  }
-  return actions
-}
-
 function sharesAffordable(
   ns: NS,
   symbol: string,
@@ -546,6 +516,32 @@ function sharesAffordable(
 }
 
 /**
+ * Buy the 4S Market Data TIX API ourselves once the account is worth `buy4sAtNetWorth`.
+ *
+ * The game charges for it in home cash, so anything held is sold in this update; the strategy then
+ * re-enters on real forecasts in that same update, because this runs before the thresholds are
+ * resolved. The access lasts the rest of the BitNode â€” an augmentation install keeps it
+ * (`prestigeAugmentation` resets money but not the flag), a BitNode clears
+ * it â€” so it is paid at most once per run and never again.
+ */
+function buyMarketDataIfDue(ns: NS, cfg: StockTraderConfig, actions: string[]): boolean {
+  if (!(cfg.buy4sAtNetWorth > 0) || ns.stock.has4SDataTixApi()) return false
+  const symbols = ns.stock.getSymbols()
+  const netWorth = ns.getServerMoneyAvailable("home") + liquidationValue(ns, symbols)
+  if (netWorth < cfg.buy4sAtNetWorth) return false
+  const cost = ns.stock.getConstants().MarketDataTixApi4SCost
+  if (ns.getServerMoneyAvailable("home") < cost) {
+    // Only the sales: the "(flat)" placeholder liquidateAllPositions adds is not an action.
+    actions.push(...liquidateAllPositions(ns).filter((line) => line.startsWith("SELL") || line.startsWith("COVER")))
+  }
+  // Returns false when the price is multiplied above what we hold; the cash is kept and the next
+  // update tries again once the account has grown.
+  if (!ns.stock.purchase4SMarketDataTixApi()) return false
+  actions.push(`BOUGHT 4S Market Data TIX API for ${formatMoney(ns, cost)}`)
+  return true
+}
+
+/**
  * One market update: close what has turned, swap the weakest holding when a candidate is worth the
  * round trip, then hand out the investable cash by impact-adjusted expected growth. Never trims:
  * selling a position back to a target every update pays the impact twice for nothing.
@@ -556,10 +552,13 @@ export function runStockTradingTick(
   state: StockTraderState = createStockTraderState()
 ): string[] {
   const cfg = mergeStockTraderConfig(config)
+  const actions: string[] = []
+  // Phase 0: the 4S API, if this account qualifies. Before the thresholds, so the rest of this tick
+  // already sees real forecasts instead of estimates.
+  buyMarketDataIfDue(ns, cfg, actions)
   const thresholds = resolveStockThresholds(ns, cfg)
   const blind = thresholds.fromPrices
   const allowShorts = shortsActive(ns, cfg)
-  const actions: string[] = []
   const symbols = ns.stock.getSymbols()
   const edges = estimateEdges(ns, cfg, state, symbols, !blind)
   const toCycle = blind ? null : observeCycle(state, new Map(symbols.map((sym) => [sym, ns.stock.getForecast(sym)])))

@@ -41,6 +41,15 @@ export interface StockTraderConfig {
    * into a decision, so a company is bought for being probably-good rather than probably-lucky.
    */
   edgeConfidence: number
+  /**
+   * Net worth at which the trader buys the 4S Market Data TIX API for itself (0 = never). The
+   * purchase needs home cash, so anything held is sold in that update and the strategy re-enters
+   * with real forecasts; the cost is one `getConstants().MarketDataTixApi4SCost` and the access
+   * lasts the rest of the BitNode (an augmentation install keeps it, only a BitNode reset clears it).
+   * 30e9 is where the bench puts the break-even at a 3000-update horizon - see section 11 of
+   * docs/stock-trader.md for the table.
+   */
+  buy4sAtNetWorth: number
   /** Most companies held at once. The allocation decides how many are worth it below this. */
   maxOpenPositions: number
   /** Most of net worth in one company. */
@@ -91,6 +100,11 @@ export const DEFAULT_STOCK_TRADER_CONFIG: StockTraderConfig = {
   pooledVolatility: false,
   outlookFilter: false,
   edgeConfidence: 0,
+  // Buy the 4S TIX API ourselves once the account can afford it. Measured break-even is ~29b at a
+  // 3000-update horizon and ~26b at 10000; at the shortest horizon measured (1000 updates) 50b is
+  // break-even, so this waits for 50b: that is the point where even a short run cannot lose, and
+  // longer runs get 1.7x-2.8x. The purchase survives augment installs, only a BitNode reset clears it.
+  buy4sAtNetWorth: 50e9,
   maxOpenPositions: 8,
   maxWeight: 1,
   maxShareFraction: 1,
@@ -156,6 +170,7 @@ export function mergeStockTraderConfig(partial?: Partial<StockTraderConfig>): St
     pooledVolatility: merged.pooledVolatility ?? d.pooledVolatility,
     outlookFilter: merged.outlookFilter ?? d.outlookFilter,
     edgeConfidence: Math.max(0, finiteOrDefault(merged.edgeConfidence, d.edgeConfidence)),
+    buy4sAtNetWorth: Math.max(0, finiteOrDefault(merged.buy4sAtNetWorth, d.buy4sAtNetWorth)),
     maxOpenPositions: Math.max(1, Math.round(finiteOrDefault(merged.maxOpenPositions, d.maxOpenPositions))),
     maxWeight: clamp(finiteOrDefault(merged.maxWeight, d.maxWeight), 0, 1),
     maxShareFraction: clamp(finiteOrDefault(merged.maxShareFraction, d.maxShareFraction), 0, 1),

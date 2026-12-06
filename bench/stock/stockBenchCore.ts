@@ -95,6 +95,8 @@ export interface BenchResult {
   exposureAvgPct: number
   flatTickPct: number
   avgOpenPositions: number
+  /** Money the strategy spent on the 4S TIX API itself (0 when it did not buy it). */
+  marketDataSpend: number
   perSymbol: SymbolStats[]
   equityCurve: number[]
 }
@@ -184,7 +186,7 @@ export function runScenario(options: BenchOptions, createHooks: (sim: StockMarke
   sim.updatePrices()
   hooks.setup?.(sim)
 
-  let peak = Math.max(options.capital, sim.netWorth())
+  let peak = Math.max(options.capital, sim.netWorth() + sim.marketDataSpend)
   let maxDrawdown = 0
   let maxDrawdownPct = 0
   let flatTicks = 0
@@ -195,8 +197,11 @@ export function runScenario(options: BenchOptions, createHooks: (sim: StockMarke
 
     const netWorth = sim.netWorth()
     equityCurve.push(netWorth)
-    peak = Math.max(peak, netWorth)
-    const drawdown = peak - netWorth
+    // The 4S API is bought with cash but buys an asset, so it is marked at cost here: otherwise a
+    // deliberate purchase reads as the deepest drawdown of the run.
+    const wealth = netWorth + sim.marketDataSpend
+    peak = Math.max(peak, wealth)
+    const drawdown = peak - wealth
     if (drawdown > maxDrawdown) {
       maxDrawdown = drawdown
       maxDrawdownPct = peak > 0 ? drawdown / peak : 0
@@ -250,6 +255,7 @@ export function runScenario(options: BenchOptions, createHooks: (sim: StockMarke
     exposureAvgPct: average(exposures),
     flatTickPct: options.ticks > 0 ? flatTicks / options.ticks : 0,
     avgOpenPositions: average(openPositionCounts),
+    marketDataSpend: sim.marketDataSpend,
     perSymbol,
     equityCurve,
   }
@@ -568,6 +574,7 @@ export const NUMERIC_CONFIG_KEYS = [
   "no4sEntryEdge",
   "historyTicks",
   "edgeConfidence",
+  "buy4sAtNetWorth",
   "maxOpenPositions",
   "maxWeight",
   "maxShareFraction",
@@ -757,6 +764,30 @@ export function runSelfTest(): string[] {
       !off.outlookFilter && !off.pooledVolatility && off.edgeConfidence === 0,
       "self-test: third arg 0 should stay on v5"
     )
+  }
+
+  // The 4S TIX API is bought by the strategy itself at `buy4sAtNetWorth`, and only then.
+  {
+    const base: BenchOptions = {
+      seed: 11,
+      capital: 30e9,
+      ticks: 400,
+      config: { ...DEFAULT_STOCK_TRADER_CONFIG, buy4sAtNetWorth: 30e9 },
+      bitNode: 8,
+      ownedSf8: 3,
+      marketData: false,
+    }
+    const buying = runTraderScenario(base)
+    const never = runTraderScenario({ ...base, config: { ...base.config, buy4sAtNetWorth: 0 } })
+    check(buying.marketDataSpend === 25e9, `self-test: should have paid 25b for 4S, paid ${buying.marketDataSpend}`)
+    check(never.marketDataSpend === 0, "self-test: a zero threshold must never buy 4S")
+    check(
+      buying.finalNetWorth !== never.finalNetWorth,
+      "self-test: buying 4S must change the run (it spends 25b, then trades on real forecasts)"
+    )
+    // Below the threshold nothing may be spent, whatever the horizon.
+    const poor = runTraderScenario({ ...base, capital: 1e9 })
+    check(poor.marketDataSpend === 0, "self-test: below the threshold nothing may be spent")
   }
 
   // Determinism: identical seed -> identical result.

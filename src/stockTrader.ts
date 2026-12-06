@@ -9,12 +9,11 @@ import type { SimJob } from "@/libraries/stock/simTypes.js"
 import {
   collectTraderSnapshot,
   createStockTraderState,
-  hasAnyStockPosition,
   hasMarketData,
   hasRequiredStockAccess,
-  liquidateAllPositions,
   runStockTradingTick,
 } from "@/libraries/stock/trader.js"
+import { hasAnyStockPosition, liquidateAllPositions } from "@/libraries/stock/positions.js"
 import { createTabbedTailLog, openTailLog } from "@/libraries/scriptLogUiLayout.js"
 
 /** Backdrop: how many simulated runs, and the first horizon. Each extension doubles it. */
@@ -164,12 +163,16 @@ export async function main(ns: NS): Promise<void> {
 
   if (!hasMarketData(ns)) {
     const { config } = parseStockTraderArgs(ns)
+    const autoBuy =
+      config.buy4sAtNetWorth > 0
+        ? `, and buys the 4S TIX API itself once net worth reaches $${ns.format.number(config.buy4sAtNetWorth)}`
+        : ""
     ns.tprint(
       `No 4S Market Data TIX API: forecasts and volatilities are unavailable, ` +
         (config.outlookFilter
           ? `so the outlook is filtered from the price directions and volatility from the ` +
-            `cross-section (v6). Expect fewer, noisier trades than with 4S.`
-          : `so the edge is estimated from the last ${config.historyTicks} price updates instead. ` +
+            `cross-section (v6)${autoBuy}. Expect fewer, noisier trades than with 4S.`
+          : `so the edge is estimated from the last ${config.historyTicks} price updates instead${autoBuy}. ` +
             `Expect fewer, noisier trades than with 4S.`)
     )
   }

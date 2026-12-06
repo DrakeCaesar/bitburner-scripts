@@ -621,6 +621,59 @@ does not re-tune them, and it is the obvious next thing to measure. `historyTick
 fallback window under v6 — the filter supplies the edge — so a no-4S tuning search is spending one
 gene on something that no longer moves the result.
 
+### Buying the 4S API ourselves
+
+`buy4sAtNetWorth` (default $50b) makes the trader buy the 4S Market Data TIX API itself. It needs the
+cash in hand, so when the account first reaches the threshold the open positions are sold in that
+update, the purchase is made, and the strategy re-enters on real forecasts — no manual liquidate and
+no restart. Two facts from the game decide the shape of the rule:
+
+- **The purchase survives augmentations.** `has4SDataTixApi` is cleared only in `prestigeSourceFile`,
+  so an install keeps it; only a BitNode reset loses it. It is paid once per run.
+- **An install destroys cash _and_ positions.** `prestigeAugmentation` sets money to $1,000 and then
+  calls `initStockMarket()`, which rebuilds every `Stock` from scratch — every position, average price
+  and open order is gone, with no refund. So if an install is imminent, buying the API with cash that
+  is about to evaporate is free; but selling positions to raise that cash recovers nothing either,
+  because the cash is reset too. The market restarts at its initial prices.
+
+Measured in the model, from a $250m start (the BN8 opening) on seeds 1-16/40 of stream 5, against a
+run that never buys:
+
+| horizon                | ratio vs never buying           | seeds better | mean drawdown |
+| ---------------------- | ------------------------------- | ------------ | ------------- |
+| 3,000 updates (5h)     | never reaches the threshold     | —            | —             |
+| 6,000 updates (10h)    | **1.24×** (1.07–1.44), 40 seeds | 26/40        | 5.6% vs 9.9%  |
+| 10,000 updates (16.7h) | **3.10×** (2.68–3.58), 16 seeds | 16/16        | 5.6% vs 8.3%  |
+
+The threshold matters more than it looks, because the trigger spends a fixed $25b of whatever the
+account is worth at that moment. Buying at $30b (83% of the account) measured **0.76×** over 10h from
+$250m — worse than never buying — because so little capital is left to compound. $50b and $100b both
+came out ahead (1.24× and 1.27× at 10h); $50b is the default because it fires earlier in a long run,
+where the win is largest, and it improves the drawdown tail as well.
+
+### Ending a run: sell the portfolio before the install
+
+The mirror image of the purchase, and the one step worth getting right. `initStockMarket()` is called
+from `prestigeAugmentation`, so installing augmentations rebuilds every `Stock`: shares, average
+prices and open orders are destroyed with no refund. `money` is reset to $1,000 in the same pass, so
+**selling only pays off if the cash is spent on augmentations first** — sell, buy, then install. Sell
+and install without buying in between and nothing is recovered.
+
+`run buyAugments.js` does the whole sequence now: it kills the trader (otherwise the next update buys
+the portfolio straight back), sells every long and covers every short, prints the trades and the
+resulting cash, and only then runs the purchase plan — which is the moment the money has to be in
+hand, since `purchaseAugmentations` reads `Player.money`. `run buyAugments.js keepstocks` opts out for
+the buy-now-install-later workflow, and `dryrun` never touches the market (it says so when positions
+exist, because the plan it prints counts home cash only).
+
+Selling costs one spread per position, about 0.7% of it — half a round trip — against losing 100% of
+it on the other branch.
+
+The bench models the purchase itself, so it is measurable: `--no-4s` keeps its old meaning (a player
+who never buys), and `--buy-4s-at <n>` turns the rule on. A run that buys reports
+`4S API bought $25b` in its summary, and the drawdown treats the spend as an asset rather than as an
+81% collapse — without that, the purchase showed up as the deepest drawdown of every run.
+
 ## 12. Pushing forecasts by hacking
 
 `grow(host, { stock: true })` raises the hidden forecast target of the company that owns `host` by 0.1
