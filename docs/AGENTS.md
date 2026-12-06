@@ -608,6 +608,15 @@ value below 1 undershoots. Turning the old defaults back on costs 8-13% of the i
 the growth in the table above came from (the single-seed numbers before this change were 4.274 / 4.443 /
 4.534 / 4.770 on the purchased farm).
 
+**Every money figure is the player's share, and BitNode-8's share is zero.** A hack removes `steal` from
+the target but pays `steal x ScriptHackMoneyGain` (`helpers.hack` in NetscriptHelpers), so `batch.ts` reads
+`ns.getBitNodeMultipliers().ScriptHackMoneyGain` and folds it into `Money/Batch`, `Money/Cycle`,
+`Money/Second` and the `Hack $ / cycle` prediction. In BitNode-8 that multiplier is **0**: the batches drain
+the target and grow it back, the port collects a real report per hack, and the player earns nothing — the
+config table now says so in a `BitNode Hack $` row instead of promising ~200m a cycle. The bits are still
+worth running there for hacking XP and for the stock influence the `stock` flag on `hack`/`grow` adds; only
+the money means nothing.
+
 **No batch may be sized below one thread, and the search stops where threads stop making sense.** The
 threshold is "share of the money left after the hack", so the hack threads are `floor((1 - threshold) /
 hackPercent)` — below one for any threshold above `1 - hackPercent`, which is only 0.4% for a strong player

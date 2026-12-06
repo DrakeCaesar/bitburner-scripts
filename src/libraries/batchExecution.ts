@@ -63,6 +63,11 @@ function drainHackIncomePortHandle(handle: ReturnType<NS["port"]["getHandle"]>):
   return { total, count }
 }
 
+export interface HackIncomeSample {
+  total: number
+  reports: number
+}
+
 /** Poll-drain until all hack reports are in (or the cycle process has ended). */
 export async function collectHackIncomeWhileBatchRuns(
   ns: NS,
@@ -72,8 +77,8 @@ export async function collectHackIncomeWhileBatchRuns(
   port = BATCH_HACK_INCOME_PORT,
   onInterval?: () => void,
   whileAsleep?: (ms: number) => Promise<void>
-): Promise<number> {
-  if (expectedReports <= 0) return 0
+): Promise<HackIncomeSample> {
+  if (expectedReports <= 0) return { total: 0, reports: 0 }
 
   const drainIntervalMs = getPortDrainIntervalMs(batchIntervalMs)
   let total = 0
@@ -101,7 +106,7 @@ export async function collectHackIncomeWhileBatchRuns(
   }
 
   pull()
-  return total
+  return { total, reports: received }
 }
 
 export interface BatchHackingScripts {
@@ -319,6 +324,14 @@ export interface BatchExecutionResult {
   /** Batches that actually fit the nodes — how many the cycle ran. */
   completeBatches: number
   actualHackIncome: number
+  /**
+   * Hack reports read off the income port, and how many the placed batches should have sent. A cycle
+   * that reports 0 income is only meaningful next to these: all reports arriving with 0 means the game
+   * paid nothing (BitNode-8's `ScriptHackMoneyGain` is 0), while missing reports mean `hack.js` never
+   * wrote — two very different problems that both used to look like "0.000".
+   */
+  hackReports: number
+  expectedHackReports: number
   /**
    * What the placed batches' own hack threads should take (`calculateBatchSteal` per batch, summed).
    * `executeBatches` recomputes the hack threads of every batch against the predicted XP growth, so
@@ -605,7 +618,14 @@ export async function executeBatches(
   const predictedHackIncome = batchSteals.slice(0, completeBatches).reduce((sum, steal) => sum + steal, 0)
 
   if (planOnly) {
-    return { batches, completeBatches, actualHackIncome: 0, predictedHackIncome }
+    return {
+      batches,
+      completeBatches,
+      actualHackIncome: 0,
+      hackReports: 0,
+      expectedHackReports: 0,
+      predictedHackIncome,
+    }
   }
 
   if (usePorts) {
@@ -626,6 +646,7 @@ export async function executeBatches(
   const cycleStillRunning = () => lastPid > 0 && ns.isRunning(lastPid)
 
   let actualHackIncome = 0
+  let hackReports = 0
   if (lastPid > 0) {
     const shareLeftoverRam = shareLeftoverRamWhileBatching
       ? () => {
@@ -647,7 +668,7 @@ export async function executeBatches(
 
     if (usePorts) {
       const batchIntervalMs = effectiveBatchDelay * operationsPerBatch
-      actualHackIncome = await collectHackIncomeWhileBatchRuns(
+      const collected = await collectHackIncomeWhileBatchRuns(
         ns,
         expectedHackReports,
         batchIntervalMs,
@@ -656,6 +677,8 @@ export async function executeBatches(
         shareLeftoverRam,
         whileAsleep
       )
+      actualHackIncome = collected.total
+      hackReports = collected.reports
     } else {
       // No ports: just wait for the last process to exit
       const sleep = whileAsleep ?? ((ms: number) => ns.sleep(ms))
@@ -668,7 +691,7 @@ export async function executeBatches(
 
   // Only the batches that were actually placed contribute, and they are the first `completeBatches`
   // in planning order.
-  return { batches, completeBatches, actualHackIncome, predictedHackIncome }
+  return { batches, completeBatches, actualHackIncome, hackReports, expectedHackReports, predictedHackIncome }
 }
 
 /**

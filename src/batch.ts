@@ -46,6 +46,19 @@ const SHARE_LEFTOVER_RAM_WHILE_BATCHING = false
 /** Batch algorithm options — edit here or override fields for benchmark runs. */
 const options: BatchOptions = DEFAULT_BATCH_OPTIONS
 
+/**
+ * Share of a hack's steal that reaches the player (`ScriptHackMoneyGain`): 1 everywhere but
+ * BitNode-8, which pays 0 — the target still loses the money. `getBitNodeMultipliers` throws without
+ * Source-File 5, and every other BitNode is 1x, so that is the fallback.
+ */
+function readHackGainMultiplier(ns: NS): number {
+  try {
+    return ns.getBitNodeMultipliers().ScriptHackMoneyGain
+  } catch {
+    return 1
+  }
+}
+
 export async function main(ns: NS) {
   const batchOptions = parseBatchArgs(ns.args)
   const playerHackLevel = batchOptions.playerHackLevel
@@ -57,6 +70,11 @@ export async function main(ns: NS) {
   const renderLog = () => renderTabbedTailLog(ns, tabbedLog)
   const whileAsleep = (ms: number) => sleepUntilTabLayoutRefresh(ns, tabbedLog, ms).then(() => undefined)
   const fmtTime = (ms: number) => formatGameTimeMs(ms, (m) => ns.format.time(m))
+  // A hack takes `steal` off the server but pays the player `steal x ScriptHackMoneyGain`
+  // (`helpers.hack` in the game's NetscriptHelpers). BitNode-8 sets it to 0: the batches drain and
+  // regrow the target while earning no money at all. Reading it needs Source-File 5, so anyone
+  // without it keeps the 1x assumption every BitNode but 8 satisfies.
+  const hackGainMult = readHackGainMultiplier(ns)
 
   // Append only during prep sim — re-render at phase boundaries so React tab clicks are not reset every line
   const prepLogOptions = {
@@ -246,9 +264,9 @@ export async function main(ns: NS) {
     // difficulty is already the floor here, which is where the hacks land.
     const hackChance = ns.formulas.hacking.hackChance(server, player)
     // Money per cycle is the placed batches' own steals (each batch's hack threads floor differently
-    // as the predicted XP grows), priced at the chance the hacks land: the average cycle, not the best
-    // one. The per-batch figure is their average.
-    const totalMoneyPerCycle = plan.predictedHackIncome * hackChance
+    // as the predicted XP grows), priced at the chance the hacks land and at the BitNode's share: the
+    // average cycle, not the best one. The per-batch figure is their average.
+    const totalMoneyPerCycle = plan.predictedHackIncome * hackChance * hackGainMult
     const moneyPerBatch = batches > 0 ? totalMoneyPerCycle / batches : 0
     const moneyPerSecond = predictedBatchCycleTime > 0 ? (totalMoneyPerCycle / predictedBatchCycleTime) * 1000 : 0
 
@@ -269,6 +287,17 @@ export async function main(ns: NS) {
       { label: "Money/Cycle", value: ns.format.number(totalMoneyPerCycle) },
       { label: "Money/Second", value: `${ns.format.number(moneyPerSecond)}/s` },
       { label: "Hack Chance", value: `${(hackChance * 100).toFixed(2)}% (money above is the average cycle)` },
+      ...(hackGainMult !== 1
+        ? [
+            {
+              label: "BitNode Hack $",
+              value:
+                hackGainMult === 0
+                  ? "0x — hacks drain the target but earn nothing here (BN8); batches only give XP"
+                  : `${(hackGainMult * 100).toFixed(0)}% of the steal reaches you`,
+            },
+          ]
+        : []),
       { label: "Parallel Batches", value: batches.toString() },
       { label: "Total Nodes", value: nodes.length.toString() },
       { label: "Total RAM", value: ns.format.ram(totalMaxRam) }
@@ -361,13 +390,8 @@ export async function main(ns: NS) {
     await renderLog()
 
     const batchStartTime = Date.now()
-    const { completeBatches, actualHackIncome, predictedHackIncome } = await executeBatches(
-      ns,
-      batchConfig,
-      threads,
-      timings,
-      batches
-    )
+    const { completeBatches, actualHackIncome, predictedHackIncome, hackReports, expectedHackReports } =
+      await executeBatches(ns, batchConfig, threads, timings, batches)
     if (completeBatches == 0) {
       tabbedLog.tab("results").reset().text("ERROR: No batches were executed. Exiting.")
       await renderLog()
@@ -380,7 +404,7 @@ export async function main(ns: NS) {
     const actualBatchCycleTime = batchEndTime - batchStartTime
     const actualCycleMoney = actualHackIncome
 
-    const predictedCycleMoney = predictedHackIncome * hackChance
+    const predictedCycleMoney = predictedHackIncome * hackChance * hackGainMult
     const showMoneyDelta = !batchOptions.disablePorts
     const moneyDelta = actualCycleMoney - predictedCycleMoney
     const moneyPercentDiff = predictedCycleMoney > 0 ? ((moneyDelta / predictedCycleMoney) * 100).toFixed(1) : "n/a"
@@ -428,14 +452,24 @@ export async function main(ns: NS) {
                   value: `${ns.format.number(predictedMoneyPerSecond)}/s / ${ns.format.number(actualMoneyPerSecond)}/s`,
                 },
                 {
+                  // 0 income with every report in means the game paid nothing (BitNode-8); 0 income
+                  // with reports missing means hack.js never wrote. Different bugs, so both are shown.
+                  // Compared against the steal, because the prediction is already multiplied by 0 there.
+                  label: "Hack reports",
+                  value:
+                    hackReports === expectedHackReports && actualCycleMoney === 0 && predictedHackIncome > 0
+                      ? `${hackReports} / ${expectedHackReports}, every one paid 0`
+                      : `${hackReports} / ${expectedHackReports} on port 21`,
+                },
+                {
                   label: "$ / second Δ",
                   value: `${moneyPerSecondDelta >= 0 ? "+" : ""}${ns.format.number(moneyPerSecondDelta)}/s (${moneyPerSecondPercentDiff}%)`,
                 },
               ]
             : [
-                { label: "Hack $ / cycle", value: ns.format.number(predictedCycleMoney) },
+                { label: "Hack $ / cycle (expected)", value: ns.format.number(predictedCycleMoney) },
                 {
-                  label: "$ / second",
+                  label: "$ / second (expected)",
                   value: `${ns.format.number(predictedMoneyPerSecond)}/s`,
                 },
               ]),
