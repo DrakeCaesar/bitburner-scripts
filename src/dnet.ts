@@ -1,6 +1,6 @@
 import { NS } from "@ns"
-import { runCoordinator } from "./engine/coordinator.js"
-import { createDashboard, renderDashboard } from "./ui/dashboard.js"
+import { runCoordinator } from "./dnet/engine/coordinator.js"
+import { createDashboard, renderDashboard } from "./dnet/ui/dashboard.js"
 import { openTailLog, renderTabbedTailLog } from "@/libraries/scriptLogUiLayout.js"
 
 export async function main(ns: NS): Promise<void> {

@@ -71,7 +71,7 @@ export function dispatchSessionRestore(ctx: SessionRestoreDispatchCtx): void {
   for (const req of ctx.queue.pendingRequests()) {
     const wi = ctx.workerPool.workers.get(req.workerHost)
     if (!wi?.idle || wi.commandPort <= 0) continue
-    if (ctx.ns.peek(wi.replyPort) !== "NULL PORT DATA") continue
+    if (ctx.ns.port.peek(wi.replyPort) !== "NULL PORT DATA") continue
 
     const payload: WorkerCommandPayload = {
       type: "restoreSession",

@@ -20,7 +20,7 @@ export class MutationSync {
   }
 
   peekPort(ns: NS): { raw: string; ts: number | null } {
-    const raw = ns.peek(MUTATION_PORT)
+    const raw = ns.port.peek(MUTATION_PORT)
     if (raw === "NULL PORT DATA") return { raw: "(empty)", ts: null }
     const ts = Number(raw)
     return { raw, ts: Number.isFinite(ts) && ts > 0 ? ts : null }

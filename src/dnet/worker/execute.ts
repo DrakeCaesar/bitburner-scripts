@@ -78,7 +78,7 @@ export async function runAuthCommand(ns: NS, dnet: WorkerDnetApi, cmd: AuthComma
   const workerHost = ns.getHostname()
 
   const writeDeadline = (deadlineAt: number): void => {
-    ns.writePort(
+    ns.port.write(
       replyPort,
       JSON.stringify({
         type: "deadline",
@@ -90,7 +90,7 @@ export async function runAuthCommand(ns: NS, dnet: WorkerDnetApi, cmd: AuthComma
   }
 
   const writeResult = (result: { success: boolean; feedback?: string; message?: string; code?: number }): void => {
-    ns.writePort(
+    ns.port.write(
       replyPort,
       JSON.stringify({
         type: "authResult",
@@ -191,7 +191,7 @@ export async function runLabreportCommand(
   const workerHost = ns.getHostname()
 
   const writeFailure = (message: string): void => {
-    ns.writePort(
+    ns.port.write(
       replyPort,
       JSON.stringify({
         type: "labreportResult",
@@ -211,7 +211,7 @@ export async function runLabreportCommand(
     south: boolean
     west: boolean
   }): void => {
-    ns.writePort(
+    ns.port.write(
       replyPort,
       JSON.stringify({
         type: "labreportResult",
@@ -236,7 +236,7 @@ export async function runLabreportCommand(
 
   const details = readFormulasDetails(dnet, cmd.target)
   if (details) {
-    ns.writePort(
+    ns.port.write(
       replyPort,
       JSON.stringify({
         type: "deadline",
@@ -285,7 +285,7 @@ export async function runLabradarCommand(
   const [originX, originY] = cmd.origin
 
   const writeResult = (payload: { success: boolean; message?: string; goal?: [number, number] | null }): void => {
-    ns.writePort(
+    ns.port.write(
       replyPort,
       JSON.stringify({
         type: "labradarResult",
@@ -310,7 +310,7 @@ export async function runLabradarCommand(
 
   const details = readFormulasDetails(dnet, cmd.target)
   if (details) {
-    ns.writePort(
+    ns.port.write(
       replyPort,
       JSON.stringify({
         type: "deadline",
@@ -343,7 +343,7 @@ export async function runHeartbleedCommand(
   const workerHost = ns.getHostname()
 
   const writeResult = (logEntries: string[]): void => {
-    ns.writePort(
+    ns.port.write(
       replyPort,
       JSON.stringify({
         type: "heartbleedResult",
@@ -361,7 +361,7 @@ export async function runHeartbleedCommand(
 
   const details = readFormulasDetails(dnet, cmd.target)
   if (details) {
-    ns.writePort(
+    ns.port.write(
       replyPort,
       JSON.stringify({
         type: "deadline",
@@ -390,7 +390,7 @@ export async function runReallocCommand(
   const host = cmd.host
 
   const writeDeadline = (): void => {
-    ns.writePort(
+    ns.port.write(
       replyPort,
       JSON.stringify({
         type: "deadline",
@@ -402,7 +402,7 @@ export async function runReallocCommand(
   }
 
   const writeResult = (freeRam: number, blockedRam: number): void => {
-    ns.writePort(
+    ns.port.write(
       replyPort,
       JSON.stringify({
         type: "reallocResult",
@@ -467,7 +467,7 @@ export async function runMigrateCommand(
   const target = cmd.target
 
   const writeDeadline = (): void => {
-    ns.writePort(
+    ns.port.write(
       replyPort,
       JSON.stringify({
         type: "deadline",
@@ -479,7 +479,7 @@ export async function runMigrateCommand(
   }
 
   const writeResult = (success: boolean, message?: string): void => {
-    ns.writePort(
+    ns.port.write(
       replyPort,
       JSON.stringify({
         type: "migrateResult",
@@ -579,7 +579,7 @@ export async function runSpawnCommand(
     message = err instanceof Error ? err.message : "spawn error"
   }
 
-  ns.writePort(
+  ns.port.write(
     replyPort,
     JSON.stringify({
       type: "spawnResult",
@@ -665,7 +665,7 @@ export async function runRestoreSessionCommand(
   const workerHost = ns.getHostname()
 
   const writeResult = (success: boolean, message?: string): void => {
-    ns.writePort(
+    ns.port.write(
       replyPort,
       JSON.stringify({
         type: "restoreSessionResult",
@@ -736,7 +736,7 @@ export async function runProbe(ns: NS, dnet: WorkerDnetApi, replyPort: number): 
   } catch {
     selfHasSession = false
   }
-  ns.writePort(
+  ns.port.write(
     replyPort,
     JSON.stringify({
       type: "probeResult",

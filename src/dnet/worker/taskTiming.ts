@@ -3,6 +3,9 @@ import { NS } from "@ns"
 /** Model id for timing-attack servers (auth time scales with matching prefix length). */
 const TIMING_ATTACK_MODEL = "2G_cellular"
 
+/** Model id of the labyrinth server (duplicated: workers must not import dnet/constants.js). */
+const LABYRINTH_MODEL = "(The Labyrinth)"
+
 const FALLBACK_AUTH_MS = 5_000
 const FALLBACK_HEARTBLEED_MS = 7_500
 const FALLBACK_REALLOC_MS = 8_000
@@ -44,12 +47,20 @@ function timingAttackCorrectChars(details: FormulasServerDetails, guess: string)
   return Math.min(guess.length, details.passwordLength)
 }
 
+/**
+ * The game's labyrinth server keeps depth -1 for its own formulas; 3.0.2 only makes
+ * getServerDetails report the visible depth, which would add the under-leveled auth multiplier.
+ */
+function formulaDetails(details: FormulasServerDetails): FormulasServerDetails {
+  return details.modelId === LABYRINTH_MODEL ? { ...details, depth: -1 } : details
+}
+
 /** Wall-clock ms for dnet.authenticate (excludes coordinator grace). */
 export function estimateAuthMs(ns: NS, details: FormulasServerDetails, guess: string): number {
   const formulas = formulasDnet(ns)
   if (!formulas) return FALLBACK_AUTH_MS
   try {
-    return formulas.getAuthenticateTime(details, 1, undefined, timingAttackCorrectChars(details, guess))
+    return formulas.getAuthenticateTime(formulaDetails(details), 1, undefined, timingAttackCorrectChars(details, guess))
   } catch {
     return FALLBACK_AUTH_MS
   }
@@ -60,7 +71,7 @@ export function estimateHeartbleedMs(ns: NS, details: FormulasServerDetails): nu
   const formulas = formulasDnet(ns)
   if (!formulas) return FALLBACK_HEARTBLEED_MS
   try {
-    return formulas.getHeartbleedTime(details, 1)
+    return formulas.getHeartbleedTime(formulaDetails(details), 1)
   } catch {
     return FALLBACK_HEARTBLEED_MS
   }

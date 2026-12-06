@@ -220,7 +220,7 @@ export interface MasterActionRecord {
 }
 
 export interface MutationPortSnapshot {
-  /** Raw ns.peek() value from MUTATION_PORT at loop start. */
+  /** Raw ns.port.peek() value from MUTATION_PORT at loop start. */
   portRaw: string
   /** Parsed port timestamp, or null if empty/invalid. */
   portTs: number | null

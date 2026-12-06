@@ -35,6 +35,6 @@ export async function main(ns: NS): Promise<void> {
       success,
     }
     if (!success && message) payload.message = message
-    ns.writePort(replyPort, JSON.stringify(payload))
+    ns.port.write(replyPort, JSON.stringify(payload))
   }
 }

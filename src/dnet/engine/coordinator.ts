@@ -139,7 +139,7 @@ function shutdownWorkers(ns: NS, workerPool: WorkerPool, dnet: DnetApi, registry
   for (const wi of workerPool.workers.values()) {
     if (wi.commandPort <= 0) continue
     try {
-      ns.writePort(wi.commandPort, JSON.stringify({ type: "exit" }))
+      ns.port.write(wi.commandPort, JSON.stringify({ type: "exit" }))
     } catch {
       /* port gone */
     }
@@ -199,7 +199,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
   await killAllWorkers(ns, dnet, registry)
   clearDnetGlobalPorts(ns)
   ensureMutationWatcher(ns)
-  ns.writePort(CONTROL_PORT, JSON.stringify({ sessionId, lorePort: LORE_PORT }))
+  ns.port.write(CONTROL_PORT, JSON.stringify({ sessionId, lorePort: LORE_PORT }))
   masterLog.append("startup", "ports cleared, mutation watcher started")
 
   syncRegistryPasswords(dnet, registry, passwords, targets, tryConnect)
@@ -242,7 +242,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
     const loopAt = Date.now()
     const mutationPort = mutationSync.peekPort(ns)
 
-    ns.writePort(CONTROL_PORT, JSON.stringify({ sessionId, lorePort: LORE_PORT }))
+    ns.port.write(CONTROL_PORT, JSON.stringify({ sessionId, lorePort: LORE_PORT }))
 
     const dispatchCtx: WorkerDispatchCtx = {
       workerPool,
@@ -575,8 +575,8 @@ async function drainReplies(
 ): Promise<void> {
   for (const wi of [...workerPool.workers.values()]) {
     if (wi.commandPort <= 0) continue
-    while (ns.peek(wi.replyPort) !== "NULL PORT DATA") {
-      const raw = ns.readPort(wi.replyPort)
+    while (ns.port.peek(wi.replyPort) !== "NULL PORT DATA") {
+      const raw = ns.port.read(wi.replyPort)
       const msg = parseWorkerResponse(raw)
       if (!msg) {
         applyWorkerFileMessage(ns, raw, fileIntelCtx)
@@ -2010,7 +2010,7 @@ function sendCommand(
     wi.commandDeadlineAt = now + WORKER_TIMEOUT_MS
   }
 
-  ns.writePort(wi.commandPort, JSON.stringify(payload))
+  ns.port.write(wi.commandPort, JSON.stringify(payload))
   masterLog.append(payload.type, commandDetail(wi.host, payload))
   ctx.deadlineArchive.begin(
     wi.host,

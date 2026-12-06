@@ -15,14 +15,14 @@ export async function main(ns: NS): Promise<void> {
     return
   }
 
-  ns.clearPort(MUTATION_PORT)
+  ns.port.clear(MUTATION_PORT)
   ns.print(`mutationWatcher started port ${MUTATION_PORT} ${clock()}`)
 
   for (;;) {
     await dnet.nextMutation()
     const ts = Date.now()
-    ns.clearPort(MUTATION_PORT)
-    ns.writePort(MUTATION_PORT, String(ts))
+    ns.port.clear(MUTATION_PORT)
+    ns.port.write(MUTATION_PORT, String(ts))
     ns.print(`${clock()}  mutation ts ${ts}`)
   }
 }

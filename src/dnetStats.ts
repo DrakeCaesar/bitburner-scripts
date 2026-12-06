@@ -1,5 +1,5 @@
 /** Entry point: run dnet darknet auth crawler with attempt-history dashboard. */
 // Import-then-export (not export-from): viteburner only rewrites top-level import paths.
-import { autocomplete, main } from "./dnet/run.js"
+import { autocomplete, main } from "./dnet.js"
 
 export { autocomplete, main }

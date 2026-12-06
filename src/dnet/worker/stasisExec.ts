@@ -31,7 +31,7 @@ export async function runStasisCommand(ns: NS, dnet: WorkerDnetApi, replyPort: n
       success,
     }
     if (message) payload.message = message
-    ns.writePort(replyPort, JSON.stringify(payload))
+    ns.port.write(replyPort, JSON.stringify(payload))
   }
 
   try {

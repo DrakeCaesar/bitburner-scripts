@@ -17,11 +17,8 @@ import {
 } from "./execute.js"
 import { runStasisCommand } from "./stasisExec.js"
 
-/** NS with port wait API (available on current Bitburner fork). */
-type NSPortWait = NS & { nextPortWrite(port: number): Promise<void> }
-
 function refreshSessionId(ns: NS, sessionId: number): number {
-  const controlRaw = ns.peek(CONTROL_PORT)
+  const controlRaw = ns.port.peek(CONTROL_PORT)
   if (controlRaw === "NULL PORT DATA") return sessionId
   try {
     const msg = JSON.parse(String(controlRaw)) as ControlMessage
@@ -34,7 +31,7 @@ function refreshSessionId(ns: NS, sessionId: number): number {
 
 async function waitForControlConfig(ns: NS, sessionId: number): Promise<{ lorePort: number }> {
   while (true) {
-    const raw = ns.peek(CONTROL_PORT)
+    const raw = ns.port.peek(CONTROL_PORT)
     if (raw === "NULL PORT DATA") {
       await ns.sleep(200)
       continue
@@ -56,11 +53,11 @@ async function waitForControlConfig(ns: NS, sessionId: number): Promise<{ lorePo
 
 /** Read the next command payload, waiting on the port when empty. */
 async function readCommandPayload(ns: NS, commandPort: number): Promise<string> {
-  let raw = ns.readPort(commandPort)
+  let raw = ns.port.read(commandPort)
   if (raw !== "NULL PORT DATA") return String(raw)
 
-  await (ns as NSPortWait).nextPortWrite(commandPort)
-  raw = ns.readPort(commandPort)
+  await ns.port.nextWrite(commandPort)
+  raw = ns.port.read(commandPort)
   return raw === "NULL PORT DATA" ? "" : String(raw)
 }
 
@@ -80,7 +77,7 @@ export async function main(ns: NS): Promise<void> {
   const { lorePort } = await waitForControlConfig(ns, sessionId)
   await ensureSelfAuth(dnet, hostname, selfPassword)
 
-  ns.writePort(replyPort, JSON.stringify({ type: "ready", workerHost: hostname, pid: ns.pid }))
+  ns.port.write(replyPort, JSON.stringify({ type: "ready", workerHost: hostname, pid: ns.pid }))
 
   const fileScanState = createLocalFileScanState()
   let activeSessionId = sessionId

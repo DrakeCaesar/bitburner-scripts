@@ -26,7 +26,7 @@ export function queueArchiveContent(
 ): void {
   if (isLoreFile(flatFileName(fileName))) {
     if (lorePort > 0) {
-      ns.writePort(lorePort, content)
+      ns.port.write(lorePort, content)
     }
     return
   }
@@ -34,7 +34,7 @@ export function queueArchiveContent(
   if (isPasswordFile(flatFileName(fileName))) {
     const hostname = ns.getHostname()
     const { intelJson } = parsePasswordFileContent(content, hostname, neighbors, Date.now())
-    ns.writePort(replyPort, intelJson)
+    ns.port.write(replyPort, intelJson)
     return
   }
 
@@ -46,7 +46,7 @@ export function queueArchiveContent(
     return
   }
 
-  ns.writePort(replyPort, JSON.stringify({ type: "archive", file: base, content }))
+  ns.port.write(replyPort, JSON.stringify({ type: "archive", file: base, content }))
 }
 
 export function reportCacheOpen(
@@ -64,7 +64,7 @@ export function reportCacheOpen(
     openedAt: Date.now(),
   }
 
-  ns.writePort(replyPort, JSON.stringify({ type: "cacheOpen", ...entry }))
+  ns.port.write(replyPort, JSON.stringify({ type: "cacheOpen", ...entry }))
 }
 
 export async function openCacheFilesOnCurrentHost(ns: NS, dnet: WorkerDnetApi, replyPort: number): Promise<void> {
@@ -123,12 +123,12 @@ export async function archiveNewTextFilesOnCurrentHost(
         if (state.archivedFiles.has(base)) continue
         if (!ns.fileExists(file)) break
         if (!ns.fileExists(base, "home")) {
-          ns.writePort(replyPort, JSON.stringify({ type: "litCopy", file: base, sourceHost: hostname }))
+          ns.port.write(replyPort, JSON.stringify({ type: "litCopy", file: base, sourceHost: hostname }))
         }
         if (lorePort > 0) {
           const text = sanitizeHtmlToText(ns.read(file))
           if (text) {
-            ns.writePort(lorePort, JSON.stringify({ kind: "literature", text }))
+            ns.port.write(lorePort, JSON.stringify({ kind: "literature", text }))
           }
         }
         state.archivedFiles.add(base)

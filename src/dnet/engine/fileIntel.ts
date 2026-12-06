@@ -92,9 +92,9 @@ export function applyWorkerFileMessage(ns: NS, raw: unknown, ctx: WorkerFileInte
 
 export function pollLorePort(ns: NS, lorePort: number, store: DarknetLoreStore, loreFile: string): void {
   while (true) {
-    const raw = ns.peek(lorePort)
+    const raw = ns.port.peek(lorePort)
     if (raw === "NULL PORT DATA") break
-    ns.readPort(lorePort)
+    ns.port.read(lorePort)
     if (typeof raw !== "string") continue
     const entry = parseLorePortEntry(raw)
     if (!entry || !absorbLorePortEntry(store, entry)) continue
@@ -104,7 +104,7 @@ export function pollLorePort(ns: NS, lorePort: number, store: DarknetLoreStore, 
 
 export function drainLorePort(ns: NS, lorePort: number, store: DarknetLoreStore, loreFile: string): void {
   while (true) {
-    const raw = ns.readPort(lorePort)
+    const raw = ns.port.read(lorePort)
     if (raw === "NULL PORT DATA") break
     if (typeof raw !== "string") continue
     const entry = parseLorePortEntry(raw)
