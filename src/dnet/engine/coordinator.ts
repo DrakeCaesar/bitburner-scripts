@@ -9,6 +9,7 @@ import {
   LABYRINTH_MODEL,
   LORE_PORT,
   LOOP_INTERVAL_MS,
+  MAX_UNJUDGED_STREAK,
   WORKER_SCRIPT,
   WORKER_TIMEOUT_MS,
 } from "../constants.js"
@@ -47,6 +48,7 @@ import {
   type SolverBridge,
 } from "../solvers/solverBridge.js"
 import type { SolverState } from "../solvers/types.js"
+import { guessWasEvaluated } from "../solvers/impl/shared.js"
 import type {
   AuthTarget,
   CrawlSnapshot,
@@ -530,6 +532,7 @@ function invalidateKnownPassword(
   target.lastError = "stale password"
   target.awaitProbeAfter = false
   target.awaitProbeWorker = null
+  target.unjudgedStreak = 0
 
   attemptLog.append({
     host,
@@ -848,6 +851,7 @@ function noteHost(
       lastError: null,
       awaitProbeAfter: false,
       awaitProbeWorker: null,
+      unjudgedStreak: 0,
     }
     targets.set(host, target)
     if (details.hasSession) {
@@ -922,6 +926,7 @@ async function startAuthSession(
   }
 
   target.session += 1
+  target.unjudgedStreak = 0
   const workerKey = solverWorkerKey(details)
   const provisionalSolverId = workerKey ?? details.modelId
   sessionArchive.beginSession(target.host, target.session, provisionalSolverId, details)
@@ -1274,6 +1279,28 @@ async function onAuthResult(
 
   const ctx = details ? { target: target.host, details, workerHost: msg.workerHost || undefined } : undefined
   const failResult = { success: false, feedback: msg.feedback, message: msg.message, code: msg.code }
+  if (guessWasEvaluated(failResult)) {
+    target.unjudgedStreak = 0
+  } else if (++target.unjudgedStreak >= MAX_UNJUDGED_STREAK) {
+    // The solver got nothing it can use and will ask for the same guess again; a busy log or a
+    // charisma gate would keep it doing that forever. Park the target instead (see
+    // MAX_UNJUDGED_STREAK) so the retry starts from a fresh session.
+    target.status = "exhausted"
+    target.retryAt = Date.now() + EXHAUSTED_RETRY_MS
+    target.lastError = msg.message ?? "no judgeable result"
+    attemptLog.append({
+      host: target.host,
+      session: target.session,
+      kind: "session_end",
+      solverId: msg.solverId,
+      modelId: target.modelId,
+      success: false,
+      guess: msg.guess,
+      note: `no judgeable result after ${target.unjudgedStreak} attempts: ${target.lastError}`,
+      solverState: cloneState(target.solverState),
+    })
+    return
+  }
   const workerKey = solverWorkerKeyForTarget(target, details)
   try {
     if (solverBridge.usesWorkerSolver(workerKey)) {
@@ -1631,6 +1658,11 @@ async function dispatchGuesses(
 
     const workerKey = solverWorkerKey(details)
     if (!solverBridge.usesWorkerSolver(workerKey)) continue
+
+    // A guess whose result never came back (worker dropped, command timed out, attempt not judged)
+    // leaves the solver waiting for it; without this it reports itself finished and the session is
+    // closed as exhausted.
+    target.solverState = solverBridge.forgetGuess(workerKey, target.solverState as SolverState)
 
     let state: SolverState
     let next: { guess: string; detail: string | null } | null

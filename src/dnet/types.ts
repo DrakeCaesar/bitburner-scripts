@@ -85,6 +85,8 @@ export interface AuthTarget {
   awaitProbeAfter: boolean
   /** Worker that must finish an urgent probe before awaitProbeAfter clears. */
   awaitProbeWorker: string | null
+  /** Consecutive results the server never judged (timeouts, unreadable log); see MAX_UNJUDGED_STREAK. */
+  unjudgedStreak: number
 }
 
 export type AttemptKind =

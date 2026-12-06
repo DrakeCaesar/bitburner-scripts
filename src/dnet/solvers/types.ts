@@ -29,6 +29,12 @@ export interface SolverModule<S extends SolverState = SolverState> {
   nextGuess(state: S, ctx: SolverContext): GuessRequest | null
   applyResult(state: S, guess: string, result: GuessResult, ctx?: SolverContext): S
   applyHeartbleed?(state: S, logs: string[]): S
+  /**
+   * The guess `nextGuess` last returned will never produce a result (its worker dropped, or the
+   * attempt was not judged). Solvers that hold a "guess in flight" flag must clear it here,
+   * otherwise they report themselves finished and the target is dropped as exhausted.
+   */
+  abandonGuess?(state: S): S
 }
 
 export function solverStateId(state: SolverState): string {

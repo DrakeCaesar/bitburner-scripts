@@ -201,6 +201,16 @@ export class SolverBridge {
     return solver.applyHeartbleed(state, logs)
   }
 
+  /**
+   * The guess a solver last returned will never be answered (its worker dropped, the command timed
+   * out, the attempt was not judged). Called before asking for the next guess: only solvers that
+   * track a guess in flight need it, and they say so by implementing `abandonGuess`.
+   */
+  forgetGuess(solverKey: string | null, state: SolverState): SolverState {
+    const solver = solverKey ? inlineSolver(solverKey) : null
+    return solver?.abandonGuess ? solver.abandonGuess(state) : state
+  }
+
   /** Tear down the worker after a recoverable failure; a new worker is spawned on the next request. */
   resetWorker(skipId?: number): void {
     for (const [id, pending] of [...this.pending]) {

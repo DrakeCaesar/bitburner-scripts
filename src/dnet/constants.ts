@@ -22,6 +22,15 @@ export const PORT_POOL_SIZE = 256
 export const LOOP_INTERVAL_MS = 10
 export const EXHAUSTED_RETRY_MS = 20_000
 export const WORKER_TIMEOUT_MS = 120_000
+/**
+ * How many results in a row may come back without the server judging the guess (request timeout,
+ * charisma gate, or a 401 whose model feedback could not be read out of the server log) before the
+ * target is parked for a retry. Every such result leaves the solver with nothing new, so it asks
+ * the same guess again — without a bound that is an endless re-authentication loop: on a busy
+ * server the log rotates past the auth entry every time, and a charisma-gated server never
+ * answers at all.
+ */
+export const MAX_UNJUDGED_STREAK = 6
 /** Grace after a worker-reported deadline before the coordinator treats the command as failed. */
 export const DEADLINE_GRACE_MS = 1000
 /** Initial window for the worker to post its first reply (deadline or final result) on auth. */

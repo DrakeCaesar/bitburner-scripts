@@ -28,6 +28,16 @@ export function noAuthFeedbackMessage(hb: { success: boolean; logs: string[]; me
   return hb.logs.length === 0 ? "no auth feedback (empty log)" : "no auth feedback (log rotated)"
 }
 
+/**
+ * True for `noAuthFeedbackMessage` output: the server judged the guess but the model feedback (the
+ * altitude, "Higher"/"Lower", the charset, ...) never made it out of the log. The result carries no
+ * `code` on purpose — it is not the 401 "judged wrong" either, and a solver that crosses the guess
+ * off instead of asking again loses the server.
+ */
+export function isNoAuthFeedbackMessage(message: string | undefined): boolean {
+  return message != null && message.startsWith("no auth feedback")
+}
+
 export function parseAuthFeedback(data: unknown): string | undefined {
   if (typeof data === "string") return data
   if (typeof data === "boolean") return data ? "true" : "false"

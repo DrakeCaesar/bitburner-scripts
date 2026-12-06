@@ -184,8 +184,10 @@ export async function runAuthCommand(ns: NS, dnet: WorkerDnetApi, cmd: AuthComma
 
     writeResult({
       success: false,
+      // No `code`: the altitude/hint was lost, so this is not the 401 "judged wrong" every solver
+      // reads as "that guess is spent". The guess was evaluated in the game, but from the solver's
+      // point of view nothing came back, and re-asking it is the only way to recover the reading.
       message: lastHeartbleed ? noAuthFeedbackMessage(lastHeartbleed) : "no auth feedback (heartbleed failed)",
-      code: result.code,
     })
   } catch {
     writeResult({ success: false, message: "auth command error" })

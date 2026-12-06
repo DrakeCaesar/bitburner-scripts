@@ -80,6 +80,12 @@ export const kingOfTheHillImprovedSolver: SolverModule<KingOfTheHillState> = {
     }
     return state
   },
+
+  /** The reading is lost: drop it and let the replay ask for the same probe again. */
+  abandonGuess(state) {
+    state.dispatched = false
+    return state
+  },
 }
 
 export type { KingOfTheHillState }
