@@ -142,9 +142,27 @@ function weakenPerThread(myCores: number): number {
   return 0.05 * (1 + (myCores - 1) / 16)
 }
 
-export function calculateHackThreads(server: Server, player: Person, moneyMax: number, hackThreshold: number, ns: NS) {
+/**
+ * Hack threads a threshold asks for, before rounding: the share of the money it leaves, over the
+ * share one thread takes. Can be below one — a threshold above `1 - hackPercent` cannot be expressed
+ * with whole threads — which is why callers that size an operation use `calculateHackThreads`.
+ */
+export function hackThreadsForThreshold(
+  server: Server,
+  player: Person,
+  moneyMax: number,
+  hackThreshold: number,
+  ns: NS
+) {
   const hackPct = ns.formulas.hacking.hackPercent(server, player)
-  return Math.floor((moneyMax - moneyMax * hackThreshold) / (hackPct * moneyMax))
+  return (moneyMax - moneyMax * hackThreshold) / (hackPct * moneyMax)
+}
+
+export function calculateHackThreads(server: Server, player: Person, moneyMax: number, hackThreshold: number, ns: NS) {
+  // At least one: `ns.exec` refuses 0 threads ("threads must be a positive integer, was 0"), and the
+  // batch loop raises the threshold towards 1 until an op fits, which drives the exact count to zero
+  // long before the threshold reaches it.
+  return Math.max(1, Math.floor(hackThreadsForThreshold(server, player, moneyMax, hackThreshold, ns)))
 }
 
 export function calculateWeakThreads(

@@ -445,7 +445,8 @@ export class BatchSim {
 
   /**
    * `ns.exec(script, host, threads, target, additionalMsec, ...)`. Returns 0 when the game would
-   * refuse (unknown script/host, no root, not enough RAM).
+   * refuse (unknown script/host, no root, not enough RAM, a thread count that is not a positive
+   * integer — the game throws "threads must be a positive integer, was 0" instead of running).
    */
   exec(script: string, host: string, threads: number, args: (string | number | boolean)[]): number {
     this.stats.execs++
@@ -454,6 +455,13 @@ export class BatchSim {
     const targetName = String(args[0] ?? "")
     const target = this.servers.get(targetName)
     if (!kind || !hostServer || !hostServer.hasAdminRights || !target) {
+      this.stats.execFailures++
+      return 0
+    }
+    // The game rejects anything but a positive integer here, so a batch sized at zero threads is an
+    // error in the thread math, not something a farm can absorb. Counting it as a failed exec makes
+    // "every exec started" catch it.
+    if (!Number.isInteger(threads) || threads < 1) {
       this.stats.execFailures++
       return 0
     }

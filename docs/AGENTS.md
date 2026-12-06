@@ -607,6 +607,19 @@ value below 1 undershoots. Turning the old defaults back on costs 8-13% of the i
 the growth in the table above came from (the single-seed numbers before this change were 4.274 / 4.443 /
 4.534 / 4.770 on the purchased farm).
 
+**No batch may be sized below one thread, and the search stops where threads stop making sense.** The
+threshold is "share of the money left after the hack", so the hack threads are `floor((1 - threshold) /
+hackPercent)` — below one for any threshold above `1 - hackPercent`, which is only 0.4% for a strong player
+(`calculatePercentMoneyHacked` caps at 1/240 per thread). The fit loop used to raise the threshold towards 1
+until a batch fit `nodeRamLimit`, which drove the count to zero and made `ns.exec` throw
+`threads must be a positive integer, was 0`; the batch then either crashed or, before the throw was noticed,
+stole nothing while its grow restored almost nothing, draining the target. `calculateHackThreads` now floors
+at 1, `calculateBatchThreads` caps its search at `1 - hackPercent` (the smallest steal it can express, which
+also keeps the grow sized for the steal it actually makes), and a farm whose smallest node cannot hold even
+that one-thread batch fails with `Cannot find a hack threshold that fits in minimum node RAM` instead. The
+bench's fake `ns.exec` refuses a non-positive thread count exactly as the game does, so "every exec started"
+catches a regression.
+
 **`threadPlacement`: size for the weakest worker, then rescale.** Sizing for the weakest worker is safe
 but pessimistic: an op that lands on home does 1.4375x what its thread count assumes, so the farm carries
 surplus threads. `threadPlacement: "perHost"` rescales each grow/weaken op to the cores of the host that

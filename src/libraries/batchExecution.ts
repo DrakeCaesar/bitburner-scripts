@@ -164,8 +164,15 @@ export function calculateBatchThreads(ns: NS, config: BatchConfig) {
   const weakenScriptRam = ns.getScriptRam(scripts.weaken)
   const growScriptRam = ns.getScriptRam(scripts.grow)
 
+  // Stealing less than one thread's worth cannot be expressed: `hackThreadsForThreshold` only reaches
+  // 1 at `1 - hackPercent`, so that is the highest threshold worth trying. Past it a batch would run
+  // one thread that steals `hackPercent` while the grow is sized for a smaller steal, and the target
+  // drains a little more every cycle.
+  const { server: refHackServer, player: refHackPlayer } = hackServerInstance(server, player)
+  const maxThreshold = Math.max(0, 1 - ns.formulas.hacking.hackPercent(refHackServer, refHackPlayer))
+
   // Try progressively higher thresholds (steal less money) until operations fit in nodeRamLimit
-  let actualThreshold = hackThreshold
+  let actualThreshold = Math.min(hackThreshold, maxThreshold)
   const maxIterations = 1000 // Prevent infinite loops
   const hgw = options.batchStrategy === "hgw"
 
@@ -214,15 +221,16 @@ export function calculateBatchThreads(ns: NS, config: BatchConfig) {
       }
     }
 
-    // Increase threshold to steal less (move 50% closer to 1)
-    const remaining = 1 - actualThreshold
-    if (remaining < 0.00001) break // Stop if we're extremely close to 1
+    // Increase threshold to steal less (move 50% closer to the highest expressible one)
+    const remaining = maxThreshold - actualThreshold
+    if (remaining < 0.00001) break // No room left to shrink the batch
     actualThreshold = actualThreshold + remaining * 0.5
   }
 
-  // If we get here, even threshold very close to 1 doesn't fit
+  // If we get here, even the smallest expressible batch (one hack thread) does not fit
   throw new Error(
-    `Cannot find a hack threshold that fits in minimum node RAM (${nodeRamLimit} GB). Consider upgrading servers.`
+    `Cannot find a hack threshold that fits in minimum node RAM (${nodeRamLimit} GB): even a batch with ` +
+      `one hack thread needs more. Consider upgrading servers.`
   )
 }
 

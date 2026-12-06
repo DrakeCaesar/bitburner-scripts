@@ -12,6 +12,7 @@ import {
   calculateWeakThreads,
   growServerInstance,
   hackServerInstance,
+  hackThreadsForThreshold,
   wkn1ServerInstance,
   wkn2ServerInstance,
 } from "./batchCalculations.js"
@@ -118,6 +119,9 @@ export function analyzeServerThresholds(
     if (cached) return cached
 
     const { server: hackServer, player: hackPlayer } = hackServerInstance(server, player)
+    // A threshold above `1 - hackPercent` needs less than one thread, so the batch would either steal
+    // more than the row claims or run a 0-thread op the game refuses. Not a candidate at all.
+    if (hackThreadsForThreshold(hackServer, hackPlayer, moneyMax, testThreshold, ns) < 1) return null
     const hackThreads = calculateHackThreads(hackServer, hackPlayer, moneyMax, testThreshold, ns)
 
     const { server: wkn1Server, player: wkn1Player } = wkn1ServerInstance(server, player, hackThreads, ns)
