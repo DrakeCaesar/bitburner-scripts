@@ -140,7 +140,8 @@ one and it does.
 `vscode-extension/` is a small VS Code extension that presents the same `analyzeScripts` output:
 
 - a **margin column**: the total on line 1, the RAM each `import` brings in next to it, and the RAM
-  each line of the file charges;
+  each line of the file charges (a padded column by default; `bitburnerRam.columnPlacement: end` moves
+  the numbers after the line instead, so views that draw their own rows stay aligned);
 - a **sidebar tree** in the Explorer: entry scripts → modules → the functions that cost RAM;
 - a **status bar** total and a copy-report command.
 

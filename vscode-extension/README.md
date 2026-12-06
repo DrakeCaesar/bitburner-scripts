@@ -5,7 +5,7 @@ from `bitburner-src`), not by a re-implementation.
 
 ## What you see
 
-**In the editor margin**, for any file under `src/` — here `src/stockTrader.ts`:
+**In the editor**, for any file under `src/` — here `src/stockTrader.ts`:
 
 ```
   35.55 GB │ /**
@@ -25,6 +25,12 @@ from `bitburner-src`), not by a re-implementation.
   what this file makes the script pay);
 - `↳` on a line that calls something already paid for (grey) — hover it to see where the charge is;
 - every other line gets an empty cell, so the column stays aligned.
+
+**One caveat about the column.** A number before the code pushes the code right. A view that draws rows
+of its own — the removed lines in a diff, the preview of a pending Copilot edit — never goes through
+the document, so no decoration can pad those rows, and the code jumps sideways against them. If that
+bothers you more than the column is worth, set `bitburnerRam.columnPlacement` to `end`: the numbers are
+then appended after each line instead, which never shifts anything.
 
 An import statement can never own a charge: the game's walker does not descend into
 `ImportDeclaration` at all, so a binding is not a reference. Blue therefore means "this is where the
@@ -50,20 +56,21 @@ modules it reads. Prices are cached per module on that basis:
 - **Bitburner RAM: Refresh** drops everything (a settings change does the same, as it reloads the game
   bundle).
 
-A **diff view** gets no margin column at all: the removed lines are drawn by the diff renderer rather
-than by the document, so they could not be padded and the code would jump sideways between the old and
-new sides. The status bar keeps the cached total; open the file itself for the column.
+A **diff view** gets no numbers at all: its removed lines are drawn by the diff renderer rather than by
+the document, and the original side is not what the workspace prices. The status bar keeps the cached
+total; open the file itself for the per-line numbers.
 
 ## Settings
 
-| Setting                        | Default |                                                                             |
-| ------------------------------ | ------- | --------------------------------------------------------------------------- |
-| `bitburnerRam.sf4`             | `3`     | Source-File 4 level. With none, the game charges Singularity functions 16x. |
-| `bitburnerRam.bitNode`         | `1`     | BN4 removes the Singularity surcharge.                                      |
-| `bitburnerRam.showTotal`       | `true`  | Total on line 1.                                                            |
-| `bitburnerRam.showImportCosts` | `true`  | Per-import subtree cost.                                                    |
-| `bitburnerRam.showLineCosts`   | `true`  | Per-line cost.                                                              |
-| `bitburnerRam.reserveColumn`   | `true`  | Pad every line so the column is aligned instead of ragged.                  |
+| Setting                        | Default |                                                                                |
+| ------------------------------ | ------- | ------------------------------------------------------------------------------ |
+| `bitburnerRam.sf4`             | `3`     | Source-File 4 level. With none, the game charges Singularity functions 16x.    |
+| `bitburnerRam.bitNode`         | `1`     | BN4 removes the Singularity surcharge.                                         |
+| `bitburnerRam.showTotal`       | `true`  | Total on line 1.                                                               |
+| `bitburnerRam.showImportCosts` | `true`  | Per-import subtree cost.                                                       |
+| `bitburnerRam.showLineCosts`   | `true`  | Per-line cost.                                                                 |
+| `bitburnerRam.columnPlacement` | `start` | `start` puts the numbers in a left column; `end` appends them after each line. |
+| `bitburnerRam.reserveColumn`   | `true`  | Pad every line so the start column is aligned instead of ragged.               |
 
 ## Why the numbers are exact
 

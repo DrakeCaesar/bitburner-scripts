@@ -84,7 +84,20 @@
         "bitburnerRam.reserveColumn": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Pad every line so the margin column stays aligned. Turn off to leave lines without a cost unindented."
+          "markdownDescription": "Pad every line so the margin column stays aligned. Turn off to leave lines without a cost unindented. Only applies when `bitburnerRam.columnPlacement` is `start`."
+        },
+        "bitburnerRam.columnPlacement": {
+          "type": "string",
+          "enum": [
+            "start",
+            "end"
+          ],
+          "default": "start",
+          "enumDescriptions": [
+            "A padded column to the left of the code. Tidy to scan, but it pushes the code right, and views that draw their own rows (a diff's removed lines, an inline edit preview) cannot be padded, so the code jumps sideways there.",
+            "The number after the end of the line. Nothing ever shifts, so it stays aligned in diffs and inline edit previews."
+          ],
+          "markdownDescription": "Where the RAM numbers go: `start` is a column before the code, `end` appends them after the line."
         }
       }
     }

@@ -52,6 +52,7 @@ function settings() {
     showImportCosts: config.get("showImportCosts", true),
     showLineCosts: config.get("showLineCosts", true),
     reserveColumn: config.get("reserveColumn", true),
+    placement: config.get("columnPlacement", "start"),
   }
 }
 
@@ -167,7 +168,6 @@ function syncDocument(document) {
 
 const gb = (value) => `${value.toFixed(2)} GB`
 const pad = (label) => label.padStart(COLUMN_WIDTH, NBSP)
-const filler = () => NBSP.repeat(COLUMN_WIDTH)
 
 /** Repo-relative path of a module's source, for display and for opening files. */
 function displayPath(filename) {
@@ -179,26 +179,31 @@ function displayPath(filename) {
 function ensureDecorationTypes() {
   if (decorationTypes) return decorationTypes
   const base = { rangeBehavior: vscode.DecorationRangeBehavior.ClosedClosed }
+  // Each type can render on either side, so `bitburnerRam.columnPlacement` needs no new types.
+  const sides = (color, extra = {}) => ({
+    before: { color, margin: "0 0.6em 0 0", ...extra },
+    after: { color, margin: "0 0 0 0.6em", ...extra },
+  })
   decorationTypes = {
     total: vscode.window.createTextEditorDecorationType({
       ...base,
-      before: { color: new vscode.ThemeColor("charts.green"), fontWeight: "bold", margin: "0 0.6em 0 0" },
+      ...sides(new vscode.ThemeColor("charts.green"), { fontWeight: "bold" }),
     }),
     import: vscode.window.createTextEditorDecorationType({
       ...base,
-      before: { color: new vscode.ThemeColor("charts.blue"), margin: "0 0.6em 0 0" },
+      ...sides(new vscode.ThemeColor("charts.blue")),
     }),
     line: vscode.window.createTextEditorDecorationType({
       ...base,
-      before: { color: new vscode.ThemeColor("charts.blue"), margin: "0 0.6em 0 0" },
+      ...sides(new vscode.ThemeColor("charts.blue")),
     }),
     shared: vscode.window.createTextEditorDecorationType({
       ...base,
-      before: { color: new vscode.ThemeColor("disabledForeground"), margin: "0 0.6em 0 0" },
+      ...sides(new vscode.ThemeColor("disabledForeground")),
     }),
     filler: vscode.window.createTextEditorDecorationType({
       ...base,
-      before: { color: "transparent", margin: "0 0.6em 0 0" },
+      ...sides("transparent"),
     }),
   }
   if (context) context.subscriptions.push(...Object.values(decorationTypes))
@@ -266,9 +271,26 @@ function decorate(editor, analysis) {
   const sharedOptions = []
   const fillerOptions = []
 
+  /**
+   * Where a number goes. `start` is the padded column to the left of the code: tidy to scan, but it
+   * pushes the code right, and a view that draws its own rows (a diff's removed lines, an inline
+   * edit preview) cannot be padded because those rows are not document lines. `end` appends the
+   * number after the line instead, so nothing ever shifts.
+   */
+  const atEnd = config.placement === "end"
+  const place = (index, text) => {
+    if (!atEnd) {
+      const position = new vscode.Position(index, 0)
+      return {
+        range: new vscode.Range(position, position),
+        renderOptions: { before: { contentText: pad(text) } },
+      }
+    }
+    const end = new vscode.Position(index, document.lineAt(index).text.length)
+    return { range: new vscode.Range(end, end), renderOptions: { after: { contentText: text } } }
+  }
+
   for (let index = 0; index < document.lineCount; index++) {
-    const position = new vscode.Position(index, 0)
-    const range = new vscode.Range(position, position)
     const imported = importByLine.get(index)
     const charged = chargedByLine.get(index)
     const shared = sharedByLine.get(index)
@@ -292,10 +314,11 @@ function decorate(editor, analysis) {
           )
         }
         hover.appendMarkdown(`\nA name is charged once per script, at its first reference.\n`)
-        sharedOptions.push({ range, renderOptions: { before: { contentText: pad("↳") } }, hoverMessage: hover })
+        sharedOptions.push({ ...place(index, "↳"), hoverMessage: hover })
         continue
       }
-      if (config.reserveColumn) fillerOptions.push({ range, renderOptions: { before: { contentText: filler() } } })
+      // Only a start column needs filler on unannotated lines; there is nothing to align at the end.
+      if (config.reserveColumn && !atEnd) fillerOptions.push(place(index, ""))
       continue
     }
 
@@ -334,7 +357,7 @@ function decorate(editor, analysis) {
       }
     }
 
-    bucket.push({ range, renderOptions: { before: { contentText: pad(label) } }, hoverMessage: hover })
+    bucket.push({ ...place(index, label), hoverMessage: hover })
   }
 
   editor.setDecorations(types.total, totalOptions)

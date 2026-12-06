@@ -14,7 +14,7 @@ const ROOT = path.join(__dirname, "..", "..")
 const STAGE = path.join(ROOT, "dist", "extension")
 const SRC = path.join(ROOT, "src")
 
-function fakeVscode({ file }) {
+function fakeVscode({ file, config: overrides = {} }) {
   const decorations = new Map()
   const commands = new Map()
   const clipboard = { text: "" }
@@ -25,6 +25,7 @@ function fakeVscode({ file }) {
     showImportCosts: true,
     showLineCosts: true,
     reserveColumn: true,
+    ...overrides,
   }
 
   class Position {
@@ -232,12 +233,12 @@ function fakeVscode({ file }) {
 function labelsOf(decorations) {
   return [...decorations.values()]
     .flat()
-    .map((option) => option.renderOptions?.before?.contentText ?? "")
+    .map((option) => option.renderOptions?.before?.contentText ?? option.renderOptions?.after?.contentText ?? "")
     .map((text) => text.replace(/\u00a0/g, " ").trim())
 }
 
-async function runScenario({ name, file, expect, check }) {
-  const fake = fakeVscode({ file: path.join(SRC, file) })
+async function runScenario({ name, file, expect, check, config }) {
+  const fake = fakeVscode({ file: path.join(SRC, file), config })
   const original = Module._load
   Module._load = function (request, parent, isMain) {
     if (request === "vscode") return fake.vscode
@@ -270,7 +271,11 @@ async function runScenario({ name, file, expect, check }) {
 
   // Every unannotated line gets a cell, so the code stays aligned.
   const fillers = labels.filter((label) => label === "").length
-  assert.ok(fillers > 0, `${name}: expected filler cells, got none`)
+  if ((config?.columnPlacement ?? "start") === "start") {
+    assert.ok(fillers > 0, `${name}: expected filler cells, got none`)
+  } else {
+    assert.equal(fillers, 0, `${name}: a trailing column needs no filler cells`)
+  }
 
   // The sidebar still lists the whole workspace when the open file is a library.
   const provider = fake.provider()
@@ -452,6 +457,38 @@ async function main() {
   const library = costOf("libraries/stock/trader.js")
   assert.ok(library && library.cost > 0, "trader.js prices as its own root")
   await runScenario({ name: "library", file: "libraries/stock/trader.ts", expect: library })
+
+  // The optional placement appends the number, so nothing shifts. It is the only mode that stays
+  // aligned in an inline edit preview, where the removed rows are not document lines — at the cost of
+  // losing the left column.
+  await runScenario({
+    name: "trailing numbers",
+    file: "libraries/stock/trader.ts",
+    expect: library,
+    config: { columnPlacement: "end" },
+    check: ({ labels, fake }) => {
+      const options = [...fake.decorations.values()].flat()
+      assert.ok(options.length > 0, "trailing placement should still annotate")
+      assert.ok(labels.includes(`${library.cost.toFixed(2)} GB`), "total is appended too")
+      assert.ok(
+        options.every((option) => option.renderOptions?.before === undefined),
+        "nothing is inserted before the code"
+      )
+      assert.ok(
+        options.every((option) => option.renderOptions?.after?.contentText !== undefined),
+        "every label sits after the line"
+      )
+      assert.equal(labels.filter((label) => label === "").length, 0, "no filler cells are needed")
+      const sample = options
+        .slice(0, 3)
+        .map(
+          (option) =>
+            `line ${option.range.start.line + 1} col ${option.range.start.character}: ${option.renderOptions.after.contentText}`
+        )
+        .join(", ")
+      console.log(`      ${sample}`)
+    },
+  })
 
   await switchScenario({ costOf })
 
