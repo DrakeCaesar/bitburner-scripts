@@ -676,12 +676,15 @@ export async function purchaseAugmentations(ns: NS, buyFlux: boolean, dryRun = f
   if (buyFlux && neuroFluxInfo) {
     let currentMoney = dryRun ? ns.getPlayer().money - totalSpent : ns.getPlayer().money
     let neuroFluxIndex = getOwnedNeuroFluxLevel(ns)
-    let { price: currentPrice, repReq: currentRepReq } = neuroFluxPurchaseCost(
-      ns,
-      neuroFluxInfo,
-      affordableSorted.length,
-      neuroFluxIndex
-    )
+    // A real run has already bought the regular augments, so `getAugmentationPrice` already carries
+    // their 1.9x queue multiplier; only the dry run has to simulate the queue slot, and simulating
+    // it twice is what made a run with money left over buy no NeuroFlux at all.
+    let { price: currentPrice, repReq: currentRepReq } = dryRun
+      ? neuroFluxPurchaseCost(ns, neuroFluxInfo, affordableSorted.length, neuroFluxIndex)
+      : {
+          price: ns.singularity.getAugmentationPrice(neuroFluxInfo.name),
+          repReq: ns.singularity.getAugmentationRepReq(neuroFluxInfo.name),
+        }
 
     while (currentMoney >= currentPrice) {
       const currentValidFactions = neuroFluxInfo.factions.filter(
