@@ -333,7 +333,7 @@ export function formatInfiltrationRunViewLines(ns: NS, view: InfiltrationRunView
       }
       if (view.moneyGoal.queuedAhead > 0) {
         lines.push(
-          `Ahead: ${ns.format.number(view.moneyGoal.queuedAhead)} for the ${view.moneyGoal.queueSlot - 1} augmentation${view.moneyGoal.queueSlot === 2 ? "" : "s"} queued before it`
+          `Ahead: ${ns.format.number(view.moneyGoal.queuedAhead)} in the ${view.moneyGoal.queueSlot - 1} augment${view.moneyGoal.queueSlot === 2 ? "" : "s"} before it`
         )
       }
       if (view.moneyGoal.moneyNeeded > 0) {

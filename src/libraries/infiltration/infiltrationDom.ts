@@ -600,6 +600,11 @@ export function createInfiltrationDomWindow(
   showMinigameInfo = false
 ): InfiltrationDomWindow {
   const container = createStandardContainer(primaryColor)
+  // The state text is `white-space: pre` for the tables, which a long line (augment names, queue
+  // slots) runs straight out of the 420px window. Wrap instead, and break tokens that have no
+  // space to break at.
+  container.style.whiteSpace = "pre-wrap"
+  container.style.overflowWrap = "anywhere"
   container.style.maxHeight = showMinigameInfo ? "520px" : "460px"
   container.textContent = formatStateText(readInfiltrationDomState(), { showMinigameInfo })
 
