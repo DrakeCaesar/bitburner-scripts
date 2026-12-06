@@ -124,9 +124,11 @@ const SCRIPT_LOG_PANEL_ATTR = "data-script-log-panel"
 const TAB_BAR_BG = "#141414"
 
 function isVerticallyScrollable(el: HTMLElement): boolean {
-  const style = getComputedStyle(el)
-  const overflowY = style.overflowY
-  return (overflowY === "scroll" || overflowY === "auto") && el.scrollHeight > el.clientHeight + 1
+  // Read the cheap geometry test first: getComputedStyle forces a style resolution, and the
+  // callers scan every node of a tail window that can hold thousands of table cells.
+  if (el.scrollHeight <= el.clientHeight + 1) return false
+  const overflowY = getComputedStyle(el).overflowY
+  return overflowY === "scroll" || overflowY === "auto"
 }
 
 /** Innermost scroll container with offset, or innermost scrollable ancestor (includes el). */
@@ -177,10 +179,20 @@ let cachedTailTitleBarPx: number | null = null
 /** Per-script last resizeTail (module is shared across all running scripts in the game). */
 const lastTailSizeByPid = new Map<number, { width: number; height: number }>()
 
+/** Bumped on every full tail re-render; derived DOM work runs once per generation. */
+const tailRenderSeqByPid = new Map<number, number>()
+const tailVisualTopSeqByPid = new Map<number, number>()
+
+function bumpTailRenderSeq(pid: number): void {
+  tailRenderSeqByPid.set(pid, (tailRenderSeqByPid.get(pid) ?? 0) + 1)
+}
+
 function resetTailSession(pid: number): void {
   lastTailSizeByPid.delete(pid)
   lastScrollTopByPid.delete(pid)
   lastScrollTopByPidAndTab.delete(pid)
+  bumpTailRenderSeq(pid)
+  tailVisualTopSeqByPid.delete(pid)
 }
 
 function findTabbedPanelScrollEl(viewport: HTMLElement): HTMLElement | null {
@@ -212,12 +224,11 @@ function restoreTabbedPanelScroll(pid: number, tabId: string | undefined, panelE
         return viewport ? findTabbedPanelScrollEl(viewport) : null
       })()
     if (!panel) return
-    const saved = readTabbedPanelScroll(pid, tabId)
-    if (saved != null) {
-      const maxScroll = Math.max(0, panel.scrollHeight - panel.clientHeight)
-      panel.scrollTop = Math.min(saved, maxScroll)
-    } else {
-      panel.scrollTop = 0
+    // Assigning scrollTop is clamped by the browser, so reading scrollHeight/clientHeight (which
+    // forces a full layout of the tail) is only worth it when the offset actually changes.
+    const saved = readTabbedPanelScroll(pid, tabId) ?? 0
+    if (panel.scrollTop !== saved) {
+      panel.scrollTop = saved
     }
     writeTabbedPanelScroll(pid, tabId, panel.scrollTop)
   } catch {
@@ -255,12 +266,11 @@ function applyTailScrollPosition(containerEl: HTMLElement, pid: number | undefin
       ? findTabbedPanelScrollEl(viewport)
       : null
   if (panelEl) {
-    const saved = readTabbedPanelScroll(pid, activeTabId)
-    if (saved != null) {
-      const maxScroll = Math.max(0, panelEl.scrollHeight - panelEl.clientHeight)
-      panelEl.scrollTop = Math.min(saved, maxScroll)
-    } else {
-      panelEl.scrollTop = 0
+    // Reading scrollHeight/clientHeight forces a full layout of the tail (tens of ms once the
+    // table is large). Assigning scrollTop clamps in the browser, so only touch it on a change.
+    const saved = readTabbedPanelScroll(pid, activeTabId) ?? 0
+    if (panelEl.scrollTop !== saved) {
+      panelEl.scrollTop = saved
     }
     writeTabbedPanelScroll(pid, activeTabId, panelEl.scrollTop)
     return
@@ -346,6 +356,12 @@ function setScrollableVisualTop(el: HTMLElement, tailRoot: HTMLElement | null): 
 
 /** Reset every tail scroll container so content starts at the top. */
 function setAllTailScrollToVisualTop(pid: number): void {
+  // Scanning the tail for scrollables is O(every node) plus a style resolution each; one pin per
+  // render generation is enough (the DOM does not change between the render and its rAF pass).
+  const seq = tailRenderSeqByPid.get(pid) ?? 0
+  if (tailVisualTopSeqByPid.get(pid) === seq) return
+  tailVisualTopSeqByPid.set(pid, seq)
+
   try {
     const doc = domDocument()
     const viewport = doc.querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
@@ -369,6 +385,17 @@ function tabbedPanelHeightPx(layout: TableLayout): number | undefined {
   return Math.max(40, layout.tailViewportMaxHeightPx - estimateTabBarHeightPx(layout))
 }
 
+/** Set a style property only when it differs, so a repeat pass does not invalidate layout. */
+function setStyleIfChanged(
+  el: HTMLElement,
+  property: "height" | "maxHeight" | "overflowY" | "overflow" | "display" | "flexDirection" | "boxSizing",
+  value: string
+): void {
+  if (el.style[property] !== value) {
+    el.style[property] = value
+  }
+}
+
 /** Enforce tabbed chrome in the live tail DOM (tab switch resize without full re-render). */
 function applyTabbedTailChrome(pid: number, layout: TableLayout): void {
   if (layout.tailTabbed !== true || layout.tailViewportMaxHeightPx == null) return
@@ -377,26 +404,26 @@ function applyTabbedTailChrome(pid: number, layout: TableLayout): void {
     const viewport = doc.querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
     if (!viewport) return
     const contentAreaH = layout.tailViewportMaxHeightPx
-    viewport.style.height = `${contentAreaH}px`
-    viewport.style.maxHeight = `${contentAreaH}px`
-    viewport.style.overflowY = "hidden"
+    setStyleIfChanged(viewport, "height", `${contentAreaH}px`)
+    setStyleIfChanged(viewport, "maxHeight", `${contentAreaH}px`)
+    setStyleIfChanged(viewport, "overflowY", "hidden")
 
     const panel = findTabbedPanelScrollEl(viewport)
     const panelH = tabbedPanelHeightPx(layout)
     if (panel && panelH != null) {
-      panel.style.height = `${panelH}px`
-      panel.style.maxHeight = `${panelH}px`
-      panel.style.overflowY = "auto"
+      setStyleIfChanged(panel, "height", `${panelH}px`)
+      setStyleIfChanged(panel, "maxHeight", `${panelH}px`)
+      setStyleIfChanged(panel, "overflowY", "auto")
     }
 
     const tabbedRoot = panel?.parentElement
     if (tabbedRoot instanceof HTMLElement) {
-      tabbedRoot.style.display = "flex"
-      tabbedRoot.style.flexDirection = "column"
-      tabbedRoot.style.height = `${contentAreaH}px`
-      tabbedRoot.style.maxHeight = `${contentAreaH}px`
-      tabbedRoot.style.overflow = "hidden"
-      tabbedRoot.style.boxSizing = "border-box"
+      setStyleIfChanged(tabbedRoot, "display", "flex")
+      setStyleIfChanged(tabbedRoot, "flexDirection", "column")
+      setStyleIfChanged(tabbedRoot, "height", `${contentAreaH}px`)
+      setStyleIfChanged(tabbedRoot, "maxHeight", `${contentAreaH}px`)
+      setStyleIfChanged(tabbedRoot, "overflow", "hidden")
+      setStyleIfChanged(tabbedRoot, "boxSizing", "border-box")
     }
   } catch {
     // ignore
@@ -476,11 +503,9 @@ function probeBitburnerTitleBarPx(): number | null {
 
 /** Prime title bar from Bitburner tail DOM (calc(100% - Npx)) before first render when possible. */
 function primeTailLogChrome(layout: TableLayout): void {
-  const measuredPx = probeBitburnerTitleBarPx()
-  if (measuredPx != null) {
-    cachedTailTitleBarPx = measuredPx
-  } else if (cachedTailTitleBarPx == null) {
-    cachedTailTitleBarPx = defaultTailTitleBarPx(layout)
+  if (cachedTailTitleBarPx == null) {
+    // Scanning every div in the page is only worth it until the chrome height is known.
+    cachedTailTitleBarPx = probeBitburnerTitleBarPx() ?? defaultTailTitleBarPx(layout)
   }
 }
 
@@ -1789,6 +1814,14 @@ export class TabbedScriptLogBuilder {
   private lazyBuiltPanels = new Map<string, ReactNode>()
   private pendingLayoutRefresh = false
   private tailScriptPid?: number
+  /**
+   * Stable identity across builds: `TabbedLogView` re-runs its layout effect whenever the callback
+   * prop changes, and a fresh closure per build would re-run the chrome/scroll pass two frames
+   * after every single render.
+   */
+  private readonly syncActiveTabLayout = (): void => {
+    this.syncDomLayoutForActiveTab()
+  }
 
   constructor(
     private tabOrder: TabDefinition[],
@@ -1869,7 +1902,6 @@ export class TabbedScriptLogBuilder {
   private syncDomLayoutForActiveTab(): void {
     const pid = this.tailScriptPid
     if (pid == null) return
-    lastTailSizeByPid.delete(pid)
     const renderLayout = layoutForTailRender({
       ...this.resolveRenderLayout(),
       tailScriptPid: pid,
@@ -2007,9 +2039,7 @@ export class TabbedScriptLogBuilder {
       }
     }
 
-    const syncTabLayout = (): void => {
-      this.syncDomLayoutForActiveTab()
-    }
+    const syncTabLayout = this.syncActiveTabLayout
 
     return React.createElement(TabbedLogView, {
       tabOrder: this.tabOrder,
@@ -2208,6 +2238,7 @@ export async function renderScriptLogToContainer(
 ): Promise<void> {
   const pid = ns.pid
   const merged = mergeLayout(layout)
+  bumpTailRenderSeq(pid)
   saveTailScrollPosition(pid, merged.tailActiveTabId)
   primeTailLogChrome(merged)
   const renderLayout = layoutForTailRender({ ...layout, tailScriptPid: pid })
@@ -2227,6 +2258,7 @@ export async function renderScriptLogToContainer(
 export async function renderScriptLog(ns: NS, content: ReactNode, layout?: Partial<TableLayout>): Promise<void> {
   const pid = ns.pid
   const merged = mergeLayout(layout)
+  bumpTailRenderSeq(pid)
   saveTailScrollPosition(pid, merged.tailActiveTabId)
   primeTailLogChrome(merged)
   const renderLayout = layoutForTailRender({ ...layout, tailScriptPid: pid })

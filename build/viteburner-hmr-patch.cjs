@@ -13,12 +13,26 @@ const { WsAdapter, logger } = require("viteburner")
 
 const UPLOAD_DEBOUNCE_MS = 80
 
+/** viteburner appends the inline source map after the transformed code, on its own line. */
+const SOURCE_MAP_MARKER = "\n//# sourceMappingURL="
+
+/** Split content into [code, trailingSourceMapComment] so rewrites never touch the base64 payload. */
+function splitSourceMap(content) {
+  const index = content.lastIndexOf(SOURCE_MAP_MARKER)
+  if (index < 0) return [content, ""]
+  return [content.slice(0, index), content.slice(index)]
+}
+
 function slash(str) {
   return str.replace(/\\/g, "/")
 }
 
 function fixGamePaths(content) {
-  return content.replace(/\/src\/libraries\//g, "/libraries/").replace(/(\/libraries\/[^'"]+)\.ts(?=['"])/g, "$1.js")
+  const [code, mapComment] = splitSourceMap(content)
+  const fixed = code
+    .replace(/\/src\/libraries\//g, "/libraries/")
+    .replace(/(\/libraries\/[^'"]+)\.ts(?=['"])/g, "$1.js")
+  return fixed + mapComment
 }
 
 /**
@@ -213,7 +227,8 @@ function applyViteburnerHmrPatch() {
     const fixed = originalFixImport.call(this, content, data, serverName)
     const withGamePaths = fixGamePaths(fixed)
 
-    const reExports = findRawReExports(withGamePaths)
+    const [code] = splitSourceMap(withGamePaths)
+    const reExports = findRawReExports(code)
     if (reExports.length) {
       this.reportedReExports ??= new Set()
       const key = `${data.file}:${reExports.join(",")}`
@@ -236,11 +251,11 @@ function applyViteburnerHmrPatch() {
     }
 
     let content = await originalFetchModule.call(this, data)
-    if (/from\s*['"]blob:/.test(content)) {
+    if (/from\s*['"]blob:/.test(splitSourceMap(content)[0])) {
       await new Promise((resolveRetry) => setTimeout(resolveRetry, 50))
       await invalidateDependencyTree(this.server, data.file)
       content = await originalFetchModule.call(this, data)
-      if (/from\s*['"]blob:/.test(content)) {
+      if (/from\s*['"]blob:/.test(splitSourceMap(content)[0])) {
         throw new Error(`stale transform for ${data.file} (blob import); dependency graph not ready`)
       }
     }
@@ -297,4 +312,4 @@ function applyViteburnerHmrPatch() {
   }
 }
 
-module.exports = { applyViteburnerHmrPatch, findRawReExports }
+module.exports = { applyViteburnerHmrPatch, findRawReExports, fixGamePaths, splitSourceMap }

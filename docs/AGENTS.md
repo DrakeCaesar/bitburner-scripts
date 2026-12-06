@@ -93,14 +93,18 @@ This section documents a real failure mode: RAM calculation (and runtime imports
    - `export { x } from "..."` (re-exports)
    - `export * from "..."`
    - Dynamic `import("...")`
-5. Inline sourcemaps (`sourcemap: "inline"`) can also reference original `.ts` paths; RAM calculation may follow those and fail similarly.
+5. Inline sourcemaps (`sourcemap: "inline"`) end with a `//# sourceMappingURL=data:...` **comment**, which neither
+   the game nor its RAM calculator reads — `RamCalculations.ts` parses the script with acorn, and comments are
+   skipped. Rewrites in the upload path must not touch that base64 payload; `fixGamePaths` in
+   `build/viteburner-hmr-patch.cjs` splits the content on the marker and only rewrites the code part.
 
 **Do not**
 
 - Put `"/src/libraries/..."` in import strings — that is not a path on `home`.
 - Re-export (`export { x } from "..."`, `export * from "..."`) from a synced module. **ESLint rejects it**: `no-restricted-syntax` in `eslint.config.mjs` fails on `ExportAllDeclaration` and on a `ExportNamedDeclaration` with a source (type-only re-exports excepted), so it shows as you type and again in `pnpm run lint`. This is a game bug, not a path problem: for an `import` the game calls `getModuleScript`, which resolves the specifier and strips a leading `/`, so `"/libraries/x.js"` finds `libraries/x.js`. For a **re-export it pushes the specifier verbatim** into the module queue (`RamCalculations.ts`, the `ExportNamedDeclaration` visitor) and then does `otherScripts.get("/libraries/x.js")` against a map keyed by bare paths — which always misses. The script then cannot calculate RAM even though the file is on `home`. Write the import and export separately (`import { x } from "./x.js"` + `export { x }`): the import resolves normally and the export needs no lookup.
 - Assume renaming a source file fixes game errors without a full resync (`u` in viteburner) — stale `.js` on `home` may still reference old paths.
-- Use `sourcemap: "inline"` for synced scripts unless you have a specific reason (this repo uses `sourcemap: false` in `viteburner` config).
+- Drop the inline sourcemap. `viteburner.sourcemap: "inline"` is what makes a stack trace in the running game resolve to
+  `<file>.ts:<line>`; without it DevTools only shows the blob line in the emitted JS.
 - Reference `document` or `window` by name in a synced module. `RamCalculations.ts` charges `RamCostConstants.Dom` — **25 GB each**, once per script, for the first identifier with that name it finds anywhere in the module graph, whether or not the code that uses it ever runs. That is a quarter of `home`'s starting RAM, so it matters early in a BitNode. The walker visits **every `Identifier` node**, so the name must not appear as an object key, a property or a local variable either: `{ window: 20 }`, `options.window` and `const window = new FloatingWindow(...)` each cost the full 25 GB, while `eval("window")` costs nothing (it is a string literal) and type positions are erased. Use `domDocument()` from [libraries/domAccess.ts](./../src/libraries/domAccess.ts) for the one object with no free equivalent; everything the UI needs from `window` is a plain global — `requestAnimationFrame`, `cancelAnimationFrame`, `getComputedStyle`, `innerWidth`, `innerHeight`, `addEventListener`, `dispatchEvent` — and React is `globalThis.React` (set in `src/index.tsx`). Name locals and properties for what they are (`floatWindow`, `panel`, `scoreWindow`), never `window`. Audited over the emitted JS of every import graph: **no script pays it**. Re-check with `pnpm run ram --all --entries` — any `dom` row is a regression.
 
 **Do**
@@ -114,7 +118,13 @@ This section documents a real failure mode: RAM calculation (and runtime imports
 **Repo safeguards** (`vite.config.ts`)
 
 - `bitburnerImportPaths` Vite plugin (post-transform): `/src/libraries/` → `/libraries/`, `.ts` → `.js` in module path strings.
-- `viteburner.sourcemap: false` to avoid inline maps pointing at `.ts` files during RAM calc.
+- `viteburner.sourcemap: "inline"` appends a `//# sourceMappingURL=data:...` map to every uploaded script, so a crash
+  stack (and a DevTools profile) resolves to `<file>.ts:<line>` instead of a line in the emitted `.js`. The map embeds
+  `sourcesContent`, which DevTools needs because the `.ts` files are not on `home`; the game never fetches it, and
+  `fixGamePaths`/`findRawReExports` skip the trailing comment so the base64 payload stays intact. On compile the game
+  appends its own `//# sourceURL=home/<file>.js`; V8 records the two magic comments independently (the scanner accepts
+  them anywhere in the file), so ours still applies. Verified: `batch.ts` `main` and `scriptLogUi.ts`
+  `buildViewportShell` map back to their exact TS lines after the upload-path rewrites.
 
 **Example error**
 
@@ -694,6 +704,20 @@ the line on top). Lines are stacked by a `rank` on the variant rather than by th
 - Memory constraints affect script design
 - Real-time file syncing enables rapid development iteration
 - Visual modification scripts use extensive DOM manipulation and CSS injection
+- **The tail window is re-rendered in full on every update, so its helpers must not force layout.**
+  `scriptLogUi` turns the builder's tree into a fresh React element on each render (`clearLog` +
+  `printRaw` + `renderTail`), and the render path then restores the scroll offset. A scroll restore
+  that reads `scrollHeight`/`clientHeight` — or scans the tail with `getComputedStyle` — pays a full
+  layout/style pass per call, and the tail can hold thousands of table cells, so the game's frame
+  rate collapses once a dashboard grows. A DevTools profile of `dnet` + `stockTrader` at ~25k nodes
+  put **49% of the renderer's CPU inside `applyTailScrollPosition`**, with `renderTabbedTailLog` →
+  `renderScriptLog` on the stack for every update and the rest in React DOM churn (`removeChild`,
+  `appendChild`) and `UpdateLayoutTree`. Rules: compare `scrollTop` before writing it and let the
+  browser clamp (it clamps assignments anyway, so the read-back is unnecessary);
+  `isVerticallyScrollable` checks `scrollHeight` before `getComputedStyle`; one scrollable scan per
+  render generation (`tailRenderSeqByPid`); and tab chrome is written through `setStyleIfChanged`.
+  Render cadence belongs to the caller (dnet throttles to 400 ms) — do not render a dashboard more
+  often than that, and cap any table to a display limit.
 
 ### In-game UI text
 

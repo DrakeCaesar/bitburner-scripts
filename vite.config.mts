@@ -142,7 +142,9 @@ export default defineConfig({
   },
   viteburner: {
     watch: [{ pattern: "src/**/*.{js,ts,jsx,tsx}", transform: true }, { pattern: "src/**/*.{script,txt}" }],
-    sourcemap: false,
+    // Inline maps make DevTools resolve a stack frame in a running script back to its `.ts` line;
+    // the game never reads them, and RAM calculation parses code with acorn (comments are ignored).
+    sourcemap: "inline",
     download: {
       server: "home",
       location: homeDownloadLocation,
