@@ -152,7 +152,19 @@ factor of two of the drawn value. Pricing the impact matters: with it switched o
 the same rules return 1.34× v3 instead of 1.70×.
 
 **The reserve** is the larger of `moneyKeep` (dollars, default 0, the in-game script's first
-argument) and `reserveFraction` of net worth (0.1%, enough to pay commissions at any size).
+argument) and `reserveFraction` of net worth, **1%**. It is cash you can actually spend while the
+trader runs — RAM and core upgrades, servers, augmentations — and it still pays commissions at any
+account size (1000 of the flat $100k at 1%: $100m on a $10b account). Keeping it costs return,
+because that slice is never invested; measured against 0.1% on the same seeds:
+
+| horizon                                | 0.1% of net worth       | 1% of net worth         | paired 1% vs 0.1%                        |
+| -------------------------------------- | ----------------------- | ----------------------- | ---------------------------------------- |
+| $10b, 3000 updates, 4S, seeds 1-40     | mean +12,232%, 99.6% in | mean +11,896%, 98.8% in | **0.98×** (0.96–0.99), 7/40 seeds better |
+| $250m, 3000 updates, no 4S, seeds 1-40 | mean +6,076%            | mean +5,835%            | **0.95×** (0.93–0.98), 3/40 seeds better |
+
+So 1% costs 2–5% of the final net worth over 3000 updates and buys a hundredth of the account in
+spendable cash on the way up. `moneyKeep` is the absolute floor, not the way to set this: a fixed
+dollar reserve is a different share of the account at every size (section 13).
 
 **Without 4S data** the game throws from `getForecast`/`getVolatility`, so both are estimated from
 prices (section 11): the market cycle is found from the prices themselves, each company's edge is

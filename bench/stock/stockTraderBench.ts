@@ -348,7 +348,7 @@ Config overrides (defaults come from src/libraries/stock/config.ts)
   --impact <f>              Scale on the modelled forecast impact of our own trades, 0 = ignore (default 1)
   --min-new-weight <f>      Smallest share of net worth worth opening a position for (default 0.02)
   --slices <n>              Cash is handed out in this many slices per update (default 40)
-  --reserve <f>             Cash kept back as a share of net worth (default 0.001)
+  --reserve <f>             Cash kept back as a share of net worth (default 0.01)
   --money-keep <n>          Cash kept back in dollars; the larger reserve wins (default 0)
   --min-shares <n>          Skip orders below this size (default 50)
   --shorts <0|1>            Enable short positions
@@ -863,9 +863,15 @@ function main(): number {
 
     const results = runSeeds(options, options.config)
     // --compare measures the shipped defaults on the same seeds, so a config change can be judged
-    // by the paired ratio instead of two noisy means.
+    // by the paired ratio instead of two noisy means. A run that will not buy the 4S API (the
+    // `--no-4s` default, or `--buy-4s-at 0`) is compared against defaults that also do not buy it,
+    // otherwise the pair measures a policy change as well as the setting under test.
+    const compareConfig =
+      options.config.buy4sAtNetWorth === 0
+        ? { ...DEFAULT_STOCK_TRADER_CONFIG, buy4sAtNetWorth: 0 }
+        : DEFAULT_STOCK_TRADER_CONFIG
     const comparisons = options.compare
-      ? [{ label: "shipped defaults", results: runSeeds(options, DEFAULT_STOCK_TRADER_CONFIG) }]
+      ? [{ label: "shipped defaults", results: runSeeds(options, compareConfig) }]
       : []
     // The baseline is measured on every seed, not on one: a buy-and-hold return varies enormously
     // between markets, so one seed's hold cannot be compared with a multi-seed strategy mean.

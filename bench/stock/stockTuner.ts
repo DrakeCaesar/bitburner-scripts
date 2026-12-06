@@ -136,8 +136,9 @@ function snap(spec: StockGeneSpec, value: number): number {
   const clamped = Math.min(spec.max, Math.max(spec.min, value))
   if (spec.kind === "int") return Math.round(clamped)
   // Round to the display precision only. Snapping to the step grid here would quietly move the
-  // shipped defaults (reserveFraction 0.001 -> 0) and make "vs default" compare against a
-  // config that does not exist; mutations add whole steps anyway, so they stay on the grid.
+  // shipped defaults (a default that sits between steps would be rounded away) and make "vs
+  // default" compare against a config that does not exist; mutations add whole steps anyway, so
+  // they stay on the grid.
   return Number(clamped.toFixed(spec.digits))
 }
 
