@@ -718,6 +718,18 @@ the line on top). Lines are stacked by a `rank` on the variant rather than by th
   render generation (`tailRenderSeqByPid`); and tab chrome is written through `setStyleIfChanged`.
   Render cadence belongs to the caller (dnet throttles to 400 ms) — do not render a dashboard more
   often than that, and cap any table to a display limit.
+- **Window drags restyle the whole page unless `primeDragSelectionStyle()` has run.** react-draggable
+  (bundled in the game) creates `<style id="react-draggable-style-el">` on the first drag containing
+  `.react-draggable-transparent-selection *::selection {all: inherit}` and toggles that class on
+  `<body>` for every drag. Matching a rule against every element's `::selection` pseudo style costs a
+  full-document restyle on both the start and the stop of a drag: in a DevTools profile of a finished
+  run with its tail windows still open that was **70 ms over 44 351 elements at drag start and 65 ms
+  over 22 199 at drag stop** — a ~135 ms hitch per window move, while the rest of the drag averaged
+  2 ms per mousemove. The library only creates the element when it is missing, so `scriptLogUi`
+  seeds it with `.drag{user-select:none}`, which keeps drags from selecting anything and leaves the
+  class toggle matching no rule. Tails get this through `primeTailLogChrome`. Do not reintroduce
+  document-wide `*` selectors that depend on a class the game toggles, and remember that every such
+  style pass scales with the page's element count.
 
 ### In-game UI text
 

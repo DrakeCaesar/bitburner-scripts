@@ -503,9 +503,51 @@ function probeBitburnerTitleBarPx(): number | null {
 
 /** Prime title bar from Bitburner tail DOM (calc(100% - Npx)) before first render when possible. */
 function primeTailLogChrome(layout: TableLayout): void {
+  primeDragSelectionStyle()
   if (cachedTailTitleBarPx == null) {
     // Scanning every div in the page is only worth it until the chrome height is known.
     cachedTailTitleBarPx = probeBitburnerTitleBarPx() ?? defaultTailTitleBarPx(layout)
+  }
+}
+
+const DRAG_SELECTION_STYLE_ID = "react-draggable-style-el"
+
+/**
+ * What react-draggable (4.5, bundled in the game) puts in that stylesheet on the first drag:
+ * `.react-draggable-transparent-selection *::selection {all: inherit}`. It also toggles that class on
+ * <body> for every drag, and the class change dirties the ::selection pseudo style of *every* element,
+ * so one window drag costs two full-document restyles — measured 70 ms at drag start (44k elements)
+ * and 65 ms at drag stop (22k) with the tail windows of a finished run still open, which is the
+ * visible hitch. The library
+ * only creates the element when it is missing, so replacing the rule with one that makes the drag
+ * handle unselectable keeps the same visible behaviour and leaves the class toggle matching nothing.
+ *
+ * Unconditional rather than tied to the body class: both of the game's draggables (log window title
+ * bar, Overview window) use `.drag` as their handle, and pressing a handle already suppresses
+ * selection through that same vendor rule, so nothing becomes unselectable that was selectable before.
+ */
+const DRAG_SELECTION_CSS = ".drag{user-select:none}"
+
+let dragSelectionStylePrimed = false
+
+/** Replaces the drag-time `::selection` rule that would restyle the whole page on every drag. */
+export function primeDragSelectionStyle(): void {
+  if (dragSelectionStylePrimed) return
+  try {
+    const doc = domDocument()
+    const existing = doc.getElementById(DRAG_SELECTION_STYLE_ID)
+    if (existing) {
+      if (existing.textContent !== DRAG_SELECTION_CSS) existing.textContent = DRAG_SELECTION_CSS
+    } else {
+      const styleEl = doc.createElement("style")
+      styleEl.id = DRAG_SELECTION_STYLE_ID
+      styleEl.textContent = DRAG_SELECTION_CSS
+      doc.head?.appendChild(styleEl)
+    }
+  } catch {
+    // Losing this only costs the per-drag restyle; never break a render over it.
+  } finally {
+    dragSelectionStylePrimed = true
   }
 }
 
