@@ -248,11 +248,16 @@ export function buildInfiltrationPurchaseQueue(augs: AugmentInfo[]): AugmentInfo
   return [...augs].sort((a, b) => b.price - a.price || a.name.localeCompare(b.name))
 }
 
-/** Next augment the infiltration price queue cannot afford at its slot. */
+/**
+ * Next augment the infiltration price queue cannot afford at its slot.
+ *
+ * `queuedAhead` is what the earlier slots of the same queue consume first — the budget is spent in
+ * order, each slot costing `price × 1.9^slot`, so the price alone does not say how much is missing.
+ */
 export function getInfiltrationMoneyTargetPlan(
   repQualified: AugmentInfo[],
   playerMoney: number
-): { aug: AugmentInfo; targetPrice: number; moneyNeeded: number; queueSlot: number } | null {
+): { aug: AugmentInfo; targetPrice: number; moneyNeeded: number; queueSlot: number; queuedAhead: number } | null {
   const queue = buildInfiltrationPurchaseQueue(repQualified)
   let budget = playerMoney
 
@@ -265,6 +270,7 @@ export function getInfiltrationMoneyTargetPlan(
         targetPrice,
         moneyNeeded: targetPrice - budget,
         queueSlot: slot + 1,
+        queuedAhead: playerMoney - budget,
       }
     }
     budget -= targetPrice

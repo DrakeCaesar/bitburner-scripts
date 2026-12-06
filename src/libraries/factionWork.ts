@@ -554,6 +554,8 @@ export interface InfiltrationMoneyGoal {
   cash: number
   /** Cash the portfolio would fetch if sold now; already counted in `moneyNeeded`. */
   portfolioValue: number
+  /** What the earlier slots of the same purchase queue eat first; also counted in `moneyNeeded`. */
+  queuedAhead: number
 }
 
 function getRepQualifiedPendingAugments(ns: NS, purchaseFactions: readonly FactionName[]): AugmentInfo[] {
@@ -572,7 +574,13 @@ function augmentMoneyGoal(ns: NS, purchaseFactions: readonly FactionName[]): Inf
 
   const { playerMoney } = getAugmentData(ns, [...purchaseFactions])
   const portfolioValue = liquidatableStockValue(ns)
-  const goal = (aug: AugmentInfo, queueSlot: number, targetPrice: number, moneyNeeded: number) => ({
+  const goal = (
+    aug: AugmentInfo,
+    queueSlot: number,
+    targetPrice: number,
+    moneyNeeded: number,
+    queuedAhead: number
+  ) => ({
     label: aug.name,
     tier: augmentMoneyTier(aug, repForDonation),
     queueSlot,
@@ -580,17 +588,18 @@ function augmentMoneyGoal(ns: NS, purchaseFactions: readonly FactionName[]): Inf
     moneyNeeded,
     cash: playerMoney,
     portfolioValue,
+    queuedAhead,
   })
 
   // The queue is measured against cash plus the portfolio: buyAugments sells the portfolio before
   // it buys, so shares really are spendable money for this decision.
   const next = getInfiltrationMoneyTargetPlan(repQualified, playerMoney + portfolioValue)
-  if (next) return goal(next.aug, next.queueSlot, next.targetPrice, next.moneyNeeded)
+  if (next) return goal(next.aug, next.queueSlot, next.targetPrice, next.moneyNeeded, next.queuedAhead)
 
   // Everything is covered: name the head of the queue with nothing left to save, so the view reads
   // "affordable now" instead of "no augment target".
   const head = buildInfiltrationPurchaseQueue(repQualified)[0]
-  return goal(head, 1, head.price, 0)
+  return goal(head, 1, head.price, 0, 0)
 }
 
 function neuroFluxMoneyGoal(ns: NS, workableFactions: readonly FactionName[]): InfiltrationMoneyGoal | null {
@@ -603,7 +612,8 @@ function neuroFluxMoneyGoal(ns: NS, workableFactions: readonly FactionName[]): I
   if (!neuroFluxInfo) return null
 
   const portfolioValue = liquidatableStockValue(ns)
-  let budget = playerMoney + portfolioValue
+  const startingBudget = playerMoney + portfolioValue
+  let budget = startingBudget
   for (let i = 0; i < affordableSorted.length; i++) {
     budget -= affordableSorted[i].price * Math.pow(AUGMENT_QUEUE_PRICE_MULT, i)
   }
@@ -626,6 +636,7 @@ function neuroFluxMoneyGoal(ns: NS, workableFactions: readonly FactionName[]): I
     moneyNeeded: Math.max(0, next.price - budget),
     cash: playerMoney,
     portfolioValue,
+    queuedAhead: Math.max(0, startingBudget - budget),
   }
 }
 
