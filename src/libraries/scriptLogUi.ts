@@ -183,6 +183,9 @@ const lastTailSizeByPid = new Map<number, { width: number; height: number }>()
 const tailRenderSeqByPid = new Map<number, number>()
 const tailVisualTopSeqByPid = new Map<number, number>()
 
+/** Content signature of the last render per pid, with the viewport it was printed into. */
+const lastTailRenderByPid = new Map<number, { signature: string; viewport: HTMLElement | null }>()
+
 function bumpTailRenderSeq(pid: number): void {
   tailRenderSeqByPid.set(pid, (tailRenderSeqByPid.get(pid) ?? 0) + 1)
 }
@@ -193,6 +196,8 @@ function resetTailSession(pid: number): void {
   lastScrollTopByPidAndTab.delete(pid)
   bumpTailRenderSeq(pid)
   tailVisualTopSeqByPid.delete(pid)
+  tailDomRootsByPid.delete(pid)
+  lastTailRenderByPid.delete(pid)
 }
 
 function findTabbedPanelScrollEl(viewport: HTMLElement): HTMLElement | null {
@@ -200,58 +205,179 @@ function findTabbedPanelScrollEl(viewport: HTMLElement): HTMLElement | null {
   return panel instanceof HTMLElement ? panel : null
 }
 
-function saveTabbedPanelScroll(pid: number, tabId: string): void {
+interface TailDomRoots {
+  viewport: HTMLElement
+  panel: HTMLElement | null
+  tabbedRoot: HTMLElement | null
+  resizable: HTMLElement | null
+  draggable: HTMLElement | null
+}
+
+/**
+ * The tail's DOM nodes, resolved once per window. Every scroll/chrome helper used to run
+ * `document.querySelector('[data-script-log-pid="N"]')` — an attribute scan over the whole page,
+ * tens of thousands of nodes once the tails are populated — several times per render.
+ */
+const tailDomRootsByPid = new Map<number, TailDomRoots>()
+
+function findTailDomRoots(pid: number): TailDomRoots | null {
+  const cached = tailDomRootsByPid.get(pid)
+  if (cached && cached.viewport.isConnected) return cached
+  tailDomRootsByPid.delete(pid)
   try {
-    const doc = domDocument()
-    const viewport = doc.querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
-    if (!viewport) return
+    const viewport = domDocument().querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
+    if (!viewport) return null
     const panel = findTabbedPanelScrollEl(viewport)
-    if (!panel) return
-    writeTabbedPanelScroll(pid, tabId, panel.scrollTop)
+    const tabbedRoot = panel?.parentElement
+    const roots: TailDomRoots = {
+      viewport,
+      panel,
+      tabbedRoot: tabbedRoot instanceof HTMLElement ? tabbedRoot : null,
+      resizable: viewport.closest(".react-resizable") as HTMLElement | null,
+      draggable: viewport.closest(".react-draggable") as HTMLElement | null,
+    }
+    tailDomRootsByPid.set(pid, roots)
+    return roots
   } catch {
-    // ignore
+    return null
   }
+}
+
+export interface TailRenderOptions {
+  /** Key for everything the render would draw; equal to the last one means nothing to redraw. */
+  signature?: string | null
+  /** Time spent building the element tree, for `__tailPerf` reports. */
+  buildMs?: number
+}
+
+/**
+ * Deterministic key for plain config data (rows, headers, Sets of highlights). Functions count as
+ * "a handler is set" — the handler's identity must not force a redraw.
+ */
+function stableSignature(value: unknown): string {
+  const parts: string[] = []
+  const walk = (node: unknown, depth: number): void => {
+    if (node == null) {
+      parts.push("~")
+      return
+    }
+    const type = typeof node
+    if (type === "string" || type === "number" || type === "boolean") {
+      parts.push(`${type[0]}${String(node)}`)
+      return
+    }
+    if (type === "function") {
+      parts.push("fn")
+      return
+    }
+    if (type !== "object" || depth > 8) {
+      parts.push(String(node))
+      return
+    }
+    if (node instanceof Set) {
+      parts.push(`S${node.size}`)
+      for (const item of [...node].map((entry) => String(entry)).sort()) walk(item, depth + 1)
+      return
+    }
+    if (Array.isArray(node)) {
+      parts.push(`A${node.length}`)
+      for (const item of node) walk(item, depth + 1)
+      return
+    }
+    const record = node as Record<string, unknown>
+    const keys = Object.keys(record).sort()
+    parts.push(`O${keys.length}`)
+    for (const key of keys) {
+      walk(key, depth + 1)
+      walk(record[key], depth + 1)
+    }
+  }
+  walk(value, 0)
+  return parts.join("\u0000")
+}
+
+interface TailPerfReport {
+  renders: number
+  skipped: number
+  buildMs: number
+  paintMs: number
+  chromeMs: number
+}
+
+const TAIL_PERF_REPORT_EVERY = 25
+const tailPerfByPid = new Map<number, TailPerfReport>()
+
+/** Set `globalThis.__tailPerf = true` in the game console to log per-render tail timings. */
+function tailPerfEnabled(): boolean {
+  return (globalThis as { __tailPerf?: unknown }).__tailPerf === true
+}
+
+function tailPerfRecord(
+  pid: number,
+  sample: { skipped?: boolean; buildMs?: number; paintMs?: number; chromeMs?: number }
+): void {
+  if (!tailPerfEnabled()) return
+  const report = tailPerfByPid.get(pid) ?? { renders: 0, skipped: 0, buildMs: 0, paintMs: 0, chromeMs: 0 }
+  if (sample.skipped) report.skipped++
+  else report.renders++
+  report.buildMs += sample.buildMs ?? 0
+  report.paintMs += sample.paintMs ?? 0
+  report.chromeMs += sample.chromeMs ?? 0
+  tailPerfByPid.set(pid, report)
+  const total = report.renders + report.skipped
+  if (total % TAIL_PERF_REPORT_EVERY !== 0 || report.renders === 0) return
+  const avg = (sum: number): string => (sum / report.renders).toFixed(2)
+  console.info(
+    `[tail ${pid}] ${report.renders} renders / ${report.skipped} skipped` +
+      ` — build ${avg(report.buildMs)} ms, react ${avg(report.paintMs)} ms, chrome ${avg(report.chromeMs)} ms`
+  )
+}
+
+/**
+ * True when the tail already shows this content. A minimized window (`display: none`) and a hidden
+ * game tab skip too, dropping the stored signature so the first visible tick redraws.
+ */
+function tailRenderSkipped(pid: number, signature?: string | null): boolean {
+  if (signature == null) return false
+  const roots = findTailDomRoots(pid)
+  if (!roots) return false
+  if (roots.viewport.offsetParent === null || domDocument().hidden) {
+    lastTailRenderByPid.delete(pid)
+    return true
+  }
+  const last = lastTailRenderByPid.get(pid)
+  return last != null && last.signature === signature && last.viewport === roots.viewport
+}
+
+function saveTabbedPanelScroll(pid: number, tabId: string): void {
+  const panel = findTailDomRoots(pid)?.panel
+  if (!panel) return
+  writeTabbedPanelScroll(pid, tabId, panel.scrollTop)
 }
 
 function restoreTabbedPanelScroll(pid: number, tabId: string | undefined, panelEl?: HTMLElement | null): void {
   if (tabId == null) return
-  try {
-    const panel =
-      panelEl ??
-      (() => {
-        const doc = domDocument()
-        const viewport = doc.querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
-        return viewport ? findTabbedPanelScrollEl(viewport) : null
-      })()
-    if (!panel) return
-    // Assigning scrollTop is clamped by the browser, so reading scrollHeight/clientHeight (which
-    // forces a full layout of the tail) is only worth it when the offset actually changes.
-    const saved = readTabbedPanelScroll(pid, tabId) ?? 0
-    if (panel.scrollTop !== saved) {
-      panel.scrollTop = saved
-    }
-    writeTabbedPanelScroll(pid, tabId, panel.scrollTop)
-  } catch {
-    // ignore
+  const panel = panelEl ?? findTailDomRoots(pid)?.panel
+  if (!panel) return
+  // Assigning scrollTop is clamped by the browser, so reading scrollHeight/clientHeight (which
+  // forces a full layout of the tail) is only worth it when the offset actually changes.
+  const saved = readTabbedPanelScroll(pid, tabId) ?? 0
+  if (panel.scrollTop !== saved) {
+    panel.scrollTop = saved
   }
+  writeTabbedPanelScroll(pid, tabId, panel.scrollTop)
 }
 
 function saveTailScrollPosition(pid: number, activeTabId?: string): void {
-  try {
-    const doc = domDocument()
-    const viewport = doc.querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
-    if (!viewport) return
-    const panelEl = findTabbedPanelScrollEl(viewport)
-    if (panelEl) {
-      writeTabbedPanelScroll(pid, activeTabId, panelEl.scrollTop)
-      return
-    }
-    const scrollEl = findActiveScrollContainer(viewport)
-    if (!scrollEl) return
-    lastScrollTopByPid.set(pid, scrollEl.scrollTop)
-  } catch {
-    // ignore
+  const roots = findTailDomRoots(pid)
+  if (!roots) return
+  if (roots.panel) {
+    writeTabbedPanelScroll(pid, activeTabId, roots.panel.scrollTop)
+    return
   }
+  const scrollEl = findActiveScrollContainer(roots.viewport)
+  if (!scrollEl) return
+  lastScrollTopByPid.set(pid, scrollEl.scrollTop)
 }
 
 function applyTailScrollPosition(containerEl: HTMLElement, pid: number | undefined, activeTabId?: string): void {
@@ -399,34 +525,28 @@ function setStyleIfChanged(
 /** Enforce tabbed chrome in the live tail DOM (tab switch resize without full re-render). */
 function applyTabbedTailChrome(pid: number, layout: TableLayout): void {
   if (layout.tailTabbed !== true || layout.tailViewportMaxHeightPx == null) return
-  try {
-    const doc = domDocument()
-    const viewport = doc.querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
-    if (!viewport) return
-    const contentAreaH = layout.tailViewportMaxHeightPx
-    setStyleIfChanged(viewport, "height", `${contentAreaH}px`)
-    setStyleIfChanged(viewport, "maxHeight", `${contentAreaH}px`)
-    setStyleIfChanged(viewport, "overflowY", "hidden")
+  const roots = findTailDomRoots(pid)
+  if (!roots) return
+  const contentAreaH = layout.tailViewportMaxHeightPx
+  const { viewport, panel, tabbedRoot } = roots
+  setStyleIfChanged(viewport, "height", `${contentAreaH}px`)
+  setStyleIfChanged(viewport, "maxHeight", `${contentAreaH}px`)
+  setStyleIfChanged(viewport, "overflowY", "hidden")
 
-    const panel = findTabbedPanelScrollEl(viewport)
-    const panelH = tabbedPanelHeightPx(layout)
-    if (panel && panelH != null) {
-      setStyleIfChanged(panel, "height", `${panelH}px`)
-      setStyleIfChanged(panel, "maxHeight", `${panelH}px`)
-      setStyleIfChanged(panel, "overflowY", "auto")
-    }
+  const panelH = tabbedPanelHeightPx(layout)
+  if (panel && panelH != null) {
+    setStyleIfChanged(panel, "height", `${panelH}px`)
+    setStyleIfChanged(panel, "maxHeight", `${panelH}px`)
+    setStyleIfChanged(panel, "overflowY", "auto")
+  }
 
-    const tabbedRoot = panel?.parentElement
-    if (tabbedRoot instanceof HTMLElement) {
-      setStyleIfChanged(tabbedRoot, "display", "flex")
-      setStyleIfChanged(tabbedRoot, "flexDirection", "column")
-      setStyleIfChanged(tabbedRoot, "height", `${contentAreaH}px`)
-      setStyleIfChanged(tabbedRoot, "maxHeight", `${contentAreaH}px`)
-      setStyleIfChanged(tabbedRoot, "overflow", "hidden")
-      setStyleIfChanged(tabbedRoot, "boxSizing", "border-box")
-    }
-  } catch {
-    // ignore
+  if (tabbedRoot) {
+    setStyleIfChanged(tabbedRoot, "display", "flex")
+    setStyleIfChanged(tabbedRoot, "flexDirection", "column")
+    setStyleIfChanged(tabbedRoot, "height", `${contentAreaH}px`)
+    setStyleIfChanged(tabbedRoot, "maxHeight", `${contentAreaH}px`)
+    setStyleIfChanged(tabbedRoot, "overflow", "hidden")
+    setStyleIfChanged(tabbedRoot, "boxSizing", "border-box")
   }
 }
 
@@ -452,20 +572,12 @@ function applyDomTailWindowSize(pid: number, layout: TableLayout): void {
   primeTailLogChrome(layout)
   const renderLayout = layoutForTailRender({ ...layout, tailScriptPid: pid })
   const next = resolveTailSize(renderLayout)
-  try {
-    const doc = domDocument()
-    const viewport = doc.querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
-    if (!viewport) return
-    const tailRoot = viewport.closest(".react-resizable") as HTMLElement | null
-    if (tailRoot) {
-      tailRoot.style.width = `${next.width}px`
-      tailRoot.style.height = `${next.height}px`
-    }
-    lastTailSizeByPid.set(pid, next)
-    applyTabbedTailChrome(pid, renderLayout)
-  } catch {
-    // ignore
-  }
+  const resizable = findTailDomRoots(pid)?.resizable
+  if (!resizable) return
+  resizable.style.width = `${next.width}px`
+  resizable.style.height = `${next.height}px`
+  lastTailSizeByPid.set(pid, next)
+  applyTabbedTailChrome(pid, renderLayout)
 }
 
 function syncTabbedTailLayoutDom(pid: number, layout: TableLayout): void {
@@ -944,7 +1056,68 @@ export interface ReactTableConfig extends TableConfig {
   activeHeaderColumns?: ReadonlySet<number>
   /** Row click handler; store selection in script state and re-render from the main loop. */
   onRowClick?: (rowIndex: number) => void
+  /**
+   * Stable identity for this table across renders (set by `ScriptLogBuilder`). With it, rows whose
+   * cells did not change are handed back as the same React elements, so React skips their subtree.
+   */
+  elementKey?: string
 }
+
+interface CachedTableRow {
+  cells: readonly string[]
+  /** Everything besides the cell text that cell/row props depend on (styles, highlights, handler). */
+  flags: string
+  element: ReactNode
+}
+
+interface CachedTable {
+  rows: Map<number, CachedTableRow>
+  /** Latest handler; cached row elements call it through this box so they stay reusable. */
+  onClick?: (rowIndex: number) => void
+}
+
+const tableRowCache = new Map<string, CachedTable>()
+const TABLE_ROW_CACHE_LIMIT = 64
+
+const styleObjectCache = new Map<string, Record<string, string>>()
+const STYLE_OBJECT_CACHE_LIMIT = 512
+
+/**
+ * Style props are compared by identity in React, so handing every cell a fresh object costs a full
+ * style diff per cell per render. There are only a handful of distinct cell styles per table.
+ */
+function cachedStyleObject(key: string, create: () => Record<string, string>): Record<string, string> {
+  const hit = styleObjectCache.get(key)
+  if (hit) return hit
+  const style = create()
+  if (styleObjectCache.size >= STYLE_OBJECT_CACHE_LIMIT) styleObjectCache.clear()
+  styleObjectCache.set(key, style)
+  return style
+}
+
+function cachedCellStyleObject(
+  layout: TableLayout,
+  state: CellStyleState,
+  align: Alignment,
+  color: string | undefined,
+  separator: boolean
+): Record<string, string> {
+  const key = `c|${layout.fontSizePx}|${layout.bodyRowHeightPx}|${layout.borderPx}|${align}|${state.highlight ? 1 : 0}${state.selectedRow ? 1 : 0}|${separator ? 1 : 0}|${color ?? ""}`
+  return cachedStyleObject(key, () => {
+    const style = cellStyle(layout, state, align)
+    if (color) style.color = color
+    if (separator) style.borderBottom = `2px solid ${HEADER_BORDER}`
+    return style
+  })
+}
+
+function cachedHeaderCellStyleObject(layout: TableLayout, activeHeader: boolean): Record<string, string> {
+  const key = `h|${layout.fontSizePx}|${layout.headerRowHeightPx}|${layout.borderPx}|${activeHeader ? 1 : 0}`
+  return cachedStyleObject(key, () => headerCellStyle(layout, activeHeader))
+}
+
+const TABLE_WRAP_STYLE: Record<string, string> = { display: "block", margin: "0", padding: "0" }
+const ROW_CLICK_STYLE: Record<string, string> = { cursor: "pointer" }
 
 export function buildReactTable(config: ReactTableConfig): ReactNode {
   const React = getReact()
@@ -952,51 +1125,104 @@ export function buildReactTable(config: ReactTableConfig): ReactNode {
   const { columns, rows, title, separatorAfter = [] } = config
   const colWidthsPx = computeColumnWidthsPx(computeColumnWidthsCh(config), layout)
   const alignments = columns.map((col, idx) => col.align ?? (idx === 0 ? "left" : "right"))
+  const clickable = config.onRowClick != null
+  const cellColors = config.cellColors
+  const highlightCells = config.highlightCells
+
+  let cache: CachedTable | null = null
+  if (config.elementKey != null) {
+    cache = tableRowCache.get(config.elementKey) ?? null
+    if (!cache) {
+      if (tableRowCache.size >= TABLE_ROW_CACHE_LIMIT) tableRowCache.clear()
+      cache = { rows: new Map() }
+      tableRowCache.set(config.elementKey, cache)
+    }
+    cache.onClick = config.onRowClick
+  }
 
   const headerCells = columns.map((col, idx) =>
     React.createElement(
       "th",
       {
         key: `h-${idx}`,
-        style: headerCellStyle(layout, config.activeHeaderColumns?.has(idx) ?? false),
+        style: cachedHeaderCellStyleObject(layout, config.activeHeaderColumns?.has(idx) ?? false),
       },
       tailDisplayText(col.header)
     )
   )
 
+  const rowPropsKey = `${layout.fontSizePx}|${layout.bodyRowHeightPx}|${layout.borderPx}|${alignments.join(",")}`
   const bodyRows = rows.map((row, rowIdx) => {
+    const cellText = row.map((cell) => cell ?? "")
     const selectedRow = config.selectedRowIndex === rowIdx
     const hasSeparator = separatorAfter.includes(rowIdx)
-    const cells = row.map((cell, colIdx) => {
-      const highlight = config.highlightCells?.has(`${rowIdx},${colIdx}`) ?? false
-      const style = cellStyle(layout, { highlight, selectedRow }, alignments[colIdx])
-      const color = config.cellColors?.[`${rowIdx},${colIdx}`]
-      if (color) {
-        style.color = color
+
+    let flags = `${rowPropsKey}|${selectedRow ? 1 : 0}|${hasSeparator ? 1 : 0}|${clickable ? 1 : 0}`
+    if (highlightCells?.size) {
+      let highlightBits = ""
+      let anyHighlight = false
+      for (let colIdx = 0; colIdx < columns.length; colIdx++) {
+        const on = highlightCells.has(`${rowIdx},${colIdx}`)
+        highlightBits += on ? "1" : "0"
+        anyHighlight = anyHighlight || on
       }
-      if (hasSeparator) {
-        style.borderBottom = `2px solid ${HEADER_BORDER}`
+      // Only rows that actually highlight a cell differ from the plain rows.
+      if (anyHighlight) flags += `|${highlightBits}`
+    }
+    if (cellColors) {
+      for (let colIdx = 0; colIdx < columns.length; colIdx++) {
+        const color = cellColors[`${rowIdx},${colIdx}`]
+        if (color) flags += `|${color}`
       }
-      return React.createElement(
+    }
+
+    const cachedRow = cache?.rows.get(rowIdx)
+    if (
+      cachedRow &&
+      cachedRow.flags === flags &&
+      cachedRow.cells.length === cellText.length &&
+      cachedRow.cells.every((cell, colIdx) => cell === cellText[colIdx])
+    ) {
+      return cachedRow.element
+    }
+
+    const onClick = clickable ? (cache ? () => cache?.onClick?.(rowIdx) : () => config.onRowClick?.(rowIdx)) : undefined
+
+    const cells = cellText.map((text, colIdx) =>
+      React.createElement(
         "td",
         {
           key: `c-${rowIdx}-${colIdx}`,
-          style,
+          style: cachedCellStyleObject(
+            layout,
+            { highlight: highlightCells?.has(`${rowIdx},${colIdx}`) ?? false, selectedRow },
+            alignments[colIdx],
+            cellColors?.[`${rowIdx},${colIdx}`],
+            hasSeparator
+          ),
         },
-        tailDisplayText(cell ?? "")
+        tailDisplayText(text)
       )
-    })
+    )
 
-    return React.createElement(
+    const element = React.createElement(
       "tr",
       {
         key: `r-${rowIdx}`,
-        onClick: config.onRowClick ? () => config.onRowClick!(rowIdx) : undefined,
-        style: config.onRowClick ? { cursor: "pointer" } : undefined,
+        onClick,
+        style: clickable ? ROW_CLICK_STYLE : undefined,
       },
       ...cells
     )
+    cache?.rows.set(rowIdx, { cells: cellText, flags, element })
+    return element
   })
+
+  if (cache) {
+    for (const rowIdx of [...cache.rows.keys()]) {
+      if (rowIdx >= rows.length) cache.rows.delete(rowIdx)
+    }
+  }
 
   const colgroup = React.createElement(
     "colgroup",
@@ -1004,7 +1230,7 @@ export function buildReactTable(config: ReactTableConfig): ReactNode {
     ...colWidthsPx.map((widthPx, idx) =>
       React.createElement("col", {
         key: `col-${idx}`,
-        style: { width: `${widthPx}px` },
+        style: cachedStyleObject(`col|${widthPx}`, () => ({ width: `${widthPx}px` })),
       })
     )
   )
@@ -1012,7 +1238,7 @@ export function buildReactTable(config: ReactTableConfig): ReactNode {
   const table = React.createElement(
     "table",
     {
-      style: {
+      style: cachedStyleObject(`t|${layout.fontSizePx}`, () => ({
         borderCollapse: "collapse",
         tableLayout: "fixed",
         width: "max-content",
@@ -1020,7 +1246,7 @@ export function buildReactTable(config: ReactTableConfig): ReactNode {
         fontFamily: "monospace",
         fontSize: `${layout.fontSizePx}px`,
         ...TAIL_EMOJI_TEXT_STYLE,
-      },
+      })),
     },
     colgroup,
     React.createElement("thead", null, React.createElement("tr", null, ...headerCells)),
@@ -1031,18 +1257,18 @@ export function buildReactTable(config: ReactTableConfig): ReactNode {
 
   return React.createElement(
     "div",
-    { style: { display: "block", margin: "0", padding: "0" } },
+    { style: TABLE_WRAP_STYLE },
     React.createElement(
       "div",
       {
-        style: {
+        style: cachedStyleObject(`title|${layout.fontSizePx}|${textLineBoxPx(layout)}`, () => ({
           fontFamily: "monospace",
           fontSize: `${layout.fontSizePx}px`,
           lineHeight: `${textLineBoxPx(layout)}px`,
           marginBottom: "4px",
           fontWeight: "bold",
           ...TAIL_EMOJI_TEXT_STYLE,
-        },
+        })),
       },
       tailDisplayText(`=== ${title} ===`)
     ),
@@ -1050,14 +1276,24 @@ export function buildReactTable(config: ReactTableConfig): ReactNode {
   )
 }
 
-export function buildReactKeyValueTable(config: KeyValueTableConfig & Pick<ReactTableConfig, "layout">): ReactNode {
-  return buildReactTable({ layout: config.layout, ...keyValueToReactTableConfig(config) })
+export function buildReactKeyValueTable(
+  config: KeyValueTableConfig & Pick<ReactTableConfig, "layout" | "elementKey">
+): ReactNode {
+  return buildReactTable({
+    layout: config.layout,
+    ...keyValueToReactTableConfig(config),
+    elementKey: config.elementKey,
+  })
 }
 
 export function buildReactThreeColumnTable(
-  config: ThreeColumnTableConfig & Pick<ReactTableConfig, "layout">
+  config: ThreeColumnTableConfig & Pick<ReactTableConfig, "layout" | "elementKey">
 ): ReactNode {
-  return buildReactTable({ layout: config.layout, ...threeColumnToReactTableConfig(config) })
+  return buildReactTable({
+    layout: config.layout,
+    ...threeColumnToReactTableConfig(config),
+    elementKey: config.elementKey,
+  })
 }
 
 export interface TreeTableRow {
@@ -1433,7 +1669,7 @@ type LogSection =
   | { kind: "treeTable"; config: TreeTableConfig }
   | { kind: "keyValue"; config: KeyValueTableConfig }
   | { kind: "threeColumn"; config: ThreeColumnTableConfig }
-  | { kind: "react"; node: ReactNode; widthPx?: number; heightPx?: number }
+  | { kind: "react"; node: ReactNode; widthPx?: number; heightPx?: number; signature?: string }
 
 export type ReactSectionSize = {
   widthPx?: number
@@ -1504,12 +1740,17 @@ function logSectionHeightPx(section: LogSection, merged: TableLayout, contentWid
   }
 }
 
+let scriptLogBuilderSeq = 0
+
 export class ScriptLogBuilder {
   private sections: LogSection[] = []
   private layout?: Partial<TableLayout>
+  /** Unique per builder instance; keeps row caches of two sinks in one script apart. */
+  private readonly builderId: number
 
   constructor(layout?: Partial<TableLayout>) {
     this.layout = layout
+    this.builderId = ++scriptLogBuilderSeq
   }
 
   reset(): this {
@@ -1547,8 +1788,8 @@ export class ScriptLogBuilder {
     return this
   }
 
-  react(node: ReactNode, size?: ReactSectionSize): this {
-    this.sections.push({ kind: "react", node, widthPx: size?.widthPx, heightPx: size?.heightPx })
+  react(node: ReactNode, size?: ReactSectionSize, signature?: string): this {
+    this.sections.push({ kind: "react", node, widthPx: size?.widthPx, heightPx: size?.heightPx, signature })
     return this
   }
 
@@ -1580,22 +1821,54 @@ export class ScriptLogBuilder {
     return this.measureStackHeightPx(Math.max(1, tailWidthPx))
   }
 
-  build(resolvedLayout?: TableLayout): ReactNode {
+  /** Everything a render would draw, as one string; null when a section cannot be keyed. */
+  contentSignature(): string | null {
+    const parts: string[] = []
+    for (const section of this.sections) {
+      switch (section.kind) {
+        case "text":
+          parts.push(`t${section.message}`)
+          break
+        case "section":
+          parts.push(`s${section.title}`)
+          break
+        case "table":
+        case "treeTable":
+        case "keyValue":
+        case "threeColumn":
+          parts.push(`${section.kind}${stableSignature(section.config)}`)
+          break
+        case "react":
+          // Opaque node: only a caller-supplied key can tell whether it still draws the same thing.
+          if (section.signature == null) return null
+          parts.push(`r${section.signature}|${section.widthPx ?? ""}x${section.heightPx ?? ""}`)
+          break
+      }
+    }
+    parts.push(`l${stableSignature(this.layout)}`)
+    return parts.join("\u0001")
+  }
+
+  build(resolvedLayout?: TableLayout, keyPrefix?: string): ReactNode {
     const layout = resolvedLayout ?? mergeLayout(this.layout)
-    const nodes = this.sections.map((section) => {
+    const prefix = keyPrefix ?? `b${this.builderId}`
+    const nodes = this.sections.map((section, index) => {
+      // Stable per-section key so an unchanged table can hand React the same element tree back
+      // (see buildReactTable) instead of rebuilding thousands of cells that did not move.
+      const elementKey = `${prefix}:${index}`
       switch (section.kind) {
         case "text":
           return buildTextBlock(section.message, layout)
         case "section":
           return buildSectionHeader(section.title, layout)
         case "table":
-          return buildReactTable({ layout, ...section.config })
+          return buildReactTable({ layout, ...section.config, elementKey })
         case "treeTable":
           return buildReactTreeTable({ layout, ...section.config })
         case "keyValue":
-          return buildReactKeyValueTable({ layout, ...section.config })
+          return buildReactKeyValueTable({ layout, ...section.config, elementKey })
         case "threeColumn":
-          return buildReactThreeColumnTable({ layout, ...section.config })
+          return buildReactThreeColumnTable({ layout, ...section.config, elementKey })
         case "react":
           return section.node
       }
@@ -1608,11 +1881,11 @@ export class ScriptLogBuilder {
   }
 
   /** Content and layout passed to renderScriptLog / floating DOM sinks. */
-  prepareRender(ns?: NS): { content: ReactNode; layout: Partial<TableLayout> } {
+  prepareRender(ns?: NS, keyPrefix?: string): { content: ReactNode; layout: Partial<TableLayout> } {
     const contentWidthPx = this.computeContentWidthPx()
     const contentHeightPx = this.estimateContentHeightPx()
     return {
-      content: this.build(),
+      content: this.build(undefined, keyPrefix),
       layout: {
         ...this.layout,
         tailTableWidthPx: contentWidthPx,
@@ -1623,8 +1896,15 @@ export class ScriptLogBuilder {
   }
 
   render(ns: NS): Promise<void> {
+    const signature = this.contentSignature()
+    if (tailRenderSkipped(ns.pid, signature)) {
+      tailPerfRecord(ns.pid, { skipped: true })
+      return Promise.resolve()
+    }
+    const buildStart = tailPerfEnabled() ? performance.now() : 0
     const { content, layout } = this.prepareRender(ns)
-    return renderScriptLog(ns, content, layout)
+    const buildMs = buildStart ? performance.now() - buildStart : 0
+    return renderScriptLog(ns, content, layout, { signature, buildMs })
   }
 }
 
@@ -1944,6 +2224,9 @@ export class TabbedScriptLogBuilder {
   private syncDomLayoutForActiveTab(): void {
     const pid = this.tailScriptPid
     if (pid == null) return
+    // Only the displayed tab is measured while rendering, so a tab switched to since then is
+    // measured here (once) instead of every render measuring every tab.
+    if (!this.panelDimensions.has(this.displayTabId)) this.refreshPanelDimensions(this.displayTabId)
     const renderLayout = layoutForTailRender({
       ...this.resolveRenderLayout(),
       tailScriptPid: pid,
@@ -1985,20 +2268,22 @@ export class TabbedScriptLogBuilder {
     return resolveTailWidth({ ...merged, tailTableWidthPx }).width
   }
 
-  /** Snapshot panel sizes from current builders — matches the next painted panels. */
-  private refreshPanelDimensions(): void {
+  /**
+   * Snapshot one panel's size. Only the displayed tab needs it — the others are measured when
+   * they are switched to, which keeps a render from measuring every tab's content.
+   */
+  private refreshPanelDimensions(tabId: string = this.displayTabId): void {
     const merged = mergeLayout(this.layout)
     const wrapWidthPx = this.computeSharedWrapWidthPx(merged)
-    this.panelDimensions.clear()
-    for (const { id } of this.tabOrder) {
-      const builder = this.builders.get(id)
-      if (builder && !builder.isEmpty()) {
-        this.panelDimensions.set(id, {
-          widthPx: builder.computeContentWidthPx(),
-          heightPx: builder.measureStackHeightPx(wrapWidthPx),
-        })
-      }
+    const builder = this.builders.get(tabId)
+    if (!builder || builder.isEmpty()) {
+      this.panelDimensions.delete(tabId)
+      return
     }
+    this.panelDimensions.set(tabId, {
+      widthPx: builder.computeContentWidthPx(),
+      heightPx: builder.measureStackHeightPx(wrapWidthPx),
+    })
   }
 
   private resolveTailDimensions(): { tailTableWidthPx: number; tailContentHeightPx: number } {
@@ -2036,6 +2321,23 @@ export class TabbedScriptLogBuilder {
       tailTabbed: true,
       tailActiveTabId: this.displayTabId,
     })
+  }
+
+  /**
+   * Everything a render would draw. Tab panels that are kept from an earlier build carry their
+   * panel's identity, so an untouched tab cannot make the active one look stale.
+   */
+  contentSignature(): string | null {
+    const parts: string[] = [this.displayTabId]
+    for (const { id } of this.tabOrder) {
+      const builder = this.builders.get(id)
+      if (!builder || builder.isEmpty()) continue
+      const signature = builder.contentSignature()
+      if (signature == null) return null
+      parts.push(`${id}\u0001${signature}`)
+    }
+    parts.push(`l${stableSignature(this.layout)}`)
+    return parts.join("\u0002")
   }
 
   build(): ReactNode {
@@ -2106,7 +2408,15 @@ export class TabbedScriptLogBuilder {
   render(ns: NS): Promise<void> {
     this.pendingLayoutRefresh = false
     this.tailScriptPid = ns.pid
-    return renderScriptLog(ns, this.build(), this.resolveRenderLayout())
+    const signature = this.contentSignature()
+    if (tailRenderSkipped(ns.pid, signature)) {
+      tailPerfRecord(ns.pid, { skipped: true })
+      return Promise.resolve()
+    }
+    const buildStart = tailPerfEnabled() ? performance.now() : 0
+    const content = this.build()
+    const buildMs = buildStart ? performance.now() - buildStart : 0
+    return renderScriptLog(ns, content, this.resolveRenderLayout(), { signature, buildMs })
   }
 }
 
@@ -2136,17 +2446,9 @@ type ScriptLogTailRoots = {
 }
 
 function findScriptTailRoots(pid: number): ScriptLogTailRoots | null {
-  try {
-    const doc = domDocument()
-    const viewport = doc.querySelector(`[${SCRIPT_LOG_PID_ATTR}="${pid}"]`) as HTMLElement | null
-    if (!viewport) return null
-    const resizable = viewport.closest(".react-resizable") as HTMLElement | null
-    const draggable = viewport.closest(".react-draggable") as HTMLElement | null
-    if (!resizable || !draggable) return null
-    return { draggable, resizable, viewport }
-  } catch {
-    return null
-  }
+  const roots = findTailDomRoots(pid)
+  if (!roots?.draggable || !roots.resizable) return null
+  return { draggable: roots.draggable, resizable: roots.resizable, viewport: roots.viewport }
 }
 
 function isScriptTailCollapsed(roots: ScriptLogTailRoots): boolean {
@@ -2276,9 +2578,20 @@ export async function renderScriptLogToContainer(
   ns: NS,
   container: HTMLElement,
   content: ReactNode,
-  layout?: Partial<TableLayout>
+  layout?: Partial<TableLayout>,
+  options?: TailRenderOptions
 ): Promise<void> {
   const pid = ns.pid
+  const renderStart = tailPerfEnabled() ? performance.now() : 0
+  const previous = options?.signature != null ? lastTailRenderByPid.get(pid) : undefined
+  if (
+    previous != null &&
+    previous.signature === options?.signature &&
+    previous.viewport === container &&
+    container.isConnected
+  ) {
+    return
+  }
   const merged = mergeLayout(layout)
   bumpTailRenderSeq(pid)
   saveTailScrollPosition(pid, merged.tailActiveTabId)
@@ -2287,6 +2600,11 @@ export async function renderScriptLogToContainer(
   container.setAttribute(SCRIPT_LOG_PID_ATTR, String(pid))
   syncScriptLogContainerLayout(container, renderLayout)
   mountScriptLogReactRoot(container).render(buildViewportShell(content, renderLayout))
+  // The floating window keeps its own root, so the signature is stored against that container and
+  // only ever compared with it; the script tail's own viewport is a different element.
+  if (options?.signature != null) {
+    lastTailRenderByPid.set(pid, { signature: options.signature, viewport: container })
+  }
   if (renderLayout.tailTabbed) {
     const applyChrome = (): void => applyTabbedTailChrome(pid, renderLayout)
     applyChrome()
@@ -2295,10 +2613,17 @@ export async function renderScriptLogToContainer(
       restoreTabbedPanelScroll(pid, renderLayout.tailActiveTabId)
     })
   }
+  if (renderStart) tailPerfRecord(pid, { buildMs: options?.buildMs ?? 0, paintMs: performance.now() - renderStart })
 }
 
-export async function renderScriptLog(ns: NS, content: ReactNode, layout?: Partial<TableLayout>): Promise<void> {
+export async function renderScriptLog(
+  ns: NS,
+  content: ReactNode,
+  layout?: Partial<TableLayout>,
+  options?: TailRenderOptions
+): Promise<void> {
   const pid = ns.pid
+  const renderStart = tailPerfEnabled() ? performance.now() : 0
   const merged = mergeLayout(layout)
   bumpTailRenderSeq(pid)
   saveTailScrollPosition(pid, merged.tailActiveTabId)
@@ -2308,12 +2633,25 @@ export async function renderScriptLog(ns: NS, content: ReactNode, layout?: Parti
   ns.printRaw(buildViewportShell(content, renderLayout))
   ns.ui.renderTail()
   syncTailSize(ns, renderLayout)
+  const chromeStart = tailPerfEnabled() && renderLayout.tailTabbed ? performance.now() : 0
   if (renderLayout.tailTabbed) {
     const applyChrome = (): void => applyTabbedTailChrome(pid, renderLayout)
     applyChrome()
     requestAnimationFrame(() => {
       applyChrome()
       restoreTabbedPanelScroll(pid, renderLayout.tailActiveTabId)
+    })
+  }
+  if (options?.signature != null) {
+    lastTailRenderByPid.set(pid, { signature: options.signature, viewport: findTailDomRoots(pid)?.viewport ?? null })
+  } else {
+    lastTailRenderByPid.delete(pid)
+  }
+  if (renderStart) {
+    tailPerfRecord(pid, {
+      buildMs: options?.buildMs ?? 0,
+      paintMs: performance.now() - renderStart,
+      chromeMs: chromeStart ? performance.now() - chromeStart : 0,
     })
   }
 }

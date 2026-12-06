@@ -57,6 +57,7 @@ export function createAdaptiveTailLog(log: ScriptLogBuilder, options: AdaptiveTa
   let mode: AdaptiveMode = "tail"
   /** Last tail bounds in viewport space (saved while tail is still visible). */
   let savedTailRect: ScriptLogWindowRect | null = null
+  let savedTailRectAt = 0
   /** One-shot restore after switching from floating back to the script tail. */
   let pendingTailRestore: ScriptLogWindowRect | null = null
   let floatWindow: FloatingWindow | null = null
@@ -64,7 +65,12 @@ export function createAdaptiveTailLog(log: ScriptLogBuilder, options: AdaptiveTa
   /** Viewport anchor preserved across floating resizes. */
   let floatingAnchor: { x: number; y: number } | null = null
 
+  // Reading the tail bounds forces a layout, so it is not worth doing on every call of a loop that
+  // can render many times per second; the rect only matters when switching to the floating sink.
   const rememberTailRect = (ns: NS): void => {
+    const now = Date.now()
+    if (now - savedTailRectAt < 1000) return
+    savedTailRectAt = now
     const measuredRect = probeScriptTailWindow(ns.pid)
     if (measuredRect) savedTailRect = measuredRect
   }

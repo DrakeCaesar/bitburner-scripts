@@ -703,13 +703,82 @@ function buildBoardWithMoves(snapshot: IpvgoDashboardSnapshot): {
   }
 }
 
+/**
+ * Keys for the two opaque React sections of the dashboard. The main loop renders many times per
+ * game turn, so without a key every one of those is a full React pass over the board and the
+ * picker — which is what made clicks in the ipvgo tail feel laggy.
+ */
+function tableSignature(config: ReactTableConfig): string {
+  const columns = config.columns.map(
+    (column) => `${column.header}\u0000${column.align ?? ""}\u0000${column.minWidth ?? ""}`
+  )
+  const rows = config.rows.map((row) => row.join("\u0000"))
+  const highlights = config.highlightCells ? [...config.highlightCells].sort().join(",") : ""
+  const colors = config.cellColors
+    ? Object.keys(config.cellColors)
+        .sort()
+        .map((key) => `${key}=${config.cellColors![key]}`)
+        .join(",")
+    : ""
+  return `${config.title ?? ""}\u0002${columns.join("\u0002")}\u0002${rows.join("\u0001")}\u0002${highlights}\u0002${colors}\u0002${config.selectedRowIndex ?? ""}`
+}
+
+function setupSignature(snapshot: IpvgoDashboardSnapshot): string {
+  const deferred = snapshot.deferredSetup
+    ? `${snapshot.deferredSetup.opponent}:${snapshot.deferredSetup.boardSize}:${snapshot.deferredSetup.iterations}`
+    : ""
+  return [
+    tableSignature(buildSetupTableConfig(snapshot)),
+    snapshot.opponent,
+    snapshot.boardSize,
+    snapshot.lockedOpponent ?? "",
+    snapshot.autoOpponent,
+    snapshot.iterations,
+    deferred,
+    JSON.stringify(snapshot.factionSims),
+    JSON.stringify(snapshot.factionEnabled),
+    JSON.stringify(snapshot.nodePowerByFaction),
+    JSON.stringify(snapshot.factionGains),
+    // Win/loss labels and faction rewards come from the cached stats, not from the table config.
+    JSON.stringify(snapshot.opponentStats),
+  ].join("\u0003")
+}
+
+function boardSignature(snapshot: IpvgoDashboardSnapshot): string {
+  const moves = snapshot.gameMoves
+    .map(
+      (move) =>
+        `${move.number}/${move.black}/${move.value ?? ""}/${move.depth ?? ""}/${move.blackSims ?? ""}/${move.blackMs ?? ""}/${move.white}/${move.whiteMs ?? ""}/${move.result === true ? 1 : 0}`
+    )
+    .join(";")
+  const last =
+    snapshot.lastOurMove == null
+      ? ""
+      : snapshot.lastOurMove.type === "pass"
+        ? "pass"
+        : `${snapshot.lastOurMove.x},${snapshot.lastOurMove.y}`
+  return `${snapshot.boardSize}\u0001${snapshot.board.join("|")}\u0001${last}\u0001${snapshot.lastOpponentMove ?? ""}\u0001${moves}`
+}
+
+/** Opaque dashboard nodes, rebuilt only when their signature moves (the loop renders many times per turn). */
+let cachedSetupPicker: { key: string; node: ReactNode; size: { widthPx: number; heightPx: number } } | null = null
+let cachedBoardRow: { key: string; node: ReactNode; size: { widthPx: number; heightPx: number } } | null = null
+
 function populateDashboard(ns: NS, log: ScriptLogBuilder, snapshot: IpvgoDashboardSnapshot): void {
-  log.react(buildSetupPickerReact(snapshot), setupPickerSize(snapshot))
+  const setupKey = setupSignature(snapshot)
+  if (cachedSetupPicker?.key !== setupKey) {
+    cachedSetupPicker = { key: setupKey, node: buildSetupPickerReact(snapshot), size: setupPickerSize(snapshot) }
+  }
+  log.react(cachedSetupPicker.node, cachedSetupPicker.size, setupKey)
   log.table(buildStatusTable(snapshot))
   log.table(buildRecordTable(snapshot))
 
-  const boardRow = buildBoardWithMoves(snapshot)
-  log.react(boardRow.node, { widthPx: boardRow.widthPx, heightPx: boardRow.heightPx })
+  const boardKey = boardSignature(snapshot)
+  if (cachedBoardRow?.key !== boardKey) {
+    const row = buildBoardWithMoves(snapshot)
+    cachedBoardRow = { key: boardKey, node: row.node, size: { widthPx: row.widthPx, heightPx: row.heightPx } }
+  }
+  log.react(cachedBoardRow.node, cachedBoardRow.size, boardKey)
 }
 
 export function enrichSnapshotWithFactionConfig(

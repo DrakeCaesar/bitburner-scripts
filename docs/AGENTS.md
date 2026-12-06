@@ -730,6 +730,21 @@ the line on top). Lines are stacked by a `rank` on the variant rather than by th
   class toggle matching no rule. Tails get this through `primeTailLogChrome`. Do not reintroduce
   document-wide `*` selectors that depend on a class the game toggles, and remember that every such
   style pass scales with the page's element count.
+- **A tail only redraws when something it draws changed.** `ScriptLogBuilder.render` keys the build
+  (sections, table rows, layout) and returns before building, printing or resizing when the key
+  matches the last render, or when the window is minimized / the game tab is hidden (the key is then
+  dropped, so the first visible tick catches up). Opaque `react()` sections need an explicit
+  `signature` — without one the builder cannot tell and always redraws; derive it from exactly the
+  fields that node renders. A dashboard that draws live clock text can never skip.
+  `globalThis.__tailPerf = true` in the console logs build/React/chrome milliseconds and the skip
+  ratio every 25 renders.
+- **React is handed back whole subtrees it has already seen.** Cell/header/table styles are cached
+  by their variant, row click handlers call through a per-table box, and `buildReactTable` returns
+  the cached `tr` element for every unchanged row (keyed by `elementKey`, which `ScriptLogBuilder`
+  derives from pid/tab/section). React bails out on `oldProps === newProps`, so an unchanged row
+  costs nothing at all. Anything that mutates a style object returned by a builder, or adds a prop
+  whose value the row cache does not key on, shows a stale cell — when adding a table option, extend
+  the row `flags` in `buildReactTable` too.
 
 ### In-game UI text
 
