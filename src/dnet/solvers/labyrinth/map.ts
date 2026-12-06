@@ -174,6 +174,11 @@ export interface BuildMapGridOptions {
   workerHostOrder?: readonly string[]
   /** Goal cell from labradar (rendered as X). */
   goal?: [number, number] | null
+  /**
+   * Full room extents (logical coordinates) when the labyrinth's size is known, so the whole maze is
+   * in view even before anything is explored.
+   */
+  roomBounds?: { minX: number; maxX: number; minY: number; maxY: number }
 }
 
 export interface MapRoutePath {
@@ -257,7 +262,7 @@ export function buildMapGrid(
     if (letterForHost.has(host)) claimTargets.add(cell)
   }
 
-  if (known.size === 0) return null
+  if (known.size === 0 && options?.roomBounds == null) return null
 
   let minX = Infinity
   let maxX = -Infinity
@@ -271,6 +276,15 @@ export function buildMapGrid(
     if (x > maxX) maxX = x
     if (y < minY) minY = y
     if (y > maxY) maxY = y
+  }
+  if (options?.roomBounds != null) {
+    minX = Math.min(minX, options.roomBounds.minX)
+    maxX = Math.max(maxX, options.roomBounds.maxX)
+    minY = Math.min(minY, options.roomBounds.minY)
+    maxY = Math.max(maxY, options.roomBounds.maxY)
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(maxX) || !Number.isFinite(minY) || !Number.isFinite(maxY)) {
+    return null
   }
 
   minX -= 2

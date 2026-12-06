@@ -14,6 +14,11 @@
  * Workers start in the top-left corner and the end is in the bottom-right corner, so there are
  * exactly two routes: through TR or through BL. From the fourth labyrinth on, start and end are
  * moved inwards by 0, 2 or 4 tiles per axis, which leaves nine cells the end can be.
+ *
+ * The game picks the top/bottom gap rows from the maze *height* and the left/right gap columns
+ * from its *width*: `floor(random * half / 4) * 2 + 1`. The sizes below are the base sizes; The
+ * Thread grows the maze by 4 tiles per level and widens the end's inward offsets, which this model
+ * does not know — the solver drops geometry when observations contradict it.
  */
 
 export interface LabGeometry {
@@ -51,8 +56,8 @@ export function buildGeometry(width: number, height: number, offset: boolean): L
   const totalWidth = 2 * odd(halfWidth) - 1
   const totalHeight = 2 * odd(halfHeight) - 1
   // floor(random * n / 4) takes the values 0 .. ceil(n / 4) - 1.
-  const alongWidth = Array.from({ length: Math.ceil(halfWidth / 4) }, (_, k) => k)
-  const alongHeight = Array.from({ length: Math.ceil(halfHeight / 4) }, (_, k) => k)
+  const rowSteps = Array.from({ length: Math.ceil(halfHeight / 4) }, (_, k) => k)
+  const colSteps = Array.from({ length: Math.ceil(halfWidth / 4) }, (_, k) => k)
   const offsets = offset ? [0, 2, 4] : [0]
   const goals: [number, number][] = []
   for (const ox of offsets) for (const oy of offsets) goals.push([totalWidth - 2 - ox, totalHeight - 2 - oy])
@@ -61,10 +66,10 @@ export function buildGeometry(width: number, height: number, offset: boolean): L
     maxY: totalHeight - 2,
     x0,
     y0,
-    topRows: alongWidth.map((k) => k * 2 + 1),
-    leftCols: alongHeight.map((k) => k * 2 + 1),
-    bottomRows: alongWidth.map((k) => height - (k + 1) * 2 - 1),
-    rightCols: alongHeight.map((k) => width - (k + 1) * 2 - 1),
+    topRows: rowSteps.map((k) => k * 2 + 1),
+    bottomRows: rowSteps.map((k) => totalHeight - k * 2 - 2),
+    leftCols: colSteps.map((k) => k * 2 + 1),
+    rightCols: colSteps.map((k) => totalWidth - k * 2 - 2),
     goals,
   }
 }

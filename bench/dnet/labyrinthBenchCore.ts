@@ -87,14 +87,14 @@ export function generateMaze(width: number, height: number, rng: Rng): string[] 
   const result = top.slice(0, -1).concat(bottom)
   const subWidth = maze1[0]!.length - 1
   const subHeight = maze1.length - 1
-  const randomTopGap = Math.floor((rng() * halfWidth) / 4) * 2 + 1
+  const randomTopGap = Math.floor((rng() * halfHeight) / 4) * 2 + 1
   result[randomTopGap]![subWidth] = PATH
-  const randomLeftGap = Math.floor((rng() * halfHeight) / 4) * 2 + 1
+  const randomLeftGap = Math.floor((rng() * halfWidth) / 4) * 2 + 1
   result[subHeight]![randomLeftGap] = PATH
-  const randomBottomGap = (Math.floor((rng() * halfWidth) / 4) + 1) * 2
-  result[height - randomBottomGap - 1]![subWidth] = PATH
-  const randomRightGap = (Math.floor((rng() * halfHeight) / 4) + 1) * 2
-  result[subHeight]![width - randomRightGap - 1] = PATH
+  const randomBottomGap = Math.floor((rng() * halfHeight) / 4) * 2 + 1
+  result[result.length - randomBottomGap - 1]![subWidth] = PATH
+  const randomRightGap = Math.floor((rng() * halfWidth) / 4) * 2 + 1
+  result[subHeight]![result[0]!.length - randomRightGap - 1] = PATH
   return result.map((row) => row.join(""))
 }
 

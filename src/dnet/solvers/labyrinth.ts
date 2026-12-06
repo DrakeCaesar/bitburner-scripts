@@ -26,6 +26,7 @@ import { buildMapGrid, frontierCells, globalFrontierRemaining, sessionDisplayCoo
 import { LABRADAR_RANGE, parseLabradarGoal } from "./labyrinth/parseGoal.js"
 import type { LabreportPayload, LabyrinthSnapshot, LabyrinthState } from "./labyrinth/types.js"
 import type { MapGrid, MapGridChar, BuildMapGridOptions } from "./labyrinth/map.js"
+import { geometryForHost } from "./labyrinth/geometry.js"
 
 export {
   applyLabradar,
@@ -38,6 +39,7 @@ export {
   ensureWorkerSession,
   exploredCellCount,
   frontierCells,
+  geometryForHost,
   globalFrontierRemaining,
   LABRADAR_RANGE,
   labyrinthPendingMatches,

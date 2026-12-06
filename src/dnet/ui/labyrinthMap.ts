@@ -5,6 +5,7 @@ import {
   buildMapGrid,
   exploredCellCount,
   frontierCells,
+  geometryForHost,
   globalFrontierRemaining,
   sessionDisplayCoords,
   type LabyrinthState,
@@ -536,6 +537,16 @@ function renderLegend(React: ReturnType<typeof getReact>, workerRows: WorkerRow[
   )
 }
 
+/** Full maze extents when the layout size is known (name-based geometry, not switched off). */
+function roomBoundsFor(
+  state: LabyrinthState,
+  hostname: string
+): { minX: number; maxX: number; minY: number; maxY: number } | undefined {
+  if (state.geometryOff === true) return undefined
+  const geometry = geometryForHost(state.host ?? hostname)
+  return geometry ? { minX: 1, maxX: geometry.maxX, minY: 1, maxY: geometry.maxY } : undefined
+}
+
 /** One labyrinth: stats line, map, explorer table and legend. Also drawn by the bench page (bench/dnet). */
 export function buildLabyrinthMapReact(snapshot: LabyrinthMapSnapshot, ctx: LabyrinthOverviewContext): ReactNode {
   const React = getReact()
@@ -552,6 +563,7 @@ export function buildLabyrinthMapReact(snapshot: LabyrinthMapSnapshot, ctx: Laby
     claims: state.claims ?? {},
     workerHostOrder,
     goal: state.goal ?? null,
+    roomBounds: roomBoundsFor(state, snapshot.hostname),
   })
 
   if (!grid) {
@@ -596,6 +608,7 @@ export function renderLabyrinthOverview(
             claims: state.claims ?? {},
             workerHostOrder,
             goal: state.goal ?? null,
+            roomBounds: roomBoundsFor(state, snap.hostname),
           })
         : null
     const mapH = grid ? grid.height * 14 + 16 : 0
