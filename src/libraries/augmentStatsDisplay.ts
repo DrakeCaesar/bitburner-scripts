@@ -2,6 +2,7 @@ import { FactionName, NS } from "@ns"
 import {
   AUGMENT_QUEUE_PRICE_MULT,
   AugmentInfo,
+  buildAffordablePurchasePlan,
   filterAugmentPurchaseFactions,
   getAugmentCatalog,
   getAugmentData,
@@ -13,6 +14,7 @@ import {
   type AugmentCatalogEntry,
 } from "./augmentations.js"
 import { col, W, type ReactTableConfig } from "./scriptLogUiLayout.js"
+import { liquidatableStockValue } from "./stock/positions.js"
 
 /** Augment stat multipliers returned by ns.singularity.getAugmentationStats */
 export interface AugmentMultipliers {
@@ -177,8 +179,22 @@ export function gatherAugmentStatsDisplayRows(ns: NS): {
   summary: string
 } {
   const factions = resolveAugmentDashboardFactions(ns)
-  const { affordableSorted, tooExpensiveCumulative, unaffordable, neuroFluxInfo, playerMoney, factionReps } =
-    getAugmentData(ns, factions)
+  const {
+    affordableSorted: affordableByCash,
+    tooExpensiveCumulative,
+    unaffordable,
+    neuroFluxInfo,
+    playerMoney: cash,
+    factionReps,
+  } = getAugmentData(ns, factions)
+  // `buyAugments` sells the portfolio before it buys, so the planner counts those shares as money.
+  // Re-run the same buy plan with cash + portfolio instead of cash alone.
+  const portfolioValue = liquidatableStockValue(ns)
+  const availableMoney = cash + portfolioValue
+  const { affordable: affordableSorted, skippedHasRep: goals } = buildAffordablePurchasePlan(
+    [...affordableByCash, ...tooExpensiveCumulative],
+    availableMoney
+  )
   const { adjustedPrices, cumulativeCosts } = buildAdjustedCosts(affordableSorted)
 
   type DisplayRow = {
@@ -188,9 +204,7 @@ export function gatherAugmentStatsDisplayRows(ns: NS): {
   }
 
   const displayByPrice: DisplayRow[] = [
-    ...tooExpensiveCumulative
-      .filter((aug) => !isNeuroFluxAugment(aug.name))
-      .map((aug) => ({ aug, kind: "goal" as const })),
+    ...goals.filter((aug) => !isNeuroFluxAugment(aug.name)).map((aug) => ({ aug, kind: "goal" as const })),
     ...affordableSorted
       .map((aug, buyIndex) => ({ aug, kind: "buy" as const, buyIndex }))
       .filter((row) => !isNeuroFluxAugment(row.aug.name)),
@@ -200,7 +214,7 @@ export function gatherAugmentStatsDisplayRows(ns: NS): {
   const rows: AugmentStatsDisplayRow[] = []
 
   for (const { aug, kind, buyIndex } of displayByPrice) {
-    const hasEnoughMoney = playerMoney >= aug.price
+    const hasEnoughMoney = availableMoney >= aug.price
     const hasEnoughRep = aug.factions.some((faction) => (factionReps.get(faction) ?? 0) >= aug.repReq)
     const validFactions = aug.factions.filter((f) => (factionReps.get(f) ?? 0) >= aug.repReq)
     const factionList = validFactions.length > 0 ? validFactions : aug.factions
@@ -254,7 +268,7 @@ export function gatherAugmentStatsDisplayRows(ns: NS): {
     neuroFluxSeparatorIndex = rows.length > 0 ? rows.length - 1 : null
 
     const lastAffordableCost = affordableSorted.length > 0 ? cumulativeCosts[affordableSorted.length - 1] : 0
-    let remainingMoney = playerMoney - lastAffordableCost
+    let remainingMoney = availableMoney - lastAffordableCost
     const positionOffset = affordableSorted.length
     let neuroFluxCumulative = lastAffordableCost
     let neuroFluxIndex = getOwnedNeuroFluxLevel(ns)
@@ -329,8 +343,9 @@ export function gatherAugmentStatsDisplayRows(ns: NS): {
 
   const summary =
     `Regular augments by base price | NeuroFlux at bottom | Buying: ${affordableSorted.length}` +
-    ` | Goals: ${tooExpensiveCumulative.length} | No rep: ${unaffordable.length}` +
-    ` | Money: ${ns.format.number(playerMoney)}`
+    ` | Goals: ${goals.length} | No rep: ${unaffordable.length}` +
+    ` | Money: ${ns.format.number(cash)}` +
+    (portfolioValue > 0 ? ` + ${ns.format.number(portfolioValue)} portfolio` : "")
 
   return { rows, neuroFluxSeparatorIndex, summary }
 }
