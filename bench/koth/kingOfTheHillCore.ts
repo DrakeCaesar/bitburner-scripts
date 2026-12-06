@@ -165,8 +165,11 @@ export function getPasswordSeeded(length: number, rng: () => number, allowLetter
 }
 
 export function buildAssignment(difficulty: number, rng: () => number): KingOfTheHillAssignment {
+  // The game passes `min(1 + difficulty / 6, 10)` to getPassword, whose digit loop is
+  // `for (i = 0; i < length; i++)` — so a fractional length runs one more time than it says
+  // (ceil), e.g. difficulty 7 makes three digits, not two.
   const passwordLength = Math.min(
-    Math.floor(1 + difficulty / ASSIGNMENT_PASSWORD_LENGTH_DIVISOR),
+    Math.ceil(1 + difficulty / ASSIGNMENT_PASSWORD_LENGTH_DIVISOR),
     ASSIGNMENT_PASSWORD_LENGTH_CAP
   )
   const password = getPasswordSeeded(passwordLength, rng, false)

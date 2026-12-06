@@ -118,8 +118,12 @@ std::string getPasswordSeeded(int length, const RngFn& rng) {
 }
 
 Assignment buildAssignment(int difficulty, const RngFn& rng) {
+  // The game passes `min(1 + difficulty / 6, 10)` to getPassword, whose digit loop is
+  // `for (i = 0; i < length; i++)`, so a fractional length runs one extra time (ceil):
+  // difficulty 7 makes three digits, not two.
   const double rawLen = 1.0 + static_cast<double>(difficulty) / ASSIGNMENT_PASSWORD_LENGTH_DIVISOR;
-  const int passwordLength = static_cast<int>(std::min(rawLen, static_cast<double>(ASSIGNMENT_PASSWORD_LENGTH_CAP)));
+  const int passwordLength = static_cast<int>(
+      std::min(std::ceil(rawLen), static_cast<double>(ASSIGNMENT_PASSWORD_LENGTH_CAP)));
   Assignment a;
   a.difficulty = difficulty;
   a.password = getPasswordSeeded(passwordLength, rng);

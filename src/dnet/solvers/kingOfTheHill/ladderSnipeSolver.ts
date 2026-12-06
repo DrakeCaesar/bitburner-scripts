@@ -70,7 +70,11 @@ function withNearPeakCheck(
     const d = Math.round(w * Math.sqrt(Math.log(H_PEAK / a)))
     const inRange: number[] = []
     for (const p of [x + d, x - d]) {
-      if (p < lo || p > hi || visited.has(p) || extra.has(p) || !inPureZone(x, p)) continue
+      if (p < lo || p > hi || visited.has(p) || extra.has(p)) continue
+      // With one hill there are no sidelobes for a far reading to blend into, so the single-hill
+      // model holds everywhere and every reading is invertible; with sidelobes only a near-zone
+      // reading is the peak alone.
+      if (hills > 1 && !inPureZone(x, p)) continue
       inRange.push(p)
     }
     if (inRange.length === 0) return

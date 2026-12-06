@@ -46,8 +46,12 @@ public:
   double bestAlt() const { return bestAlt_; }
 
   /** Near-peak candidates: enabled for the ladder_snipe variants (see
-   * tryNearPeak). */
-  void enableNearPeak() { nearPeak_ = true; }
+   * tryNearPeak). `hills` decides whether only near-zone readings are
+   * invertible: with a single hill there are no sidelobes, so any reading is. */
+  void enableNearPeak(int hills) {
+    nearPeak_ = true;
+    hills_ = hills;
+  }
   /** Readings the ladder itself took (candidate guesses are kept out of both
    * maps for it). */
   const std::unordered_map<int64_t, double> &ladderReadings() const {
@@ -120,8 +124,9 @@ private:
         continue;
       if (ladderReadings_.count(p) || extra_.count(p))
         continue;
-      if (std::abs(static_cast<double>(x - p) / static_cast<double>(p)) >=
-          KOTH_NEAR_ZONE_FRACTION)
+      if (hills_ > 1 &&
+          std::abs(static_cast<double>(x - p) / static_cast<double>(p)) >=
+              KOTH_NEAR_ZONE_FRACTION)
         continue;
       if (reproducesReadings(p))
         viable.push_back(p);
@@ -173,6 +178,7 @@ private:
   int guesses_ = 0;
   bool solved_ = false;
   bool nearPeak_ = false;
+  int hills_ = 3;
   bool probingCandidate_ = false;
   int64_t bestX_;
   double bestAlt_;
@@ -1152,7 +1158,7 @@ SolveResult solveInternal(const Assignment &assignment, int cap,
     return out;
   if (variant == SolverVariant::LadderSnipe ||
       variant == SolverVariant::LadderSnipeTuned) {
-    sess.enableNearPeak();
+    sess.enableNearPeak(hc);
   }
 
   switch (variant) {
