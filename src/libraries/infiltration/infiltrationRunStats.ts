@@ -326,6 +326,11 @@ export function formatInfiltrationRunViewLines(ns: NS, view: InfiltrationRunView
         `Target: ${view.moneyGoal.label} (infiltration queue slot ${view.moneyGoal.queueSlot}, ${formatInfiltrationMoneyTierLabel(view.moneyGoal.tier)})`
       )
       lines.push(`Price: ${ns.format.number(view.moneyGoal.targetPrice)}`)
+      if (view.moneyGoal.portfolioValue > 0) {
+        lines.push(
+          `Funds: ${ns.format.number(view.moneyGoal.cash)} cash + ${ns.format.number(view.moneyGoal.portfolioValue)} portfolio`
+        )
+      }
       if (view.moneyGoal.moneyNeeded > 0) {
         lines.push(`Need: ${ns.format.number(view.moneyGoal.moneyNeeded)} more`)
       } else {

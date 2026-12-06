@@ -17,6 +17,22 @@ export function hasStockPositions(ns: NS): boolean {
   return ns.stock.hasTixApiAccess() && hasAnyStockPosition(ns)
 }
 
+/**
+ * Cash the portfolio would fetch if it were sold now, net of commission and spread — 0 without TIX
+ * access, where the positions cannot be read at all. Shorts count at what covering them pays out
+ * (`getSaleGain` is `avgShortPx` plus the profit), which is the money the game actually credits.
+ */
+export function liquidatableStockValue(ns: NS): number {
+  if (!ns.stock.hasTixApiAccess()) return 0
+  let total = 0
+  for (const sym of ns.stock.getSymbols()) {
+    const [longShares, , shortShares] = ns.stock.getPosition(sym)
+    if (longShares > 0) total += ns.stock.getSaleGain(sym, longShares, POS_LONG)
+    if (shortShares > 0) total += ns.stock.getSaleGain(sym, shortShares, POS_SHORT)
+  }
+  return Math.max(0, total)
+}
+
 export function sell(
   ns: NS,
   symbol: string,

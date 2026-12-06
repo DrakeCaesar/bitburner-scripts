@@ -1,6 +1,7 @@
 import { FactionName, FactionWorkType, NS } from "@ns"
 import {
   AUGMENT_QUEUE_PRICE_MULT,
+  buildInfiltrationPurchaseQueue,
   filterAugmentPurchaseFactions,
   getAugmentCatalog,
   getAugmentData,
@@ -16,6 +17,7 @@ import {
   type AugmentInfo,
 } from "./augmentations.js"
 import { col, W, type ReactTableConfig } from "./scriptLogUiLayout.js"
+import { liquidatableStockValue } from "./stock/positions.js"
 
 /** Matches in-game BaseFavorToDonate (see bitburner-src Constants.ts). */
 const BASE_FAVOR_TO_DONATE = 150
@@ -367,6 +369,15 @@ function sortAugmentsForInfiltrationGrind(augs: AugmentInfo[]): AugmentInfo[] {
   return [...augs].sort((a, b) => a.repReq - b.repReq || a.price - b.price || a.name.localeCompare(b.name))
 }
 
+/**
+ * Home cash plus what the stock portfolio would fetch if sold now. Augment money goals are measured
+ * against this, so the script stops grinding cash once the portfolio alone would cover the price —
+ * `buyAugments` sells the stocks before it buys, so that cash really is spendable.
+ */
+function spendableMoney(ns: NS, playerMoney: number): number {
+  return playerMoney + liquidatableStockValue(ns)
+}
+
 /** Next unowned augment (lowest rep req first) that still needs rep or cash. */
 function getBucketGrindHead(
   ns: NS,
@@ -382,7 +393,7 @@ function getBucketGrindHead(
   }
 
   const repQualified = pending.filter((aug) => augmentMeetsRep(aug, factionReps))
-  const moneyTarget = getInfiltrationMoneyTargetPlan(repQualified, playerMoney)
+  const moneyTarget = getInfiltrationMoneyTargetPlan(repQualified, spendableMoney(ns, playerMoney))
   if (moneyTarget) return { aug: moneyTarget.aug, need: "money" }
 
   return null
@@ -539,6 +550,10 @@ export interface InfiltrationMoneyGoal {
   queueSlot: number
   targetPrice: number
   moneyNeeded: number
+  /** Home cash the target is measured against. */
+  cash: number
+  /** Cash the portfolio would fetch if sold now; already counted in `moneyNeeded`. */
+  portfolioValue: number
 }
 
 function getRepQualifiedPendingAugments(ns: NS, purchaseFactions: readonly FactionName[]): AugmentInfo[] {
@@ -553,17 +568,29 @@ function augmentMoneyTier(aug: AugmentInfo, repForDonation: number): Infiltratio
 function augmentMoneyGoal(ns: NS, purchaseFactions: readonly FactionName[]): InfiltrationMoneyGoal | null {
   const repForDonation = repForTargetFavor(ns)
   const repQualified = getRepQualifiedPendingAugments(ns, purchaseFactions)
-  const { playerMoney } = getAugmentData(ns, [...purchaseFactions])
-  const next = getInfiltrationMoneyTargetPlan(repQualified, playerMoney)
-  if (!next) return null
+  if (repQualified.length === 0) return null
 
-  return {
-    label: next.aug.name,
-    tier: augmentMoneyTier(next.aug, repForDonation),
-    queueSlot: next.queueSlot,
-    targetPrice: next.targetPrice,
-    moneyNeeded: next.moneyNeeded,
-  }
+  const { playerMoney } = getAugmentData(ns, [...purchaseFactions])
+  const portfolioValue = liquidatableStockValue(ns)
+  const goal = (aug: AugmentInfo, queueSlot: number, targetPrice: number, moneyNeeded: number) => ({
+    label: aug.name,
+    tier: augmentMoneyTier(aug, repForDonation),
+    queueSlot,
+    targetPrice,
+    moneyNeeded,
+    cash: playerMoney,
+    portfolioValue,
+  })
+
+  // The queue is measured against cash plus the portfolio: buyAugments sells the portfolio before
+  // it buys, so shares really are spendable money for this decision.
+  const next = getInfiltrationMoneyTargetPlan(repQualified, playerMoney + portfolioValue)
+  if (next) return goal(next.aug, next.queueSlot, next.targetPrice, next.moneyNeeded)
+
+  // Everything is covered: name the head of the queue with nothing left to save, so the view reads
+  // "affordable now" instead of "no augment target".
+  const head = buildInfiltrationPurchaseQueue(repQualified)[0]
+  return goal(head, 1, head.price, 0)
 }
 
 function neuroFluxMoneyGoal(ns: NS, workableFactions: readonly FactionName[]): InfiltrationMoneyGoal | null {
@@ -575,7 +602,8 @@ function neuroFluxMoneyGoal(ns: NS, workableFactions: readonly FactionName[]): I
   const { affordableSorted, neuroFluxInfo, playerMoney } = getAugmentData(ns, [...purchaseFactions])
   if (!neuroFluxInfo) return null
 
-  let budget = playerMoney
+  const portfolioValue = liquidatableStockValue(ns)
+  let budget = playerMoney + portfolioValue
   for (let i = 0; i < affordableSorted.length; i++) {
     budget -= affordableSorted[i].price * Math.pow(AUGMENT_QUEUE_PRICE_MULT, i)
   }
@@ -596,6 +624,8 @@ function neuroFluxMoneyGoal(ns: NS, workableFactions: readonly FactionName[]): I
     queueSlot,
     targetPrice: next.price,
     moneyNeeded: Math.max(0, next.price - budget),
+    cash: playerMoney,
+    portfolioValue,
   }
 }
 

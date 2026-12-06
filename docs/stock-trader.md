@@ -679,7 +679,11 @@ the buy-now-install-later workflow, and `dryrun` never touches the market (it sa
 exist, because the plan it prints counts home cash only).
 
 Selling costs one spread per position, about 0.7% of it — half a round trip — against losing 100% of
-it on the other branch.
+it on the other branch. Because `buyAugments.js` really does sell before it buys,
+`libraries/stock/positions.ts` exposes `liquidatableStockValue`, and the infiltration money goal
+(`factionWork.ts`) counts the portfolio as spendable: the run view prints
+`Funds: <cash> cash + <portfolio> portfolio`, so the script stops grinding cash for an augment once
+selling the portfolio alone would cover it.
 
 The bench models the purchase itself, so it is measurable: `--no-4s` keeps its old meaning (a player
 who never buys), and `--buy-4s-at <n>` turns the rule on. A run that buys reports
