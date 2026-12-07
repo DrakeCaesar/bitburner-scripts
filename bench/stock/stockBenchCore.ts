@@ -37,8 +37,9 @@ import {
 export { DEFAULT_STOCK_TRADER_CONFIG } from "@/libraries/stock/config.js"
 export { formatNumber } from "./stockMarketModel.js"
 
-export const DEFAULT_CAPITAL = 1e10
-export const DEFAULT_TICKS = 3000
+export const DEFAULT_CAPITAL = 250e6
+/** 24 hours of game time at 6 s per update. */
+export const DEFAULT_TICKS = 14_400
 export const DEFAULT_SEED = 1337
 export const SEED_STRIDE = 9973
 export const MAX_GRID_COMBINATIONS = 500

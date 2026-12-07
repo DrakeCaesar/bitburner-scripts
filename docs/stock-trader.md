@@ -257,7 +257,7 @@ the idle pass is what keeps them out.
 
 ## 6. Results
 
-`pnpm run test:stock -- --seed-range 1-100` ($10b, 3000 updates = 5 hours):
+`pnpm run test:stock -- --seed-range 1-100 --capital 10b --ticks 3000` ($10b, 3000 updates = 5 hours):
 
 |                            | mean return | median   | trades | mean max drawdown | worst drawdown |
 | -------------------------- | ----------- | -------- | ------ | ----------------- | -------------- |

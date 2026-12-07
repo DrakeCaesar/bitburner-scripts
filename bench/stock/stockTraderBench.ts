@@ -311,10 +311,10 @@ const HELP = `Stock trader benchmark (local Bitburner market model)
 Usage: pnpm run test:stock -- [options]
 
 Market
-  --capital <n>        Starting home cash (suffixes k/m/b/t/q, default 10b). Commission is a
+  --capital <n>        Starting home cash (suffixes k/m/b/t/q, default 250m). Commission is a
                        fixed $100 000 per trade, so small accounts are fee-dominated: see
                        docs/stock-trader.md section 7 before testing capital below ~$10m
-  --ticks <n>          Stock updates to simulate, 6s each, 1 or more (default 3000)
+  --ticks <n>          Stock updates to simulate, 6s each, 1 or more (default 14400 = 24h)
   --node <n>           BitNode number (default 8 so shorts are unlocked)
   --sf8 <level>        Source-File 8 level when not in BitNode 8 (default 3)
 

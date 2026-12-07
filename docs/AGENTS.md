@@ -320,7 +320,7 @@ How the strategy works, in the terms the code uses:
 
 Commands and flags:
 
-- `pnpm run test:stock` — bundles `stockTraderBench.ts` (`build/bundleStockTraderBench.cjs`) and runs it. Defaults: `$10b` capital, 3000 updates (~5h of game time), seed 1337, BitNode 8 (shorts unlocked).
+- `pnpm run test:stock` — bundles `stockTraderBench.ts` (`build/bundleStockTraderBench.cjs`) and runs it. Defaults: `$250m` capital, 14400 updates (24h of game time), seed 1337, BitNode 8 (shorts unlocked).
 - `pnpm run test:stock -- --selftest` — verify the port and the strategy: buy/sell/short formulas, commission and spread, share caps, forecast influence, determinism, up-move rate vs. published forecast, P/L identity, open-position cap, cycle tracking (4S and price-only), allocation spill past a share cap.
 - `pnpm run tools` — the stock GUI, and every other HTML tool. One command serves all of them from Vite (`http://localhost:5173/`) and starts the IPvGO backend the bench page needs; editing a page or a model source reloads it. The page imports `stockBenchCore.ts` and runs its seeds in module workers. Seeds come from the **Seed** stream and **Seeds** count (`randomSeeds(stream, count)`: reproducible, and a shorter run is a prefix of a longer one); the chart is `aggregateCurves()`: median seed on a log net-worth axis plus a p10–p90 band, so the mean is not distorted by the long right tail of compounding. Every run charts the shipped config, the stored tuned genome and the config being edited (dropped when bit-identical to another line); the status line reports `tuned <ratio> vs shipped`.
 - `--capital <k|m|b|t>`, `--ticks <n>`, `--seed <n>`, `--seeds <n>` (seed `n + i * 9973`).
