@@ -21,6 +21,7 @@ import { readFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { defineConfig, type Plugin } from "vite"
+import { dnetGameVite } from "./build/dnetGame.mjs"
 
 const repoRoot = dirname(fileURLToPath(import.meta.url))
 const BACKEND_PORT = Number(process.env.IPVGO_PORT ?? 3010)
@@ -71,7 +72,8 @@ function benchAlias(): Plugin {
 
 export default defineConfig({
   root: repoRoot,
-  plugins: [benchAlias()],
+  plugins: [benchAlias(), dnetGameVite(true)],
+  worker: { plugins: () => [dnetGameVite()] },
   resolve: {
     // The model sources import "@/libraries/..." like the game scripts do.
     alias: { "@": resolve(repoRoot, "src") },
@@ -98,6 +100,7 @@ export default defineConfig({
         index: resolve(repoRoot, "index.html"),
         stock: resolve(repoRoot, "bench/stock/stockTraderViz.html"),
         koth: resolve(repoRoot, "bench/koth/kingOfTheHillViz.html"),
+        crawl: resolve(repoRoot, "bench/dnet/crawl.html"),
         batch: resolve(repoRoot, "bench/batch/batchSimViz.html"),
         // The IPvGO bench page is emitted by benchAlias() under bench/, not as a rollup input:
         // it is a self-contained page whose script the server owns.

@@ -1,0 +1,29 @@
+[
+  { "scenario": "normal-v1", "seed": 1, "labDiscoveredMs": 46090, "elapsedMs": 90583 },
+  { "scenario": "normal-v1", "seed": 2, "labDiscoveredMs": 50190, "elapsedMs": 131073 },
+  { "scenario": "normal-v1", "seed": 3, "labDiscoveredMs": 40360, "elapsedMs": 77113 },
+  {
+    "scenario": "normal-v2",
+    "revision": "1da7316ffd9d",
+    "startingCharisma": 500,
+    "seed": 1,
+    "labDiscoveredMs": 118450,
+    "elapsedMs": 189930
+  },
+  {
+    "scenario": "normal-v2",
+    "revision": "1da7316ffd9d",
+    "startingCharisma": 500,
+    "seed": 2,
+    "labDiscoveredMs": 61240,
+    "elapsedMs": 185530
+  },
+  {
+    "scenario": "normal-v2",
+    "revision": "1da7316ffd9d",
+    "startingCharisma": 500,
+    "seed": 3,
+    "labDiscoveredMs": 30810,
+    "elapsedMs": 159950
+  }
+]

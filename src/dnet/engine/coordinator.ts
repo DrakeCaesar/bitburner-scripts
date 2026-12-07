@@ -161,6 +161,7 @@ interface SpawnPlan {
 export interface CoordinatorOptions {
   onProgress: ProgressHandler
   onError?: (message: string) => void | Promise<void>
+  solverBridge?: SolverBridge
 }
 
 export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promise<void> {
@@ -185,7 +186,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
   const urgentProbeHosts = new Set<string>()
   const idleMaintenanceGate = new IdleMaintenanceGate()
   const sessionRestoreQueue = new SessionRestoreQueue()
-  const solverBridge = createSolverBridge(ns)
+  const solverBridge = options.solverBridge ?? createSolverBridge(ns)
   const registryStore = new RegistryStore(loadDarknetRegistry(ns))
   registryStore.pruneInvalidHosts(dnet)
   const registry = registryStore.data

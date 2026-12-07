@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Darknet exploration baseline</title>
+    <link rel="stylesheet" href="../../webui/toolUi.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Darknet exploration baseline</h1>
+      <span class="sub">Cold start on darkweb to the first labyrinth exit, in virtual time.</span>
+    </header>
+    <main>
+      <form id="controls">
+        <label>First seed <input id="seed" required type="number" min="0" max="4294967295" step="1" value="1" /></label>
+        <label
+          >Benchmark seeds <input id="count" required type="number" min="1" max="4294967296" step="1" value="100"
+        /></label>
+        <label
+          >Starting charisma <input id="cha" required type="number" min="1" max="975" step="1" value="500"
+        /></label>
+        <button id="benchmark">Run benchmark</button>
+        <button id="run">Replay first seed</button>
+        <button id="stop" type="button" disabled>Stop</button>
+        <button id="download" type="button" disabled>Download results</button>
+      </form>
+      <p>BitNode 15 · normal labyrinth · upstream game engine · 10 simulated minute limit. A timeout is not a solve.</p>
+      <p id="status" role="status">Ready</p>
+      <section id="replay">
+        <pre id="grid" aria-label="Network by depth"></pre>
+        <p>W worker · S stasis worker · + solved node · . unexplored or unsolved node</p>
+        <p id="coverage"></p>
+        <p id="world"></p>
+        <table>
+          <thead>
+            <tr>
+              <th>Dispatched action</th>
+              <th>Count</th>
+              <th>Worker-seconds</th>
+            </tr>
+          </thead>
+          <tbody id="actions"></tbody>
+        </table>
+      </section>
+    </main>
+    <script type="module">
+      import baseline from "./crawlBaseline.json"
+      const el = (id) => document.getElementById(id)
+      const pool = new Set()
+      let report
+      const makeWorker = () => new Worker(new URL("./crawlWorker.mjs", import.meta.url), { type: "module" })
+      function stop() {
+        for (const w of pool) w.terminate()
+        pool.clear()
+        el("benchmark").disabled = el("run").disabled = false
+        el("stop").disabled = true
+      }
+      el("stop").onclick = () => {
+        stop()
+        el("status").textContent = report
+          ? `Stopped: ${report.results.length}/${report.count} seeds finished`
+          : "Stopped (not a solve)"
+      }
+      el("download").onclick = () => {
+        const url = URL.createObjectURL(
+          new Blob(
+            [JSON.stringify({ ...report, results: report.results.toSorted((a, b) => a.seed - b.seed) }, null, 2)],
+            { type: "application/json" }
+          )
+        )
+        const link = document.createElement("a")
+        link.href = url
+        link.download = `dnet-${report.firstSeed}-${report.count}.json`
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+      }
+      function batch(firstSeed, count, charisma) {
+        const threads = Math.min(count, navigator.hardwareConcurrency || 1)
+        const results = []
+        report = { firstSeed, count, charisma, threads, results }
+        let next = firstSeed
+        let solved = 0,
+          timeout = 0,
+          errors = 0
+        const update = () => {
+          el("status").textContent =
+            `${results.length}/${count} seeds finished · ${threads} workers · ${solved} solved · ${timeout} timed out · ${errors} errors`
+        }
+        update()
+        const dispatch = (w) => w.postMessage({ seed: next++, charisma, batch: true })
+        for (let i = 0; i < threads; i++) {
+          const w = makeWorker()
+          pool.add(w)
+          w.onerror = (event) => {
+            if (!pool.has(w)) return
+            stop()
+            el("status").textContent = `Benchmark stopped after ${results.length}/${count} seeds: ${event.message}`
+          }
+          w.onmessage = ({ data }) => {
+            if (!pool.has(w)) return
+            results.push(data)
+            if (data.status === "solved") solved++
+            else if (data.status === "timeout") timeout++
+            else errors++
+            el("download").disabled = false
+            update()
+            if (next < firstSeed + count) dispatch(w)
+            else {
+              w.terminate()
+              pool.delete(w)
+            }
+            if (results.length !== count) return
+            stop()
+            const times = results
+              .filter((r) => r.status === "solved")
+              .map((r) => r.elapsedMs)
+              .sort((a, b) => a - b)
+            if (solved) {
+              const sec = (ms) => (ms / 1000).toFixed(3)
+              const median = (times[Math.floor((solved - 1) / 2)] + times[Math.floor(solved / 2)]) / 2
+              el("status").textContent +=
+                ` · solved only: mean ${sec(times.reduce((a, b) => a + b, 0) / solved)} s · median ${sec(median)} s · p95 ${sec(times[Math.ceil(0.95 * solved) - 1])} s`
+            }
+          }
+          dispatch(w)
+        }
+      }
+      el("controls").onsubmit = (event) => {
+        event.preventDefault()
+        stop()
+        const first = el("seed").valueAsNumber,
+          count = el("count").valueAsNumber,
+          charisma = el("cha").valueAsNumber
+        const isBatch = event.submitter !== el("run")
+        if (isBatch && first + count > 0x100000000) {
+          el("status").textContent = "Seed range exceeds 4294967295."
+          return
+        }
+        report = undefined
+        el("download").disabled = true
+        el("replay").hidden = isBatch
+        el("benchmark").disabled = el("run").disabled = true
+        el("stop").disabled = false
+        el("grid").textContent = el("actions").textContent = el("coverage").textContent = el("world").textContent = ""
+        el("status").textContent = "Starting..."
+        if (isBatch) {
+          batch(first, count, charisma)
+          return
+        }
+        const worker = makeWorker()
+        pool.add(worker)
+        worker.onerror = (event) => {
+          stop()
+          el("status").textContent = `Error: ${event.message}`
+        }
+        worker.onmessage = ({ data }) => {
+          if (!pool.has(worker)) return
+          el("status").textContent =
+            data.status === "error"
+              ? data.message
+              : `${data.status}: ${(data.elapsedMs / 1000).toFixed(3)} simulated seconds`
+          if (data.status !== "error") {
+            const ref = baseline.find(
+              (r) =>
+                r.seed === data.seed &&
+                r.scenario === data.scenario &&
+                r.revision === data.revision &&
+                !data.revision.endsWith("+dirty") &&
+                r.startingCharisma === data.startingCharisma
+            )
+            if (ref && data.status === "solved") {
+              const delta = (data.elapsedMs - ref.elapsedMs) / 1000
+              el("status").textContent += ` (${delta >= 0 ? "+" : ""}${delta.toFixed(3)} s vs recorded baseline)`
+            } else if (data.status === "solved") el("status").textContent += " (no matching reference run)"
+            el("grid").textContent = data.grid
+            const lab = data.milestones.labDiscovered
+            el("coverage").textContent =
+              `${data.workers} workers launched · ${data.discovered} targets discovered · labyrinth ${lab == null ? "not discovered" : `found at ${(lab / 1000).toFixed(2)} s`}`
+            el("world").textContent =
+              `Game ${data.revision} · charisma ${data.startingCharisma} → ${data.charisma} · ${data.churn.restarts} restarts · ${data.churn.shutdowns} shutdowns · ${data.churn.lostWorkers} workers lost to churn`
+            el("actions").replaceChildren()
+            for (const [action, count] of Object.entries(data.commands)) {
+              const row = el("actions").insertRow()
+              for (const value of [action, count, ((data.workerMs[action] ?? 0) / 1000).toFixed(2)])
+                row.insertCell().textContent = value
+            }
+          }
+          if (data.status !== "running") stop()
+        }
+        worker.postMessage({ seed: el("seed").valueAsNumber, charisma: el("cha").valueAsNumber })
+      }
+    </script>
+  </body>
+</html>
