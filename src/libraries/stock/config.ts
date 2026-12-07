@@ -92,13 +92,16 @@ export const NO_4S_ONLY_KEYS = [
 
 const WITH_4S_DEFAULTS: StockTraderConfig = {
   moneyKeep: 0,
-  // 10% of net worth: cash to keep buying RAM, servers and augmentations while the trader runs, and
-  // enough to pay the flat $100k commission at any size (1000 of them is $100m — 10% of a $1b
-  // account). It costs return for that liquidity - measured below in docs/stock-trader.md section 4.
-  reserveFraction: 0.1,
+  // 1% of net worth: idle cash is the biggest drag on early growth. Against 10%, measured on 60 fresh
+  // seeds from $250m over 24h: +0.10 log growth per 1000 updates with 4S (57/60 seeds), and part
+  // of +0.13 without (58/60, with the no-4S changes below). Raise it, or set moneyKeep, to keep
+  // more cash free for RAM, servers and augmentations while the trader runs.
+  reserveFraction: 0.01,
   entryEdge: 0.0025,
   exitEdge: 0,
-  historyTicks: 40,
+  // Only read by the no-4S set. 120 against 40: part of the +0.04 the no-4S entry/rotation change
+  // measured (docs/stock-trader.md section 11).
+  historyTicks: 120,
   // Buy the 4S TIX API ourselves once the account can afford it. Measured break-even is ~29b at a
   // 3000-update horizon and ~26b at 10000; at the shortest horizon measured (1000 updates) 50b is
   // break-even, so this waits for 50b: that is the point where even a short run cannot lose, and
@@ -125,8 +128,10 @@ const WITH_4S_DEFAULTS: StockTraderConfig = {
 export const DEFAULT_STOCK_TRADER_CONFIGS: StockTraderConfigs = {
   with4S: WITH_4S_DEFAULTS,
   // Without 4S the edge is an estimate that correlates ~0.55 with the real one, so it needs a
-  // higher bar and a much higher rotation hurdle: swapping on two noisy numbers mostly trades noise.
-  no4S: { ...WITH_4S_DEFAULTS, entryEdge: 0.003, rotationCostFactor: 64 },
+  // higher bar and a higher rotation hurdle: swapping on two noisy numbers mostly trades noise.
+  // 0.005 / 32 (with 120 history updates) against the earlier 0.003 / 64 / 40: +0.037 log growth per
+  // 1000 updates on 60 fresh seeds (43/60), found by the two-set tuner and confirmed outside it.
+  no4S: { ...WITH_4S_DEFAULTS, entryEdge: 0.005, rotationCostFactor: 32 },
 }
 
 function finiteOrDefault(value: unknown, fallback: number): number {

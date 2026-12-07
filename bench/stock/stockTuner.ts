@@ -80,7 +80,7 @@ const NO_4S_GENES: readonly StockGeneSpec[] = PRICE_GENES.map((spec) => {
   if (spec.key === "entryEdge") return { ...spec, min: 0.001, max: 0.01, step: 0.001, digits: 3 }
   if (spec.key === "rotationCostFactor") return { ...spec, min: 8, max: 256, step: 8 }
   return spec
-}).concat([{ key: "historyTicks", label: "history updates", kind: "int", min: 5, max: 120, step: 5, digits: 0 }])
+}).concat([{ key: "historyTicks", label: "history updates", kind: "int", min: 5, max: 240, step: 5, digits: 0 }])
 
 /**
  * Smallest gap kept between the entry and exit thresholds. `exitEdge` at or above `entryEdge`

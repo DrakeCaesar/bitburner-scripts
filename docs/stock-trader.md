@@ -152,20 +152,32 @@ factor of two of the drawn value. Pricing the impact matters: with it switched o
 the same rules return 1.34× v3 instead of 1.70×.
 
 **The reserve** is the larger of `moneyKeep` (dollars, default 0, the in-game script's first
-argument) and `reserveFraction` of net worth, **10%**. It is cash you can actually spend while the
-trader runs — RAM and core upgrades, servers, augmentations — and it still pays commissions at any
-account size (1000 of the flat $100k at 10%: $100m on a $1b account). Keeping it costs return,
-because that slice is never invested; measured on the same seeds, paired per seed against the shipped
-default:
+argument) and `reserveFraction` of net worth, **1%** (it was 10% until the two-set tuning). It is
+cash you can actually spend while the trader runs — RAM and core upgrades, servers, augmentations —
+and it pays commissions. Keeping more costs return, because that slice is never invested. Each set
+has its own reserve, so you can keep more without 4S than with it, or the other way round.
 
-| horizon                                                  | 10% (shipped)            | 1%                                  | 0.1%                                |
+Early growth from $250m over 24h, 60 fresh seeds (5001–5060, and 7001–7060 for the last two rows), paired
+per seed against a 10% reserve:
+
+| set                                                                  | 1% reserve                       | 0% reserve                       |
+| -------------------------------------------------------------------- | -------------------------------- | -------------------------------- |
+| with 4S                                                              | **+0.101** (+0.077–0.125), 57/60 | **+0.123** (+0.094–0.152), 58/60 |
+| without 4S (on the new entry/rotation/history), reserve in both sets | **+0.133** (+0.109–0.158), 58/60 | —                                |
+| new defaults against the old ones, with 4S (seeds 7001–7060)         | **+0.098** (+0.079–0.117), 57/60 | —                                |
+| new defaults against the old ones, without 4S (seeds 7001–7060)      | **+0.119** (+0.092–0.146), 56/60 | —                                |
+
+The earlier final-net-worth measurement, against 10%:
+
+| horizon                                                  | 10%                      | 1%                                  | 0.1%                                |
 | -------------------------------------------------------- | ------------------------ | ----------------------------------- | ----------------------------------- |
 | from $10b, 3000 updates, 4S auto-buy at $50b, seeds 1-40 | mean +8,940%, $904b avg  | **1.32×** (1.29–1.36), 40/40 better | **1.36×** (1.31–1.40), 40/40 better |
 | from $250m, 3000 updates, no 4S, seeds 1-40              | mean +4,481%, $11.5b avg | **1.32×** (1.25–1.39), 37/40 better | **1.38×** (1.31–1.45), 38/40 better |
 
 So a 10% reserve gives up about a quarter of the final net worth over 3000 updates compared with 1%
-or 0.1%, and buys ten times the spendable cash on the way up. That is a deliberate liquidity choice:
-servers, RAM and augmentations are paid for with cash in hand, not with net worth. `moneyKeep` is the
+or 0.1%, and buys ten times the spendable cash on the way up. That is a liquidity choice: servers,
+RAM and augmentations are paid for with cash in hand, not with net worth, so raise it if the trader
+is starving the rest of the run. `moneyKeep` is the
 absolute floor, not the way to set this: a fixed dollar reserve is a different share of the account at
 every size (section 13).
 
@@ -178,7 +190,7 @@ higher rotation hurdle.
 (`StockTraderConfigs`, `src/libraries/stock/config.ts`). Each set is a complete `StockTraderConfig`;
 the trader reads `has4SDataTixApi()` every update and trades on the matching one, so the moment it
 buys 4S it switches to the with-4S set. Both sets carry the same settings, with different defaults
-where the measurements differ (entry edge 0.25% vs 0.3%, rotation hurdle 8 vs 64), plus two that only
+where the measurements differ (entry edge 0.25% vs 0.5%, rotation hurdle 8 vs 32), plus two that only
 the no-4S set has: `historyTicks` (the price window of the estimates) and `buy4sAtNetWorth` (when to buy
 the API, which only means something before you own it). There is no with-4S-only setting. `moneyKeep`
 is the account's floor, the script's first argument, and applies to both. 4S stays for the rest of the
@@ -341,14 +353,14 @@ but every strategy ends on the same ceiling, so only the slope on the way up tel
 
 ### What counts as a valid number of updates
 
-| rule                                                         | why                                                                                                    |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| whole number, **1 or more**                                  | The CLI rejects anything else (`--ticks 0` is an error); the GUI clamps to 1.                          |
-| **4 or more** for the no-4S estimate                         | The estimator needs at least 3 log returns before its first decision. Under that the run never trades. |
-| **41 or more** for the no-4S estimate to be at full strength | `historyTicks` defaults to 40, so the window only fills at update 41.                                  |
-| **150 or more** for the no-4S cycle-aware estimate           | The cycle phase is only trusted after 150 updates of prices; before that the moving average is used.   |
-| **2 or more** to draw a chart                                | A single point has no line.                                                                            |
-| long enough to reach $1t                                     | Early growth is measured up to $1t; a run that stops short is scored on its whole length instead.      |
+| rule                                                          | why                                                                                                    |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| whole number, **1 or more**                                   | The CLI rejects anything else (`--ticks 0` is an error); the GUI clamps to 1.                          |
+| **4 or more** for the no-4S estimate                          | The estimator needs at least 3 log returns before its first decision. Under that the run never trades. |
+| **121 or more** for the no-4S estimate to be at full strength | `historyTicks` defaults to 120, so the window only fills at update 121.                                |
+| **150 or more** for the no-4S cycle-aware estimate            | The cycle phase is only trusted after 150 updates of prices; before that the moving average is used.   |
+| **2 or more** to draw a chart                                 | A single point has no line.                                                                            |
+| long enough to reach $1t                                      | Early growth is measured up to $1t; a run that stops short is scored on its whole length instead.      |
 
 ## 8. Measuring a change honestly
 
@@ -367,7 +379,7 @@ number of updates they took. Final net worth is still printed, but it no longer 
 One seed cannot separate two configs, because the spread between seeds is comparable to the mean.
 `--compare` (CLI) and the GUI's cards therefore report a **paired** comparison: both configs run on
 the _same_ seeds, so each seed contributes one difference instead of two independent noisy numbers.
-A 1% instead of 10% cash reserve, 12 seeds at the defaults:
+A 1% instead of the earlier 10% cash reserve, 12 seeds:
 
 ```
 paired  early growth this config - shipped defaults, same seed: 12/12 seeds faster | +0.116 log per 1000 updates (95% +0.076 - +0.156)
@@ -531,7 +543,7 @@ works: prices, ask/bid, positions, `getMaxShares`, purchase costs, buying and se
 estimates both from the prices it records itself:
 
 ```
-every tick, for each company: remember the price (the last historyTicks + 1, default 41)
+every tick, for each company: remember the price (the last historyTicks + 1, default 121)
 
 edge estimate       = 2 × (average log return per update over the window)
 volatility estimate = 2 × (average absolute log return per update)
@@ -596,8 +608,12 @@ Measured paired against the moving average alone (all other rules the same):
 
 For scale, an oracle that knew exactly which companies flipped at each cycle scored 3.67×: the
 estimator recovers almost all of what that information is worth. Re-tuning the no-4S entry bar and
-rotation hurdle for the better signal changed nothing measurable, so they keep their values
-(the no-4S set's entry edge 0.3%, rotation hurdle 64).
+rotation hurdle by hand for the better signal changed nothing measurable. The two-set tuner later
+found a combination that does: entry edge 0.5%, rotation hurdle 32 and a 120-update history (was
+0.3% / 64 / 40), +0.037 log growth per 1000 updates on 60 fresh seeds (95% +0.009 to +0.064, 43/60).
+A 240-update history measured the same as 120. The tuner's other no-4S genes (exit edge, 12
+positions, weight 0.95, impact 1.75) added nothing outside the search, and neither did its with-4S
+genes besides the reserve, so those stay at their defaults.
 
 The honest summary: on the cycle-aware rules blind mode earns about a fifth of what 4S does (+2,192%
 against +10,086% median at $10b) instead of a twentieth, and is worth running from somewhere between
