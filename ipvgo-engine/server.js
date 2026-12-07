@@ -710,6 +710,35 @@ function tuningSnapshot() {
   return { store: readTuningStore(), file: path.relative(__dirname, TUNING_FILE) }
 }
 
+// The conditions a tuned genome was measured under. A beam/replies/mass triple means
+// little without them: the same genome can win at a 30k node budget and lose at 2M, and
+// before 27 Nov one-thread searches (which is all the tuner runs) budgeted the endgame
+// differently from play. Kept beside `best` and copied into `applied`, so the store
+// says what an applied setting was tuned for. Display-only: nothing reads it back.
+function tunedWithRecord(options, event) {
+  return {
+    size: event?.size ?? options.size,
+    nodeLimit: event?.nodeLimit ?? options.nodeLimit,
+    gamesPerGenome: options.games,
+    generations: options.generations,
+    population: options.population,
+    carry: Boolean(options.carry),
+    search: options.search ?? null,
+    commit: gitShortHash(),
+    tunedAt: new Date().toISOString(),
+  }
+}
+
+// A plain JSON object survives import as-is; anything else is dropped.
+function cleanTunedWith(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null
+  try {
+    return JSON.parse(JSON.stringify(value))
+  } catch {
+    return null
+  }
+}
+
 // One file per finished faction, holding the whole final generation with its training
 // measurements, the held-back validation pair and the settings that produced them. The
 // store only keeps the winner; this keeps the evidence, so a result can be re-read or
@@ -844,6 +873,8 @@ function sanitizeTuningStore(raw) {
         if (typeof value === "number" && Number.isFinite(value)) extra[field] = value
         else if (typeof value === "string") extra[field] = value
       }
+      const tunedWith = cleanTunedWith(genome.tunedWith)
+      if (tunedWith) extra.tunedWith = tunedWith
       clean[key] = { beam, whiteChildren, whiteMass, ...extra }
     }
     if (Object.keys(clean).length === 0) {
@@ -982,6 +1013,12 @@ function handleTuneApply(req, res, body) {
       return sendJson(res, 400, { error: "genome needs beam > 0, whiteChildren > 0, whiteMass in (0, 1]" })
     }
     entry.applied = { beam, whiteChildren, whiteMass }
+    // Applying the stored best (the usual case) keeps what it was tuned under; a genome
+    // typed in by hand has no such record.
+    const best = entry.best
+    if (best?.tunedWith && best.beam === beam && best.whiteChildren === whiteChildren && best.whiteMass === whiteMass) {
+      entry.applied.tunedWith = best.tunedWith
+    }
   }
   if (Object.keys(entry).length === 0) delete store[faction]
   else store[faction] = entry
@@ -1130,8 +1167,8 @@ function tuneRanges(input) {
 // meaningful if it was measured with the search that will play with it, so the tuning
 // pane has no second copy of any of these; it sends what the Run pane holds.
 // The thread count and the root scheduler are not here: tuning games are searched on one
-// worker each, and a one-worker search never reaches the dynamic scheduler, so neither
-// could change a tuning result.
+// worker each, and a one-worker search always takes the dynamic scheduler (which is
+// deterministic with one worker), so neither could change a tuning result.
 function tuneSearch(input) {
   const flag = (key) => input?.[key] === true
   return {
@@ -1294,6 +1331,7 @@ function beginTuneRun(faction, options) {
                 source: "validation",
                 size: event.size,
                 nodeLimit: event.nodeLimit,
+                tunedWith: tunedWithRecord(options, event),
               }
               // A queued "tune all" run applies its result, so an unattended session
               // ends with every faction upgraded rather than just measured.
@@ -1302,6 +1340,7 @@ function beginTuneRun(faction, options) {
                   beam: best.genome.beam,
                   whiteChildren: best.genome.whiteChildren,
                   whiteMass: best.genome.whiteMass,
+                  tunedWith: entry.best.tunedWith,
                 }
               }
               store[event.faction] = entry

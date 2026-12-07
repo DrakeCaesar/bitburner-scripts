@@ -1137,6 +1137,10 @@ json computeExploitMoveJson(const json &req,
                        {"endgameEmpties", cfg.endgameEmpties}};
   out["memoHits"] = result.memoHits;
   out["reusedHits"] = result.memoReusedHits;
+  // `nodes` is the kept iteration only; these say what the whole move cost.
+  out["spentNodes"] = result.spentNodes;
+  out["discarded"] = result.discardedIterations;
+  out["endgameCuts"] = result.budgetCuts;
   out["cachedEntries"] = result.cachedEntries;
   out["sessionResets"] = result.sessionResets;
   if (cfg.cheatsEnabled) {
@@ -3078,9 +3082,12 @@ struct TuneGenomeTally {
 // these travel with every tuning game instead of sitting at the engine
 // defaults. Two things are deliberately absent: the thread count and the root
 // scheduler. Tuning games are searched on one worker each (the parallelism is
-// over games), and a one-worker search never reaches the dynamic scheduler -
-// evaluateRange(0, 0, 1) is taken first - so neither could change a tuning
-// result; inheriting them would only add load.
+// over games), and a one-worker search always takes the dynamic scheduler,
+// which is deterministic with one worker - so neither could change a tuning
+// result; inheriting them would only add load. Since 27 Nov that one-worker
+// search budgets per root move exactly as multi-threaded play does (the
+// endgame node cap is per root move, not per iteration), so a tuned genome is
+// measured under the budget rules it will play with.
 struct TuneSearchConfig {
   int endgameEmpties = 6;
   long nodeBudget = 30000;
@@ -3151,10 +3158,10 @@ TuneTally tunePlayGame(int size, Opponent ai, const TuneGenome &genome,
   cfg.sourceFile14Level = search.sourceFile14Level;
   // One worker per game: the tuning runner gets its parallelism from playing
   // several games at once, and a single-worker search is both the repeatable
-  // case and the one where the whole per-move node budget belongs to this move
-  // rather than being sliced by the thread count. With one worker the dynamic
-  // scheduler is unreachable, so `deterministic` is set for clarity rather than
-  // to choose a path.
+  // case and the one where the per-move node budget is shared between the root
+  // moves exactly as in play. A one-worker search always takes the dynamic
+  // scheduler (deterministic with one worker), so `deterministic` is set for
+  // clarity rather than to choose a path.
   cfg.threads = 1;
   cfg.deterministic = true;
   ipvgo::search::SearchSession session;

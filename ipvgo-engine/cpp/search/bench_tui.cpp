@@ -409,6 +409,7 @@ BenchGameResult playBenchGame(const BenchOptions& options, const ExploitConfig& 
       search.bestAction = played.bestAction;
       search.value = played.value;
       search.nodes = played.nodes;
+      search.spentNodes = played.nodes;
       search.rootScores = played.rootScores;
       search.rootVisits = played.rootVisits;
     } else {
@@ -793,6 +794,12 @@ class JsonObserver : public BenchObserver {
                   // 0 for the playout engine, whose budget is playouts rather than depth.
                   {"depth", search.depth},
                   {"nodes", search.nodes},
+                  // What the move cost in total (discarded iterations included), how many
+                  // iterations were thrown away, and how many endgame lines of the kept
+                  // iteration the endgame node cap cut to a leaf.
+                  {"spentNodes", search.spentNodes},
+                  {"discarded", search.discardedIterations},
+                  {"endgameCuts", search.budgetCuts},
                   {"engine", playoutEngine_ ? "playout" : "exploit"},
                   {"ms", elapsedMs},
                   {"board", boardJson(state.board)},

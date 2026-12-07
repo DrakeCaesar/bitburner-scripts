@@ -1777,9 +1777,13 @@ fields. A genome is therefore measured with the search that will play with it.
 
 Two switches are deliberately _not_ inherited, because a tuning game searches on one worker
 (see the next section): **Threads** and **Dynamic scheduler**. With one worker
-`resolveThreads` returns 1, the whole per-move node budget belongs to that worker instead of
-being sliced by the thread count, and `runExploiter` takes `evaluateRange(0, 0, 1)` before it
-ever looks at `deterministic`, so the dynamic scheduler is unreachable. Inheriting them could
+`resolveThreads` returns 1 and `searchRoot` takes the dynamic scheduler whatever
+`deterministic` says; with one worker its claims are sequential, so it is deterministic.
+Since 27 Nov that path budgets per root move like multi-threaded play: each root move starts
+a fresh node count, so the **Endgame node cap** applies to one root move's subtree. Before,
+the one-thread search kept a single count for the whole depth iteration, so the cap was
+shared by every root move and tuning games searched a different (smaller) tree from play.
+Inheriting them could
 not change a tuning result; it would only have run 8 games x 12 threads on 12 cores. The pane
 says so on the inherited line, with the values it is ignoring.
 

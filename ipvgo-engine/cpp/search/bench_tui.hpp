@@ -46,9 +46,10 @@ struct BenchOptions {
   // leftover node budget from an exploiter form - is below what a playout search can use,
   // so the engine falls back to its default and reports the budget it actually spent.
   bool playoutEngine = false;
-  // Root scheduler. Off = the deterministic round-robin split: every worker gets a
-  // fixed 1/threads slice of the node budget up front, which repeats exactly but
-  // discards a ply as soon as one expensive root move outgrows its slice. On = the
+  // Root scheduler (multi-threaded searches only; one thread always uses the dynamic
+  // rule, which is deterministic there). Off = the deterministic round-robin split:
+  // every root move gets a fixed 1/n slice of the node budget up front, which repeats
+  // exactly but discards a ply as soon as one expensive root move outgrows its slice. On = the
   // dynamic scheduler play uses: a worker claims the next root move when it finishes
   // the previous one and each move gets a share of what is left, so it is both
   // stronger (-5 points at 12 threads) and unable to starve a move - at the cost of
