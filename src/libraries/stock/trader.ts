@@ -30,7 +30,6 @@ import {
   type StockTraderConfig,
 } from "@/libraries/stock/config.js"
 import { createBlindCycleState, observeBlindCycle, type BlindCycleState } from "@/libraries/stock/blindCycle.js"
-import { createDerivedState, observeDerived, type DerivedState } from "@/libraries/stock/derived.js"
 import { POS_LONG, POS_SHORT, liquidateAllPositions, sell } from "@/libraries/stock/positions.js"
 import type { StockPositionSide, StockSymbolSnapshot, StockTraderSnapshot } from "@/libraries/stock/types.js"
 
@@ -140,10 +139,6 @@ export interface StockTraderState {
   blindCycle?: BlindCycleState
   /** Without 4S: the last cycle-aware edges, or null while the phase is unknown. */
   blindEdges?: Map<string, number> | null
-  /** Without 4S, the derived volatility and outlook filter (derived.ts). */
-  derived?: DerivedState
-  /** Without 4S: the last filter edges, so the dashboard can read them without recording again. */
-  derivedEdges?: Map<string, number> | null
 }
 
 export function createStockTraderState(): StockTraderState {
@@ -234,9 +229,7 @@ export function estimateEdges(
   }
   // Without 4S, once the cycle phase is known from prices, the cycle-aware estimate replaces the
   // moving average (blindCycle.ts). The dashboard reads the last one instead of recording again.
-  // v6 (derived.ts) keeps the phase detector and replaces the segment average with a filter on the
-  // direction bits; the phase is what tells the filter when a company may have flipped.
-  if (!marketData && (config.no4sCycleAware || config.outlookFilter)) {
+  if (!marketData) {
     if (record) {
       state.blindCycle ??= createBlindCycleState()
       state.blindEdges = observeBlindCycle(
@@ -245,23 +238,6 @@ export function estimateEdges(
       )
     }
     for (const [sym, edge] of state.blindEdges ?? []) edges.set(sym, edge)
-  }
-  if (!marketData && config.outlookFilter) {
-    if (record) {
-      state.derived ??= createDerivedState()
-      state.derivedEdges = observeDerived(
-        state.derived,
-        new Map(symbols.map((sym) => [sym, ns.stock.getPrice(sym)])),
-        state.blindCycle?.phase ?? null
-      )
-    }
-    for (const [sym, edge] of state.derivedEdges ?? []) {
-      // The posterior is a distribution, not a point: buying the mean overweights companies whose
-      // estimate is noisy-high, so a confidence level can require the edge to clear its own error.
-      const sd = config.edgeConfidence > 0 ? (state.derived?.edgeSd.get(sym) ?? 0) : 0
-      const shrunk = Math.abs(edge) - config.edgeConfidence * sd
-      edges.set(sym, shrunk > 0 ? Math.sign(edge) * shrunk : 0)
-    }
   }
   return edges
 }
@@ -444,16 +420,14 @@ export function buildConfigSummary(ns: NS, config: StockTraderConfig): string {
     shortLabel = "on"
   }
   const thresholds = resolveStockThresholds(ns, cfg)
-  let derived = ""
+  let extras = ""
   if (thresholds.fromPrices) {
-    if (cfg.outlookFilter) derived += ", v6 outlook filter"
-    else if (cfg.no4sCycleAware) derived += ", cycle-aware"
-    if (cfg.pooledVolatility) derived += ", pooled volatility"
-    if (cfg.buy4sAtNetWorth > 0) derived += `, buys 4S at ${formatMoney(ns, cfg.buy4sAtNetWorth)}`
+    extras += ", cycle-aware"
+    if (cfg.buy4sAtNetWorth > 0) extras += `, buys 4S at ${formatMoney(ns, cfg.buy4sAtNetWorth)}`
   }
   const source = thresholds.fromPrices ? `prices (${cfg.historyTicks} updates)` : "4S forecast"
   return (
-    `impact-aware, edge>=${(thresholds.entryEdge * 100).toFixed(2)}%/tick from ${source}${derived}, ` +
+    `impact-aware, edge>=${(thresholds.entryEdge * 100).toFixed(2)}%/tick from ${source}${extras}, ` +
     `exit at ${(cfg.exitEdge * 100).toFixed(2)}%, up to ${cfg.maxOpenPositions} pos, ` +
     `${(cfg.maxWeight * 100).toFixed(0)}%/sym, rotate at ${thresholds.rotationCostFactor}x round trip, ` +
     `shorts ${shortLabel}`
@@ -597,10 +571,7 @@ export function runStockTradingTick(
     let volatility: number
     if (blind) {
       const edge = edges.get(symbol) ?? 0
-      // v6 estimates volatility from the cross-section: exact ratios per update, one shared scale.
-      volatility =
-        (cfg.pooledVolatility || cfg.outlookFilter ? state.derived?.volatility.get(symbol) : undefined) ??
-        estimateVolatility(state.prices.get(symbol) ?? [], cfg.historyTicks)
+      volatility = estimateVolatility(state.prices.get(symbol) ?? [], cfg.historyTicks)
       const lean = volatility > 0 ? Math.min(0.5, Math.abs(edge) / volatility / 2) : 0
       forecast = 0.5 + Math.sign(edge) * lean
     } else {

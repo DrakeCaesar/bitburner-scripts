@@ -148,27 +148,6 @@
             <span>Enable shorts</span>
             <span class="fieldToggle"><input id="enableShorts" type="checkbox" data-checked="1" checked /></span>
           </label>
-          <label
-            class="field"
-            title="Without 4S: find the market cycle from prices and track each company's direction across it. Off = plain moving average (the v4 behaviour)."
-          >
-            <span>Cycle-aware (no 4S)</span>
-            <span class="fieldToggle"><input id="no4sCycleAware" type="checkbox" data-checked="1" checked /></span>
-          </label>
-          <label
-            class="field"
-            title="Without 4S: take volatility from the cross-section. Every company moves by v * mv / 100 for the same v, so the ratio of two companies' moves is exactly the ratio of their volatilities and one update fixes the whole vector up to a shared scale (part of v6, charted on every run)."
-          >
-            <span>Pooled volatility</span>
-            <span class="fieldToggle"><input id="pooledVolatility" type="checkbox" data-checked="0" /></span>
-          </label>
-          <label
-            class="field"
-            title="Without 4S: filter otlkMag from the up/down bits, which happen with probability (50 +/- otlkMag) / 100, instead of averaging returns (part of v6, charted on every run). Needs pooled volatility for its scale."
-          >
-            <span>Outlook filter</span>
-            <span class="fieldToggle"><input id="outlookFilter" type="checkbox" data-checked="0" /></span>
-          </label>
         </div>
         <div class="buttons">
           <button id="runBtn" class="primary">Run benchmark</button>
@@ -184,7 +163,7 @@
           Bred search over the strategy genes. Every genome is measured on the same seeds as the run above (common
           random numbers), the best survives each generation, and the winner is re-measured against the shipped defaults
           on held-back seeds the search never saw. The stored result is charted as "tuned". The search starts from the
-          config form, so <b>Base = v6</b> is how to fit the genes around v6 instead of around the shipped rules.
+          config form.
         </div>
         <div class="fields">
           <label class="field"
@@ -203,16 +182,8 @@
         </div>
         <div class="buttons">
           <button id="tuneBtn" class="primary">Tune config</button>
-          <button
-            id="v6Btn"
-            class="ghost"
-            title="Put the v6 estimator in the config form before tuning, so the search fits the other genes around v6 instead of around the shipped v5 rules. Does not change the chart: v5, v6 and v4 are measured on every run anyway. Only meaningful without 4S data - with 4S the three v6 fields do nothing."
-          >
-            Base = v6
-          </button>
           <button id="tuneApply" class="ghost" disabled>Apply best to form</button>
           <button id="tuneStop" class="ghost">Stop</button>
-          <span id="v6DisabledNote" class="hint"></span>
         </div>
         <div class="hint" id="tuneHint"></div>
         <div class="buttons" style="margin-top: 10px">
@@ -278,8 +249,6 @@
       import * as StockBench from "./stockBenchCore"
       const {
         DEFAULT_STOCK_TRADER_CONFIG,
-        STOCK_TRADER_V5,
-        STOCK_TRADER_V6,
         NUMERIC_CONFIG_KEYS,
         cartesianConfigs,
         randomSeeds,
@@ -302,7 +271,6 @@
         exitEdge: "exit edge",
         no4sEntryEdge: "entry edge (no 4S)",
         historyTicks: "history updates",
-        edgeConfidence: "edge confidence",
         buy4sAtNetWorth: "buy 4S at ($)",
         maxOpenPositions: "max positions",
         maxWeight: "max weight/symbol",
@@ -326,7 +294,6 @@
         exitEdge: "exit",
         no4sEntryEdge: "entry4s",
         historyTicks: "hist",
-        edgeConfidence: "conf",
         buy4sAtNetWorth: "4Sat",
         maxOpenPositions: "pos",
         maxWeight: "wt",
@@ -347,32 +314,12 @@
       // is on the chart. No series is red, which the UI already uses for losses.
       const PALETTE = {
         tuned: "#3ddc84", //   green  - the stored tuned genome
-        saved: "#4c9df0", //   blue   - the strategy as it ships (v5), the reference line
-        v6: "#b388ff", //      violet - v6: the derived no-4S estimate, same code
-        v4: "#ff8a65", //      coral  - the v4 rules, for comparison
+        saved: "#4c9df0", //   blue   - the strategy as it ships, the reference line
         edited: "#22d3ee", //  cyan   - the config being edited, only when it is not one of those
         hold: "#f2e85c", //    yellow - buy and hold
         holdAll: "#808080", // grey   - buy and hold, unfiltered
       }
-      const SERIES_COLORS = [PALETTE.tuned, PALETTE.saved, PALETTE.v4, PALETTE.edited, PALETTE.hold]
-      /**
-       * v4 is the same code with the v5 additions switched off: no variance drag, no idle-cash pass,
-       * and the plain moving average without 4S. Charted so every run shows what v5 changed.
-       */
-      /**
-       * Every run is charted against the versions around it: the shipped config is v5, v6 is the
-       * derived no-4S estimator (the same code with those three fields on), and v4 is the same code
-       * with the v5 additions off too. All three always run — nothing has to be ticked — and with
-       * 4S the estimator fields are inert, so v6 and v5 come out identical and the duplicate is
-       * dropped below.
-       */
-      const V4_RULES = { varianceScale: 0, idleEntryFraction: 1, no4sCycleAware: false, ...STOCK_TRADER_V5 }
-      const V6_RULES = STOCK_TRADER_V6
-      // A missing export would spread to nothing, silently running the shipped v5 config as "v6"
-      // (and as "v4") — which is exactly what this page exists to rule out.
-      if (!STOCK_TRADER_V5 || !V6_RULES) {
-        throw new Error("stockBenchCore must re-export STOCK_TRADER_V5 and STOCK_TRADER_V6")
-      }
+      const SERIES_COLORS = [PALETTE.tuned, PALETTE.saved, PALETTE.edited, PALETTE.hold]
       const STORAGE_KEY = "toolui.stockBench.v1"
       const TUNE_KEY = "toolui.stockBench.tuned.v2"
       const MARKET_DEFAULTS = { capital: 1e10, ticks: 3000, seed: 1, seeds: 25, node: 8, sf8: 3, influence: 0 }
@@ -438,19 +385,6 @@
       const form = ToolUi.persist(STORAGE_KEY, document)
       form.restore()
 
-      /**
-       * The three v6 fields only exist without 4S: with it, the game publishes the forecast and
-       * volatility, `trader.ts` never builds the estimator, and the values cannot matter. Grey them
-       * out rather than letting the form imply otherwise.
-       */
-      function syncEstimatorFields() {
-        const disabled = $("has4s").checked
-        for (const control of [$("pooledVolatility"), $("outlookFilter"), configInputs.edgeConfidence, $("v6Btn")]) {
-          control.disabled = disabled
-        }
-        $("v6DisabledNote").textContent = disabled ? "v6 only applies without 4S data" : ""
-      }
-
       function readConfig() {
         const config = {}
         for (const key of NUMERIC_CONFIG_KEYS) {
@@ -458,9 +392,6 @@
           if (Number.isFinite(value)) config[key] = value
         }
         config.enableShorts = $("enableShorts").checked
-        config.no4sCycleAware = $("no4sCycleAware").checked
-        config.pooledVolatility = $("pooledVolatility").checked
-        config.outlookFilter = $("outlookFilter").checked
         return config
       }
 
@@ -768,13 +699,13 @@
       }
 
       /**
-       * Draw every layer that is available: the shipped config (v5), v6, v4, the stored tuned
+       * Draw every layer that is available: the shipped config, the stored tuned
        * genome, the config being edited, and the hold references. The reader switches lines off by
        * clicking them.
        */
       function chartAll(layers) {
         // Two layers can be the same config measured twice (the form often equals the shipped
-        // config, or a freshly tuned genome; with 4S the v6 and v5 rules are the same strategy).
+        // config, or a freshly tuned genome).
         // Same seeds and same result means the same curve, so the later line is dropped rather than
         // drawn on top of an identical one.
         const identical = (a, b) =>
@@ -784,11 +715,7 @@
             const other = b[i].finalNetWorth
             return Math.abs(run.finalNetWorth - other) <= Math.max(1, Math.abs(other)) * 1e-9
           })
-        // Order matters: a reference line that duplicates the one before it is dropped, so with 4S
-        // the v6 line disappears into the shipped v5 one instead of hiding under it.
-        const v6 = identical(layers.v6, layers.saved) ? null : layers.v6
-        const v4 = identical(layers.v4, layers.saved) || identical(layers.v4, v6) ? null : layers.v4
-        const edited = [layers.tuned, layers.saved, v6, v4, layers.holdFiltered].some((other) =>
+        const edited = [layers.tuned, layers.saved, layers.holdFiltered].some((other) =>
           identical(layers.edited, other)
         )
           ? null
@@ -796,9 +723,7 @@
 
         const series = [
           layers.tuned ? curveSeries("tuned", "tuned", layers.tuned, PALETTE.tuned) : null,
-          layers.saved ? curveSeries("shipped", "v5 (shipped)", layers.saved, PALETTE.saved) : null,
-          v6 ? curveSeries("v6", "v6", v6, PALETTE.v6) : null,
-          v4 ? curveSeries("v4", "v4", v4, PALETTE.v4) : null,
+          layers.saved ? curveSeries("shipped", "shipped", layers.saved, PALETTE.saved) : null,
           edited ? curveSeries("edited", "edited config", edited, PALETTE.edited) : null,
           layers.holdFiltered ? curveSeries("hold", "hold (filtered)", layers.holdFiltered, PALETTE.hold) : null,
           layers.holdAll ? curveSeries("holdAll", "hold (all)", layers.holdAll, PALETTE.holdAll) : null,
@@ -888,13 +813,8 @@
         // Every line runs with the form's money keep: it is the player's account policy, not part of
         // a config, and a line that cannot spend anything would read as a flat +0.00%.
         const account = { moneyKeep: readConfig().moneyKeep }
-        // `saved` is the shipped config (v5); v6 and v4 are the same code with their additions
-        // switched on/off, charted on every run so the comparison needs no ticks.
-        const plan = [
-          { key: "saved", options: { ...market, config: account } },
-          { key: "v6", options: { ...market, config: { ...account, ...V6_RULES } } },
-          { key: "v4", options: { ...market, config: { ...account, ...V4_RULES } } },
-        ]
+        // `saved` is the shipped config, the reference every other line is paired against.
+        const plan = [{ key: "saved", options: { ...market, config: account } }]
         const tuned = tunedOptions()
         if (tuned) plan.push({ key: "tuned", options: tuned.options })
         plan.push({ key: "edited", options: { ...market, config: readConfig() } })
@@ -947,8 +867,6 @@
           renderSymbols(editedResults[0].perSymbol)
           chartAll({
             saved: savedResults,
-            v6: layer("v6"),
-            v4: layer("v4"),
             tuned: tunedResults,
             edited: editedResults,
             holdFiltered,
@@ -967,17 +885,6 @@
                 ? `no trades: money keep ${money(keep)} is at or above capital ${money(market.capital)}`
                 : "no trades at all - the entry edge never cleared"
             )
-          }
-          const v5Results = savedResults
-          const v6Results = layer("v6")
-          const v4Results = layer("v4")
-          const v6Paired = v6Results ? pairResults(v6Results, v5Results) : null
-          if (v6Paired) {
-            notes.push(`v6 ${ToolUi.format.ratio(v6Paired.geometricRatio)} vs v5 (${v6Paired.wins}/${v6Paired.runs})`)
-          }
-          const v5Paired = v4Results ? pairResults(v5Results, v4Results) : null
-          if (v5Paired) {
-            notes.push(`v5 ${ToolUi.format.ratio(v5Paired.geometricRatio)} vs v4 (${v5Paired.wins}/${v5Paired.runs})`)
           }
           const tunedPaired = tunedResults ? pairResults(tunedResults, savedResults) : null
           if (tunedPaired) {
@@ -1104,7 +1011,7 @@
         if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined
         const config = {}
         for (const [key, value] of Object.entries(raw)) {
-          if (key === "enableShorts" || key === "no4sCycleAware") {
+          if (key === "enableShorts") {
             config[key] = Boolean(value)
             continue
           }
@@ -1274,20 +1181,19 @@
         tuneCancel = false
         setBusy(true)
         const started = performance.now()
-        const reference = { saved: null, v4: null, edited: null }
+        const reference = { saved: null, edited: null }
         const chart = () => chartAll({ ...reference, tuned: chartRuns, holdFiltered: null, holdAll: null })
         try {
           // Reference lines once, on the same seeds, so the tuned line sits next to something
           // stable while the search runs.
           const fixed = []
-          for (const config of [{ moneyKeep: base.moneyKeep }, base, { moneyKeep: base.moneyKeep, ...V4_RULES }]) {
+          for (const config of [{ moneyKeep: base.moneyKeep }, base]) {
             for (const seed of seeds) fixed.push({ kind: "strategy", options: { ...market, config, seed } })
           }
           setStatus(`measuring the reference lines on ${seeds.length} seeds...`)
           const fixedResults = await runJobs(fixed, () => {})
           reference.saved = fixedResults.slice(0, seeds.length)
           reference.edited = fixedResults.slice(seeds.length, seeds.length * 2)
-          reference.v4 = fixedResults.slice(seeds.length * 2)
           renderCards(aggregate(reference.edited), null, null, pairResults(reference.edited, reference.saved))
           renderSymbols(reference.edited[0].perSymbol)
           $("results").classList.remove("hidden")
@@ -1489,18 +1395,6 @@
         renderTuneHint()
         setStatus("config reset to src/libraries/stock/config.ts defaults")
       })
-      $("v6Btn").addEventListener("click", () => {
-        $("pooledVolatility").checked = true
-        $("outlookFilter").checked = true
-        configInputs.edgeConfidence.value = String(STOCK_TRADER_V6.edgeConfidence)
-        // Setting values programmatically fires no input event, so store it explicitly.
-        form.save()
-        updateGridCount()
-        setStatus(
-          "config form now holds v6 - Tune config (and the grid sweep) will use it as the base " +
-            "(the benchmark charts v6 either way)"
-        )
-      })
       $("selftestBtn").addEventListener("click", () => {
         setBusy(true)
         try {
@@ -1527,11 +1421,9 @@
         $(id).addEventListener("input", renderTuneHint)
         $(id).addEventListener("change", renderTuneHint)
       }
-      $("has4s").addEventListener("change", syncEstimatorFields)
 
       renderSeedHint()
       renderTuneHint()
-      syncEstimatorFields()
       tuneFileNote("export saves the stored tuning result in one file, import replaces it")
       updateGridCount()
       ensurePool()

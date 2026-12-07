@@ -16,14 +16,12 @@ import {
   allocateWithImpact,
   cashReserve,
   createStockTraderState,
-  estimateEdge,
   observeCycle,
   runStockTradingTick,
   type ImpactProfile,
 } from "@/libraries/stock/trader.js"
 import { STOCK_SERVERS } from "@/libraries/stock/influence.js"
 import { createBlindCycleState, observeBlindCycle } from "@/libraries/stock/blindCycle.js"
-import { createDerivedState, observeDerived } from "@/libraries/stock/derived.js"
 import { parseStockTraderArgs } from "@/libraries/stock/args.js"
 
 import {
@@ -36,7 +34,7 @@ import {
 } from "./stockMarketModel.js"
 
 // Re-exported so the GUI bundle gets the config defaults and money formatter.
-export { DEFAULT_STOCK_TRADER_CONFIG, STOCK_TRADER_V5, STOCK_TRADER_V6 } from "@/libraries/stock/config.js"
+export { DEFAULT_STOCK_TRADER_CONFIG } from "@/libraries/stock/config.js"
 export { formatNumber } from "./stockMarketModel.js"
 
 export const DEFAULT_CAPITAL = 1e10
@@ -573,7 +571,6 @@ export const NUMERIC_CONFIG_KEYS = [
   "exitEdge",
   "no4sEntryEdge",
   "historyTicks",
-  "edgeConfidence",
   "buy4sAtNetWorth",
   "maxOpenPositions",
   "maxWeight",
@@ -703,67 +700,12 @@ export function runSelfTest(): string[] {
     }
   }
 
-  // v6: the derived estimator recovers the market's own state from prices alone.
-  {
-    const sim = new StockMarketSim({ seed: 7, cash: 0 })
-    const derived = createDerivedState()
-    const cycle = createBlindCycleState()
-    const histories = new Map<string, number[]>(sim.stocks.map((s) => [s.symbol, []]))
-    const derivedError: number[] = []
-    const averageError: number[] = []
-    const volatilityError: number[] = []
-    let decisive = 0
-    let right = 0
-    for (let tick = 0; tick < 400; tick++) {
-      sim.updatePrices()
-      const prices = new Map(sim.stocks.map((s) => [s.symbol, s.price]))
-      for (const stock of sim.stocks) histories.get(stock.symbol)?.push(stock.price)
-      observeBlindCycle(cycle, prices)
-      const edges = observeDerived(derived, prices, cycle.phase)
-      if (tick < 200 || !edges) continue
-      for (const stock of sim.stocks) {
-        const estimate = edges.get(stock.symbol)
-        if (estimate === undefined) continue
-        const truth = (2 * stock.getForecast() - 1) * stock.getVolatility()
-        const volatility = stock.getVolatility()
-        derivedError.push((estimate - truth) / volatility)
-        volatilityError.push((derived.volatility.get(stock.symbol) ?? 0) / volatility - 1)
-        const average = estimateEdge(histories.get(stock.symbol) ?? [], 40)
-        if (average !== null) averageError.push((average - truth) / volatility)
-        if (Math.abs(truth) > 0.2 * volatility) {
-          decisive++
-          if (Math.sign(estimate) === Math.sign(truth)) right++
-        }
-      }
-    }
-    const rms = (values: number[]): number =>
-      Math.sqrt(values.reduce((sum, value) => sum + value * value, 0) / Math.max(1, values.length))
-    check(decisive > 0, "self-test: v6 produced no estimates")
-    check(
-      rms(volatilityError) < 0.1,
-      `self-test: v6 volatility off by ${(100 * rms(volatilityError)).toFixed(1)}% (max 10%)`
-    )
-    check(
-      rms(derivedError) < 0.7 * rms(averageError),
-      `self-test: v6 edge rms ${rms(derivedError).toFixed(3)} should beat the moving average's ${rms(averageError).toFixed(3)} by 30%`
-    )
-    check(
-      right / Math.max(1, decisive) > 0.85,
-      `self-test: v6 edge sign right on ${((100 * right) / Math.max(1, decisive)).toFixed(1)}% of decisive updates (min 85%)`
-    )
-  }
-
-  // The in-game switch: `run stockTrader.js <moneyKeep> <shorts> <v6>`. v5 ships; 1 turns v6 on.
+  // The in-game arguments: `run stockTrader.js <moneyKeep> <shorts>`.
   {
     const plain = parseStockTraderArgs({ args: [] } as unknown as NS).config
-    const v6 = parseStockTraderArgs({ args: [0, 1, 1] } as unknown as NS).config
-    const off = parseStockTraderArgs({ args: [0, 1, 0] } as unknown as NS).config
-    check(!plain.outlookFilter && !plain.pooledVolatility && plain.edgeConfidence === 0, "self-test: v5 must ship")
-    check(v6.outlookFilter && v6.pooledVolatility && v6.edgeConfidence > 0, "self-test: third arg 1 should turn v6 on")
-    check(
-      !off.outlookFilter && !off.pooledVolatility && off.edgeConfidence === 0,
-      "self-test: third arg 0 should stay on v5"
-    )
+    const noShorts = parseStockTraderArgs({ args: [5e9, 0] } as unknown as NS).config
+    check(plain.enableShorts && plain.moneyKeep === 0, "self-test: no arguments should give the defaults")
+    check(!noShorts.enableShorts && noShorts.moneyKeep === 5e9, "self-test: <moneyKeep> <shorts 0> should apply")
   }
 
   // The 4S TIX API is bought by the strategy itself at `buy4sAtNetWorth`, and only then.
