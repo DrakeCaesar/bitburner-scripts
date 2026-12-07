@@ -1,7 +1,7 @@
 import { NS } from "@ns"
 import { buildCombatSkillTrainingTable, prepareCombatSkillTraining } from "./libraries/combatSkillTraining.js"
-import { getPreferredFactionForInfiltrationRep } from "./libraries/factionWork.js"
 import { getSoonestLevelCombatGymSkill, type CombatGymSkill } from "./libraries/gymWorkout.js"
+import { getActiveMegacorp } from "./libraries/megacorpWork.js"
 import { syncTrustedKeyInjection } from "./libraries/infiltration/infiltrationKeyInput.js"
 import { isInfiltrationActive } from "./libraries/infiltration/infiltrationNavigation.js"
 import { runInfiltrationForTarget } from "./libraries/infiltration/infiltrationRun.js"
@@ -26,8 +26,13 @@ import {
   getInfiltrationRewardPerLevel,
   INFILTRATION_TRAVEL_COST,
   isInfiltrationMoneyMode,
+  isInfiltrationReputationMode,
 } from "./libraries/infiltration/infiltrationTargets.js"
-import { getInfiltrationRewardGoal } from "./libraries/infiltration/infiltrationFactionGoals.js"
+import {
+  getInfiltrationRewardGoal,
+  getInfiltrationTradeFaction,
+  isInfiltrationAugmentUnlockPhase,
+} from "./libraries/infiltration/infiltrationFactionGoals.js"
 import {
   collectInfiltrationVictoryReward,
   isInfiltrationVictoryScreen,
@@ -95,6 +100,12 @@ function syncTrainingDom(ns: NS, solver: InfiltrationSolverState, trainingStat: 
   refreshInfiltrationDomWindow(ns, solver)
 }
 
+function getTailTitle(ns: NS): string {
+  if (isInfiltrationMoneyMode(ns)) return "Auto Infiltration (money)"
+  if (isInfiltrationReputationMode(ns)) return "Auto Infiltration (rep)"
+  return "Auto Infiltration"
+}
+
 export async function main(ns: NS): Promise<void> {
   ns.disableLog("sleep")
 
@@ -114,8 +125,7 @@ export async function main(ns: NS): Promise<void> {
     formatTrainingLines: formatCombatSkillTrainingDomLines,
   })
   ns.atExit(() => shutdownInfiltrationSolver(solver))
-  const tailTitle = isInfiltrationMoneyMode(ns) ? "Auto Infiltration (money)" : "Auto Infiltration"
-  openTailLog(ns, tailTitle)
+  openTailLog(ns, getTailTitle(ns))
   const tailLog = createTabbedTailLog(
     [
       { id: TAIL_TAB_TRAINING, label: "Training" },
@@ -126,6 +136,14 @@ export async function main(ns: NS): Promise<void> {
   )
   if (!SOLVE_MINIGAMES) {
     ns.print("Minigame solver disabled; waiting for minigames to fail")
+  }
+  if (isInfiltrationReputationMode(ns)) {
+    const megacorp = getActiveMegacorp(ns)
+    if (megacorp != null && isInfiltrationAugmentUnlockPhase(ns)) {
+      ns.print(`Rep mode: no joined faction has a rep gate left; working ${megacorp} to unlock its faction's augments.`)
+    } else if (getInfiltrationRewardGoal(ns) === "money") {
+      ns.print("Rep mode: no rep sink and no megacorp faction left to unlock; rewards are sold.")
+    }
   }
   const runStats = new InfiltrationRunStatsTracker()
   solver.runStats = runStats
@@ -141,7 +159,7 @@ export async function main(ns: NS): Promise<void> {
       await renderInfiltrationTail(ns, tailLog, solver, trainingStat)
 
       const rewardGoal = getInfiltrationRewardGoal(ns)
-      const grindFaction = rewardGoal === "reputation" ? getPreferredFactionForInfiltrationRep(ns) : null
+      const grindFaction = rewardGoal === "reputation" ? getInfiltrationTradeFaction(ns) : null
       const globalBest = getBestInfiltrationTarget(ns, rewardGoal, undefined, grindFaction)
       const playerCity = ns.getPlayer().city
       const target = getBestInfiltrationTargetForPlayer(ns, rewardGoal, grindFaction)

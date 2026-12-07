@@ -17,6 +17,7 @@ import {
 import { travelToInfiltrationCity } from "./infiltrationTargets.js"
 
 const MODAL_DISMISS_SETTLE_MS = 0
+const TICK_HOOK_MS = 500
 const DEFAULT_STEP_TIMEOUT_MS = 15000
 const DEFAULT_RUN_TIMEOUT_MS = 600000
 
@@ -26,6 +27,8 @@ export interface InfiltrationRunLightOptions {
   stepTimeoutMs?: number
   runTimeoutMs?: number
   solver: InfiltrationSolverState
+  /** Called periodically while the run ticks; use it to refresh a tail window. */
+  onTick?: (ns: NS) => Promise<void>
 }
 
 /** Infiltration run loop without full victory/faction modules (solver handles rewards). */
@@ -37,6 +40,15 @@ export async function runInfiltrationForTargetLight(
   const stepTimeoutMs = options.stepTimeoutMs ?? DEFAULT_STEP_TIMEOUT_MS
   const runTimeoutMs = options.runTimeoutMs ?? DEFAULT_RUN_TIMEOUT_MS
   const solver = options.solver
+  let lastTickHookMs = 0
+
+  async function callTickHook(): Promise<void> {
+    if (!options.onTick) return
+    const now = Date.now()
+    if (now - lastTickHookMs < TICK_HOOK_MS) return
+    lastTickHookMs = now
+    await options.onTick(ns)
+  }
 
   async function finishVictory(): Promise<InfiltrationRunLightOutcome> {
     return "victory"
@@ -104,6 +116,7 @@ export async function runInfiltrationForTargetLight(
     if (solverResult === "victory") {
       return finishVictory()
     }
+    await callTickHook()
     await ns.sleep(getInfiltrationSolverPollMs(solver))
     return null
   }

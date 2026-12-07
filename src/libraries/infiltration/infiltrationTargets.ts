@@ -95,6 +95,15 @@ export function isInfiltrationMoneyMode(ns: NS): boolean {
   return arg === "money" || arg === "cash" || arg === "m"
 }
 
+/**
+ * First script arg: `rep` / `reputation` / `r` forces reputation rewards and targets.
+ * Loses to the money arg when both are given.
+ */
+export function isInfiltrationReputationMode(ns: NS): boolean {
+  const arg = String(ns.args[0] ?? "").toLowerCase()
+  return arg === "rep" || arg === "reputation" || arg === "r"
+}
+
 /** Any script arg `debug` enables verbose victory audit logging (e.g. money shortfall checks). */
 export function isInfiltrationDebugMode(ns: NS): boolean {
   return ns.args.some((arg) => String(arg).toLowerCase() === "debug")

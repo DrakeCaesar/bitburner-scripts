@@ -18,9 +18,12 @@ import {
 import {
   areAllInfiltrationsDoable,
   getInfiltrationVictoryRewardPathsForTarget,
+  isInfiltrationMoneyMode,
+  isInfiltrationReputationMode,
   type InfiltrationVictoryRewardPaths,
 } from "./infiltrationTargets.js"
 import { getTargetFavor } from "../factionWork.js"
+import { isInfiltrationAugmentUnlockPhase } from "./infiltrationFactionGoals.js"
 import type { InfiltrationRewardGoal, InfiltrationTarget } from "./infiltrationTargets.js"
 
 const MAX_CYCLE_SAMPLES = 5
@@ -239,7 +242,9 @@ export function formatCombatSkillTrainingDomLines(
   }
 
   const company = getActiveMegacorp(ns)
-  const megacorpMode = areAllInfiltrationsDoable(ns) && company != null
+  const infiltrationsDoable = areAllInfiltrationsDoable(ns)
+  const augmentUnlock = isInfiltrationAugmentUnlockPhase(ns)
+  const megacorpMode = (infiltrationsDoable || augmentUnlock) && company != null
 
   if (megacorpMode && company) {
     if (ns.getPlayer().skills.charisma < CHARISMA_GRIND_THRESHOLD) {
@@ -258,7 +263,7 @@ export function formatCombatSkillTrainingDomLines(
       const job = describeMegacorpJobName(ns, company)
       lines.push(`Pick: megacorp ${company}${job ? ` ${job}` : ""} (rep grind)`)
     }
-    lines.push("Mode: all infiltrations doable")
+    lines.push(infiltrationsDoable ? "Mode: all infiltrations doable" : "Mode: rep mode, unlocking megacorp factions")
     return lines
   }
 
@@ -304,6 +309,19 @@ function formatInfiltrationVictoryRewardPathLines(
   return lines
 }
 
+/**
+ * Which reward the run is chasing and why. Without this, a `rep` arg that cannot find a rep-gated
+ * faction looks identical to the arg being ignored.
+ */
+export function formatRewardModeLabel(ns: NS, view: InfiltrationRunView): string {
+  if (view.rewardGoal === "reputation") {
+    return view.faction != null ? `reputation → ${view.faction}` : "reputation (no faction)"
+  }
+  if (isInfiltrationMoneyMode(ns)) return "money (money arg)"
+  if (isInfiltrationReputationMode(ns)) return "money (rep arg: no rep sink and no megacorp faction left to unlock)"
+  return "money (automatic plan)"
+}
+
 export function formatInfiltrationRunViewLines(ns: NS, view: InfiltrationRunView | null): string[] {
   if (!view || !view.location) {
     return ["Run: waiting for target..."]
@@ -313,6 +331,7 @@ export function formatInfiltrationRunViewLines(ns: NS, view: InfiltrationRunView
 
   lines.push(`City: ${view.city}`)
   lines.push(`Location: ${view.location}`)
+  lines.push(`Mode: ${formatRewardModeLabel(ns, view)}`)
 
   if (view.rewardPaths) {
     lines.push(...formatInfiltrationVictoryRewardPathLines(ns, view.rewardPaths, view.faction))

@@ -1,18 +1,14 @@
 import type { FactionName, NS } from "@ns"
-import {
-  filterWorkableFactions,
-  getInfiltrationMoneyTier,
-  getInfiltrationPurchaseFactions,
-  getPreferredFactionForInfiltrationRep,
-} from "../factionWork.js"
+import { filterWorkableFactions, getInfiltrationMoneyTier, getInfiltrationPurchaseFactions } from "../factionWork.js"
 import {
   isInfiltrationDebugMode,
   isInfiltrationMoneyMode,
+  isInfiltrationReputationMode,
   getInfiltrationVictoryRewardPaths,
   repFromInfiltrationSellCash,
   type InfiltrationRewardGoal,
 } from "./infiltrationTargets.js"
-import { getInfiltrationRewardGoal } from "./infiltrationFactionGoals.js"
+import { getInfiltrationRewardGoal, getInfiltrationTradeFaction } from "./infiltrationFactionGoals.js"
 import { waitForCityNavigationReady } from "./infiltrationNavigation.js"
 import { domDocument } from "../domAccess.js"
 
@@ -81,6 +77,7 @@ interface VictoryRewardPlan {
 function describeVictorySellReason(ns: NS, rewardGoal: InfiltrationRewardGoal): string {
   if (isInfiltrationMoneyMode(ns)) return "money mode script arg"
   if (rewardGoal === "reputation") return "no faction rep grind target"
+  if (isInfiltrationReputationMode(ns)) return "rep mode: no rep sink and no megacorp faction left to unlock"
   const moneyTier = getInfiltrationMoneyTier(ns, filterWorkableFactions(ns, getInfiltrationPurchaseFactions(ns)))
   if (moneyTier === "pre-favor-aug") return "saving for pre-favor augment"
   if (moneyTier === "post-favor-aug") return "saving for post-favor augment"
@@ -91,7 +88,7 @@ function describeVictorySellReason(ns: NS, rewardGoal: InfiltrationRewardGoal): 
 function resolveVictoryRewardPlan(ns: NS, expected: VictoryScreenRewards): VictoryRewardPlan {
   const rewardGoal = getInfiltrationRewardGoal(ns)
   const grindFaction =
-    rewardGoal === "reputation" && !VICTORY_TEST_CYCLE_FACTIONS ? getPreferredFactionForInfiltrationRep(ns) : null
+    rewardGoal === "reputation" && !VICTORY_TEST_CYCLE_FACTIONS ? getInfiltrationTradeFaction(ns) : null
 
   if (VICTORY_TEST_CYCLE_FACTIONS) {
     const testFaction = getVictoryTestCycleFaction(ns)

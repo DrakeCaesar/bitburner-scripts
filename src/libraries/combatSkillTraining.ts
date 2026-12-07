@@ -18,6 +18,7 @@ import {
 } from "./megacorpWork.js"
 import { travelToInfiltrationCity } from "./infiltration/infiltrationTargets.js"
 import { areAllInfiltrationsDoable, canAffordInfiltrationTravel } from "./infiltration/infiltrationTargets.js"
+import { isInfiltrationAugmentUnlockPhase } from "./infiltration/infiltrationFactionGoals.js"
 import { createTailLog, type ScriptLogBuilder } from "./scriptLogUiLayout.js"
 
 export type CombatSkillTrainingMode = "gym" | "megacorp"
@@ -35,6 +36,11 @@ export interface CombatSkillTrainingPlan {
   field?: JobField
 }
 
+/**
+ * Combat training plan. Megacorp work wins once every infiltration is doable, and also while `rep`
+ * mode has no faction rep sink left — company rep is then the only thing that unlocks new factions
+ * (and therefore augments). Otherwise it is gym exp for the soonest level-up.
+ */
 export function getCombatSkillTrainingPlan(ns: NS, skill: CombatGymSkill): CombatSkillTrainingPlan {
   const focus = ns.singularity.isFocused()
   const gymExpPerSecond = combatGymExpPerSecond(ns, skill, focus) ?? 0
@@ -43,7 +49,9 @@ export function getCombatSkillTrainingPlan(ns: NS, skill: CombatGymSkill): Comba
   const megacorpGymBaseline = megacorp?.gymBaseline ?? null
   const activeCompany = getActiveMegacorp(ns)
 
-  if (areAllInfiltrationsDoable(ns) && activeCompany != null) {
+  const hasMegacorpWork = areAllInfiltrationsDoable(ns) || isInfiltrationAugmentUnlockPhase(ns)
+
+  if (hasMegacorpWork && activeCompany != null) {
     return {
       skill,
       mode: "megacorp",
@@ -132,7 +140,10 @@ export async function prepareCombatSkillTraining(ns: NS, skill: CombatGymSkill):
         result.position != null && result.company != null
           ? `${result.company} ${result.position}`
           : (result.company ?? "megacorp")
-      ns.print(`Megacorp (all infiltrations doable): ${jobLabel} — ${result.message}`)
+      const reason = areAllInfiltrationsDoable(ns)
+        ? "all infiltrations doable"
+        : "rep mode: unlocking megacorp factions"
+      ns.print(`Megacorp (${reason}): ${jobLabel} — ${result.message}`)
       return
     }
     ns.print(`Megacorp work failed: ${result.message}; falling back to gym`)
