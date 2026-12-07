@@ -45,6 +45,16 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
   const counts = {}
   const busy = new Map()
   const workerMs = {}
+  const workerDetails = []
+  const adjacentBusyMs = {}
+  const wallMs = {
+    discovery: 0,
+    mazeActive: 0,
+    noNeighbor: 0,
+    neighborWaiting: 0,
+    neighborsBusy: 0,
+    neighborBetween: 0,
+  }
   const milestones = {}
   const churn = { cycles: 0, restarts: 0, shutdowns: 0, lostWorkers: 0 }
   let now = 0,
@@ -105,12 +115,63 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
   const commandPort = (p) => p >= PORT_POOL_START && (p - PORT_POOL_START) % 2 === 0
   const action = (cmd) =>
     cmd.priority ? `reallocP${cmd.priority}` : cmd.type === "auth" && cmd.target === LAB ? "mazeMove" : cmd.type
+  // Charge [now, next) to the observed state before executing the event at next.
+  function account(dt) {
+    if (!dt) return
+    let activeMaze = false,
+      adjacent = false,
+      waiting = false,
+      between = false
+    for (const job of jobs.values()) {
+      if (!job.metrics) continue
+      const m = job.metrics
+      const task = busy.get(job.port)
+      m.liveMs += dt
+      if (task) m.actions[task.kind] = (m.actions[task.kind] ?? 0) + dt
+      else if (job.waiting) m.waitMs += dt
+      else m.betweenMs += dt
+      if (task?.lab) activeMaze = true
+      if (
+        milestones.labDiscovered != null &&
+        (job.host === LAB || game.server(job.host).serversOnNetwork.includes(LAB))
+      ) {
+        adjacent = true
+        if (!task && job.waiting) waiting = true
+        if (!task && !job.waiting) between = true
+      }
+    }
+    const phase =
+      milestones.labDiscovered == null
+        ? "discovery"
+        : activeMaze
+          ? "mazeActive"
+          : !adjacent
+            ? "noNeighbor"
+            : waiting
+              ? "neighborWaiting"
+              : between
+                ? "neighborBetween"
+                : "neighborsBusy"
+    wallMs[phase] += dt
+    if (phase === "neighborsBusy") {
+      for (const job of jobs.values()) {
+        if (!job.metrics || (job.host !== LAB && !game.server(job.host).serversOnNetwork.includes(LAB))) continue
+        const { kind } = busy.get(job.port)
+        adjacentBusyMs[kind] = (adjacentBusyMs[kind] ?? 0) + dt
+      }
+    }
+  }
   const port = {
     clear: (p) => new game.PortHandle(p).clear(),
     peek: (p) => new game.PortHandle(p).peek(),
     read(p) {
       const raw = new game.PortHandle(p).read()
-      if (raw !== "NULL PORT DATA" && commandPort(p)) busy.set(p, { kind: action(JSON.parse(raw)), start: now })
+      if (raw !== "NULL PORT DATA" && commandPort(p)) {
+        const cmd = JSON.parse(raw)
+        const lab = cmd.target === LAB && ["auth", "labreport", "labradar"].includes(cmd.type)
+        if (lab) milestones.firstLabCommand ??= now
+        busy.set(p, { kind: action(cmd), start: now, lab })
+      }
       return raw
     },
     nextWrite: (p) => new game.PortHandle(p).nextWrite(),
@@ -160,8 +221,11 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
       )
         return 0
       const child = ++nextPid
-      jobs.set(child, { host: target, file, args, port: args[1] })
+      const job = { host: target, file, args, port: args[1], waiting: false }
+      jobs.set(child, job)
       if (file === WORKER_SCRIPT) {
+        job.metrics = { pid: child, host: target, liveMs: 0, waitMs: 0, betweenMs: 0, actions: {} }
+        workerDetails.push(job.metrics)
         workers++
         const depth = game.server(target).depth
         milestones[`depth${depth}`] ??= now
@@ -181,12 +245,16 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
     return {
       port: {
         ...port,
-        nextWrite: (p) =>
-          new Promise((resolve) =>
+        nextWrite: (p) => {
+          const job = jobs.get(pid)
+          if (job?.metrics && p === job.port) job.waiting = true
+          return new Promise((resolve) =>
             port.nextWrite(p).then(() => {
+              if (job?.metrics && p === job.port) job.waiting = false
               if (alive(pid)) resolve()
             })
-          ),
+          )
+        },
       },
       pid,
       args,
@@ -237,6 +305,11 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
       seed,
       status,
       elapsedMs: now,
+      analysis: {
+        wallMs: { ...wallMs },
+        adjacentBusyMs: { ...adjacentBusyMs },
+        workers: workerDetails.map((m) => ({ ...m, actions: { ...m.actions } })),
+      },
       workers,
       discovered,
       milestones: { ...milestones },
@@ -303,7 +376,9 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
         return result
       }
       if (!events.length) throw Error("Simulation deadlock: no scheduled events")
-      now = Math.min(limitMs, ...events.map((e) => e.time))
+      const next = Math.min(limitMs, ...events.map((e) => e.time))
+      account(next - now)
+      now = next
       // FIFO even for simultaneous events: drain one script's microtasks before
       // waking the next script, independent of the host engine's Promise ordering.
       const index = events.findIndex((e) => e.time === now)

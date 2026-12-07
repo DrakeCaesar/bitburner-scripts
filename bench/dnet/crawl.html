@@ -58,6 +58,82 @@
       <p>BitNode 15 · normal labyrinth · upstream game engine · 10 simulated minute limit. A timeout is not a solve.</p>
       <p id="status" role="status">Ready</p>
       <section id="comparison" aria-label="Baseline comparison"></section>
+      <section id="analysis" hidden>
+        <h2>Where did the time go?</h2>
+        <label
+          >Inspect
+          <select aria-label="Analysis runs"></select
+        ></label>
+        <p data-part="summary"></p>
+        <div class="chart-cards">
+          <div>
+            <h3>Elapsed time</h3>
+            <p>
+              Each instant counts once. After discovery, a maze move, report or radar in flight takes precedence.
+              Adjacency is the actual game link, not proof of a session or a legal move.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Observed state</th>
+                  <th>s/run</th>
+                  <th colspan="2">Share</th>
+                </tr>
+              </thead>
+              <tbody data-part="clock"></tbody>
+            </table>
+          </div>
+          <div>
+            <h3>Worker time</h3>
+            <p>
+              Each live crawl worker counts separately. Awaiting means blocked on its command port. Startup and time
+              outside a command or port wait are separate.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Activity</th>
+                  <th>Worker-s/run</th>
+                  <th colspan="2">Share</th>
+                </tr>
+              </thead>
+              <tbody data-part="work"></tbody>
+            </table>
+          </div>
+        </div>
+        <div data-part="blockerSection" hidden>
+          <h3>What occupied the labyrinth neighbors?</h3>
+          <p>
+            Only intervals after discovery with no maze command in flight and every adjacent worker on another command.
+            Concurrent workers count separately; these are not seconds that a different policy would necessarily save.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Activity</th>
+                <th>Adjacent worker-s/run</th>
+                <th colspan="2">Share</th>
+              </tr>
+            </thead>
+            <tbody data-part="blockers"></tbody>
+          </table>
+        </div>
+        <div data-part="detail" hidden>
+          <h3>Workers on this seed</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Host (PID)</th>
+                <th>Live s</th>
+                <th>Awaiting s</th>
+                <th>Between s</th>
+                <th>Time on commands</th>
+              </tr>
+            </thead>
+            <tbody data-part="workers"></tbody>
+          </table>
+        </div>
+      </section>
       <section id="replay">
         <pre id="grid" aria-label="Network by depth"></pre>
         <p>W worker · S stasis worker · + solved node · . unexplored or unsolved node</p>
@@ -78,7 +154,9 @@
     <script type="module">
       import baseline from "./crawlBaseline.json"
       import { drawComparison } from "./crawlCharts.mjs"
+      import { createAnalysis } from "./crawlAnalysis.mjs"
       const el = (id) => document.getElementById(id)
+      const updateAnalysis = createAnalysis(el("analysis"))
       const pool = new Set()
       let report
       const makeWorker = () => new Worker(new URL("./crawlWorker.mjs", import.meta.url), { type: "module" })
@@ -117,6 +195,7 @@
           errors = 0
         const update = () => {
           drawComparison(el("comparison"), results)
+          updateAnalysis(results)
           el("status").textContent =
             `${results.length}/${count} seeds finished · ${threads} workers · ${solved} solved · ${timeout} timed out · ${errors} errors`
         }
@@ -171,6 +250,7 @@
           return
         }
         report = undefined
+        updateAnalysis([])
         el("comparison").replaceChildren()
         el("download").disabled = true
         el("replay").hidden = isBatch
@@ -195,6 +275,7 @@
               ? data.message
               : `${data.status}: ${(data.elapsedMs / 1000).toFixed(3)} simulated seconds`
           if (data.status !== "error") {
+            updateAnalysis([data])
             const ref = baseline.find(
               (r) =>
                 r.seed === data.seed &&
