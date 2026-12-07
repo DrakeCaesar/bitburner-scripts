@@ -40,6 +40,9 @@ export type InfiltrationRunViewLinesFn = (ns: NS) => string[] | undefined
 export type InfiltrationVictoryRewardFn = (ns: NS) => Promise<InfiltrationVictoryRewardResult>
 export type InfiltrationVictoryScreenFn = () => boolean
 
+/** Floor for the solver tick interval — one frame, so a key burst cannot starve rendering. */
+const MIN_SOLVER_POLL_MS = 16
+
 export type InfiltrationSolverTickResult = "continue" | "cancelled" | "failed" | "victory"
 
 interface SolveSession {
@@ -68,6 +71,8 @@ export interface InfiltrationSolverState {
   wasActive: boolean
   /** Consecutive ticks with infiltration UI inactive after a prior active tick. */
   inactiveStreak: number
+  /** Pending keys, but no key path (stage handler) is reachable: poll slowly instead of spinning. */
+  keyInputStalled: boolean
   victoryHandled: boolean
   runStats: InfiltrationRunStatsTracker | null
   trainingSkill: CombatGymSkill | null
@@ -192,6 +197,7 @@ export function setupInfiltrationSolver(ns: NS, options: InfiltrationSolverOptio
     session: null,
     wasActive: false,
     inactiveStreak: 0,
+    keyInputStalled: false,
     victoryHandled: false,
     runStats: null,
     trainingSkill: null,
@@ -217,6 +223,7 @@ function resetSolverAfterRunFailure(state: InfiltrationSolverState): void {
   state.session = null
   state.wasActive = false
   state.inactiveStreak = 0
+  state.keyInputStalled = false
   restoreDocumentKeyboard()
 }
 
@@ -328,14 +335,23 @@ export async function tickInfiltrationSolver(
     state.session.nextKeyIndex < state.session.pendingKeys.length
   ) {
     if (!isInfiltrationKeyInputReady()) {
+      // Without a key path the keys never advance. Spinning at a 0 ms poll here is what makes the
+      // game unresponsive, so flag the stall (the poll then backs off) and keep re-checking.
+      state.keyInputStalled = true
       syncTrustedKeyInjection()
       return "continue"
     }
+    state.keyInputStalled = false
 
     const key = state.session.pendingKeys[state.session.nextKeyIndex]
     if (pressInfiltrationKey(key)) {
       state.session.sentKeys.push(key)
       state.session.nextKeyIndex++
+      state.keyInputStalled = false
+    } else {
+      // The key path exists but the dispatch did not land: back the poll off instead of retrying
+      // in a hot loop.
+      state.keyInputStalled = true
     }
 
     if (state.dom) {
@@ -357,5 +373,7 @@ export async function tickInfiltrationSolver(
 export function getInfiltrationSolverPollMs(state: InfiltrationSolverState): number {
   if (!state.session) return 100
   if (state.session.nextKeyIndex >= state.session.pendingKeys.length) return 100
-  return INFILTRATION_KEY_DELAY_MS
+  // A 0 ms poll starves the game's frame loop; even between keys, leave the page a frame.
+  if (state.keyInputStalled) return 100
+  return Math.max(MIN_SOLVER_POLL_MS, INFILTRATION_KEY_DELAY_MS)
 }

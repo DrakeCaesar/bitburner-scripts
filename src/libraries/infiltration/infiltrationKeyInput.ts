@@ -459,7 +459,9 @@ function ensureKeydownRemoveEventListenerPatch(): void {
     return
   }
 
-  doc._removeEventListener = doc.removeEventListener.bind(doc)
+  // Capture the native method, never `doc.removeEventListener`: a stale patch left by an earlier
+  // script instance would otherwise be captured and call itself forever.
+  doc._removeEventListener = EventTarget.prototype.removeEventListener.bind(doc)
 
   doc.removeEventListener = function (
     type: string,
@@ -492,13 +494,22 @@ export function enableTrustedKeyInjection(): void {
   const doc = domDocument() as DocumentWithKeyWrap
   ensureKeydownRemoveEventListenerPatch()
 
-  if (doc._addEventListener) {
+  const docRecord = doc as unknown as Record<string, unknown>
+  // Already patched (by this instance, or by one that is still shutting down): nothing to install.
+  if (
+    doc._addEventListener &&
+    Object.hasOwn(docRecord, "addEventListener") &&
+    Object.hasOwn(docRecord, "dispatchEvent")
+  ) {
+    trustedKeyInjectionEnabled = true
     return
   }
 
   trustedKeyInjectionEnabled = true
-  doc._addEventListener = doc.addEventListener.bind(doc)
-  doc._dispatchEvent = doc.dispatchEvent.bind(doc)
+  // Native methods, not whatever is currently installed: an earlier instance's patch (a script can
+  // be stopped and started again mid-run) would capture itself and recurse until the stack blows.
+  doc._addEventListener = EventTarget.prototype.addEventListener.bind(doc)
+  doc._dispatchEvent = EventTarget.prototype.dispatchEvent.bind(doc)
 
   doc.dispatchEvent = function (event: Event): boolean {
     if (event instanceof KeyboardEvent && !event.isTrusted) {
@@ -538,15 +549,13 @@ export function disableTrustedKeyInjection(): void {
   trustedKeyInjectionEnabled = false
 
   const doc = domDocument() as DocumentWithKeyWrap
-  if (doc._addEventListener) {
-    doc.addEventListener = doc._addEventListener
-    delete doc._addEventListener
-  }
-
-  if (doc._dispatchEvent) {
-    doc.dispatchEvent = doc._dispatchEvent
-    delete doc._dispatchEvent
-  }
+  const docRecord = doc as unknown as Record<string, unknown>
+  delete docRecord._addEventListener
+  delete docRecord._dispatchEvent
+  // The shims are own properties, so deleting them restores the native EventTarget methods through
+  // the prototype chain — even if an earlier script instance left one behind.
+  delete docRecord.addEventListener
+  delete docRecord.dispatchEvent
 }
 
 /** Force-restore document keyboard handling after script exit or kill. */

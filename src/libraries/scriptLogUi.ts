@@ -42,6 +42,12 @@ export interface TableLayout {
   tailTabbed?: boolean
   /** Active tab id for per-tab scroll restore in tabbed tails. */
   tailActiveTabId?: string
+  /**
+   * Keep this tail on screen while the game hides every log window — `Page.Infiltration`,
+   * `Page.BitVerse`, `Page.Recovery` and the Bladeburner cinematic. Defaults to true; set false to
+   * let the game hide it like any other log box.
+   */
+  keepTailVisible?: boolean
   sectionGapPx: number
 }
 
@@ -522,6 +528,20 @@ function setStyleIfChanged(
   }
 }
 
+/**
+ * The game hides every log window on its "hidden" pages (`Page.Infiltration`, `Page.BitVerse`,
+ * `Page.Recovery`, the Bladeburner cinematic) by putting `display: none` on the window root's CSS
+ * class, so an inline `display: flex` keeps this tail on screen while the other log boxes stay
+ * hidden. Infiltration is the reason: the automation owns the main page for the whole run, and the
+ * only thing left to watch is a tail window.
+ */
+function keepTailWindowVisible(pid: number, layout: TableLayout): void {
+  if (layout.keepTailVisible === false) return
+  const root = findTailDomRoots(pid)?.draggable
+  if (!root) return
+  setStyleIfChanged(root, "display", "flex")
+}
+
 /** Enforce tabbed chrome in the live tail DOM (tab switch resize without full re-render). */
 function applyTabbedTailChrome(pid: number, layout: TableLayout): void {
   if (layout.tailTabbed !== true || layout.tailViewportMaxHeightPx == null) return
@@ -578,6 +598,7 @@ function applyDomTailWindowSize(pid: number, layout: TableLayout): void {
   resizable.style.height = `${next.height}px`
   lastTailSizeByPid.set(pid, next)
   applyTabbedTailChrome(pid, renderLayout)
+  keepTailWindowVisible(pid, renderLayout)
 }
 
 function syncTabbedTailLayoutDom(pid: number, layout: TableLayout): void {
@@ -773,7 +794,9 @@ function isScriptDeathError(error: unknown): boolean {
 }
 
 export function applyTailSize(ns: NS, layout?: Partial<TableLayout>): void {
-  syncTailSize(ns, layoutForTailRender(mergeLayout(layout)))
+  const renderLayout = layoutForTailRender(mergeLayout(layout))
+  syncTailSize(ns, renderLayout)
+  keepTailWindowVisible(ns.pid, renderLayout)
 }
 
 export interface CellStyleState {
@@ -2633,6 +2656,7 @@ export async function renderScriptLog(
   ns.printRaw(buildViewportShell(content, renderLayout))
   ns.ui.renderTail()
   syncTailSize(ns, renderLayout)
+  keepTailWindowVisible(pid, renderLayout)
   const chromeStart = tailPerfEnabled() && renderLayout.tailTabbed ? performance.now() : 0
   if (renderLayout.tailTabbed) {
     const applyChrome = (): void => applyTabbedTailChrome(pid, renderLayout)

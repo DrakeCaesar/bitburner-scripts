@@ -59,8 +59,7 @@ import {
   waitForTick,
   type SeedClock,
 } from "./libraries/ipvgo/seedTiming.js"
-import { isInfiltrationUiBlockingNavigation } from "./libraries/infiltration/infiltrationNavigation.js"
-import { createAdaptiveTailLog, createTailLog, openTailLog } from "./libraries/scriptLogUiLayout.js"
+import { createTailLog, openTailLog } from "./libraries/scriptLogUiLayout.js"
 
 const DEFAULT_BOARD_SIZE: IpvgoBoardSize = 7
 const DEFAULT_OPPONENT: GoOpponent = "Netburners"
@@ -462,7 +461,6 @@ async function stopOnParityError(
   ns: NS,
   snapshot: ReturnType<typeof createIpvgoSnapshot>,
   tailLog: ReturnType<typeof createTailLog>,
-  adaptiveLog: ReturnType<typeof createAdaptiveTailLog>,
   message: string
 ): Promise<void> {
   const line = `PARITY ERROR: ${message}`
@@ -474,7 +472,7 @@ async function stopOnParityError(
     /* toast is not available everywhere */
   }
   const next = { ...syncGameState(ns, snapshot), phase: "Parity error", thinking: false }
-  await renderIpvgoDashboard(ns, tailLog, next, adaptiveLog)
+  await renderIpvgoDashboard(ns, tailLog, next)
 }
 
 type InProgressGame = { opponent: GoOpponent; boardSize: IpvgoBoardSize; moveNumber: number }
@@ -587,13 +585,10 @@ export async function main(ns: NS): Promise<void> {
   let activeOpponent = inProgress?.opponent ?? lockedOpponent ?? DEFAULT_OPPONENT
   let activeBoardSize = inProgress?.boardSize ?? boardSize
 
-  const adaptiveLog = createAdaptiveTailLog(createTailLog(), {
-    windowId: "ipvgo-script-log",
-    title: "IPvGO Bot",
-    shouldUseFloating: isInfiltrationUiBlockingNavigation,
-  })
-  const tailLog = adaptiveLog.log
-  ns.atExit(() => adaptiveLog.dispose())
+  // A tail stays on screen through infiltration now (scriptLogUi pins it), so this is a plain tail.
+  // The adaptive floating sink in scriptLogUiAdaptive.ts is kept for anything that still needs to
+  // swap in its own window where the game hides the real one, but nothing here uses it.
+  const tailLog = createTailLog()
 
   if (!inProgress) {
     const autoSetup = buildAutoSetup(
@@ -620,16 +615,16 @@ export async function main(ns: NS): Promise<void> {
     factionConfig,
     lockedOpponent
   )
-  await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+  await renderIpvgoDashboard(ns, tailLog, snapshot)
 
   if (!(await isIpvgoEngineAvailable())) {
     snapshot = { ...snapshot, phase: "Error: exploiter engine unavailable" }
-    await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+    await renderIpvgoDashboard(ns, tailLog, snapshot)
     return
   }
 
   snapshot = { ...snapshot, phase: "Ready" }
-  await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+  await renderIpvgoDashboard(ns, tailLog, snapshot)
 
   let moveNumber = inProgress?.moveNumber ?? 0
   let gamesPlayed = 0
@@ -641,7 +636,7 @@ export async function main(ns: NS): Promise<void> {
         if (lockedOpponent && immediate.opponent !== lockedOpponent) {
           ns.print(`Faction locked to ${lockedOpponent}; ignoring selection of ${immediate.opponent}.`)
           snapshot = { ...syncDeferredSetupSnapshot(snapshot), phase: `Faction locked to ${lockedOpponent}` }
-          await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+          await renderIpvgoDashboard(ns, tailLog, snapshot)
           continue
         }
         const setupApplied = applyIpvgoSetupChange(ns, snapshot, immediate, { forceReset: true })
@@ -649,7 +644,7 @@ export async function main(ns: NS): Promise<void> {
         activeOpponent = snapshot.opponent
         activeBoardSize = snapshot.boardSize as IpvgoBoardSize
         moveNumber = snapshot.moveNumber
-        await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+        await renderIpvgoDashboard(ns, tailLog, snapshot)
         continue
       }
 
@@ -658,7 +653,7 @@ export async function main(ns: NS): Promise<void> {
         factionConfig = toggleFactionEnabled(factionConfig, enabledToggle)
         saveFactionConfig(ns, factionConfig)
         snapshot = withFactionConfig(ns, snapshot, factionConfig, lockedOpponent)
-        await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+        await renderIpvgoDashboard(ns, tailLog, snapshot)
         continue
       }
 
@@ -668,14 +663,14 @@ export async function main(ns: NS): Promise<void> {
         ns.print(`Faction locked to ${lockedOpponent}; ignoring selection of ${queuedSetup.opponent}.`)
         consumeDeferUiWake()
         snapshot = { ...syncDeferredSetupSnapshot(snapshot), phase: `Faction locked to ${lockedOpponent}` }
-        await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+        await renderIpvgoDashboard(ns, tailLog, snapshot)
         continue
       }
       const syncedDeferred = syncDeferredSetupSnapshot(snapshot)
       if (syncedDeferred !== snapshot) {
         consumeDeferUiWake()
         snapshot = syncedDeferred
-        await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+        await renderIpvgoDashboard(ns, tailLog, snapshot)
         continue
       }
       consumeDeferUiWake()
@@ -713,7 +708,7 @@ export async function main(ns: NS): Promise<void> {
           sims: 0,
           deferredSetup: undefined,
         }
-        await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+        await renderIpvgoDashboard(ns, tailLog, snapshot)
         await sleepUntilIpvgoSetupChange(ns, LOOP_SLEEP_MS)
         continue
       }
@@ -728,7 +723,7 @@ export async function main(ns: NS): Promise<void> {
           moveNumber,
           phase: `Synced ${activeOpponent} ${activeBoardSize}x${activeBoardSize}`,
         }
-        await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+        await renderIpvgoDashboard(ns, tailLog, snapshot)
         continue
       }
 
@@ -740,14 +735,14 @@ export async function main(ns: NS): Promise<void> {
           thinking: false,
           validMoves: undefined,
         }
-        await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+        await renderIpvgoDashboard(ns, tailLog, snapshot)
 
         const oppStarted = performance.now()
         const waitResult = await ns.go.opponentNextTurn(false)
         const oppMs = performance.now() - oppStarted
         if (waitResult.type === "gameOver") {
           snapshot = logGameEnd(ns, snapshot, activeOpponent)
-          await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+          await renderIpvgoDashboard(ns, tailLog, snapshot)
           await sleepUntilIpvgoSetupChange(ns, 500)
           continue
         }
@@ -759,7 +754,7 @@ export async function main(ns: NS): Promise<void> {
           waitResult.type === "pass" ? { type: "pass" } : { type: "move", x: waitResult.x ?? -1, y: waitResult.y ?? -1 }
         )
         if (parity) {
-          await stopOnParityError(ns, snapshot, tailLog, adaptiveLog, parity)
+          await stopOnParityError(ns, snapshot, tailLog, parity)
           return
         }
         snapshot = recordOpponentMove(snapshot, moveNumber, opponentMove, oppMs)
@@ -770,7 +765,7 @@ export async function main(ns: NS): Promise<void> {
           moveNumber,
           validMoves: undefined,
         }
-        await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+        await renderIpvgoDashboard(ns, tailLog, snapshot)
         await sleepUntilIpvgoSetupChange(ns, LOOP_SLEEP_MS)
         continue
       }
@@ -793,14 +788,14 @@ export async function main(ns: NS): Promise<void> {
           phase: "Passing",
           thinking: false,
         }
-        await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+        await renderIpvgoDashboard(ns, tailLog, snapshot)
 
         const passResult = await ns.go.passTurn()
         if (passResult.type === "gameOver") {
           snapshot = logGameEnd(ns, snapshot, activeOpponent)
         }
         snapshot = syncGameState(ns, snapshot)
-        await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+        await renderIpvgoDashboard(ns, tailLog, snapshot)
         await sleepUntilIpvgoSetupChange(ns, LOOP_SLEEP_MS)
         continue
       }
@@ -818,7 +813,7 @@ export async function main(ns: NS): Promise<void> {
         thinkMs: 0,
         sims: 0,
       }
-      await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+      await renderIpvgoDashboard(ns, tailLog, snapshot)
 
       // The cheat API needs Source-File 14.2, so the engine is only told to value cheats when
       // the game will actually let us play one.
@@ -834,7 +829,7 @@ export async function main(ns: NS): Promise<void> {
           thinking: false,
           phase: "Setup changed",
         }
-        await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+        await renderIpvgoDashboard(ns, tailLog, snapshot)
         continue gameLoop
       }
       const thinkMs = performance.now() - started
@@ -851,7 +846,7 @@ export async function main(ns: NS): Promise<void> {
           phase: `Cheat ${CHEAT_KIND_NAMES[proposal.kind] ?? proposal.kind}`,
           thinking: false,
         }
-        await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+        await renderIpvgoDashboard(ns, tailLog, snapshot)
 
         ns.go.analysis.highlightPoint(proposal.x1, proposal.y1, "hack", "cheat")
         if (proposal.kind === 2) {
@@ -881,7 +876,7 @@ export async function main(ns: NS): Promise<void> {
             : null
           const cheatParity = cheatParityMove ? await checkWhiteReplyParity(ns, snapshot, cheatParityMove) : null
           if (cheatParity) {
-            await stopOnParityError(ns, snapshot, tailLog, adaptiveLog, cheatParity)
+            await stopOnParityError(ns, snapshot, tailLog, cheatParity)
             return
           }
 
@@ -894,7 +889,7 @@ export async function main(ns: NS): Promise<void> {
               undefined,
               play.outcome === "ejected" ? false : undefined
             )
-            await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+            await renderIpvgoDashboard(ns, tailLog, snapshot)
             await sleepUntilIpvgoSetupChange(ns, 500)
             continue
           }
@@ -921,7 +916,7 @@ export async function main(ns: NS): Promise<void> {
             thinking: false,
             phase: play.outcome === "succeeded" ? "Cheat succeeded" : "Cheat failed",
           }
-          await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+          await renderIpvgoDashboard(ns, tailLog, snapshot)
           await sleepUntilIpvgoSetupChange(ns, LOOP_SLEEP_MS)
           continue
         }
@@ -950,7 +945,7 @@ export async function main(ns: NS): Promise<void> {
         sims,
         thinking: false,
       }
-      await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+      await renderIpvgoDashboard(ns, tailLog, snapshot)
 
       if (move.type === "move") {
         // The game takes a while to answer; let the engine use that time.
@@ -991,7 +986,7 @@ export async function main(ns: NS): Promise<void> {
       }
       const opponentParity = await checkWhiteReplyParity(ns, snapshot, whitePlayed)
       if (opponentParity) {
-        await stopOnParityError(ns, snapshot, tailLog, adaptiveLog, opponentParity)
+        await stopOnParityError(ns, snapshot, tailLog, opponentParity)
         return
       }
 
@@ -1004,7 +999,7 @@ export async function main(ns: NS): Promise<void> {
           sims,
           thinking: false,
         }
-        await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+        await renderIpvgoDashboard(ns, tailLog, snapshot)
         await sleepUntilIpvgoSetupChange(ns, 500)
         continue
       }
@@ -1033,12 +1028,12 @@ export async function main(ns: NS): Promise<void> {
             ? `Our move played (White predicted ${seedStats.hits}/${seedStats.predicted})`
             : "Our move played",
       }
-      await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+      await renderIpvgoDashboard(ns, tailLog, snapshot)
       await sleepUntilIpvgoSetupChange(ns, LOOP_SLEEP_MS)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       snapshot = { ...syncGameState(ns, snapshot), phase: `Error: ${message}`, thinking: false }
-      await renderIpvgoDashboard(ns, tailLog, snapshot, adaptiveLog)
+      await renderIpvgoDashboard(ns, tailLog, snapshot)
       await sleepUntilIpvgoSetupChange(ns, 1000)
     }
   }

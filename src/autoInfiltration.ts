@@ -83,7 +83,10 @@ export async function main(ns: NS): Promise<void> {
     formatTrainingLines: formatCombatSkillTrainingDomLines,
   })
   ns.atExit(() => shutdownInfiltrationSolver(solver))
-  openTailLog(ns, isInfiltrationMoneyMode(ns) ? "Auto Infiltration (money)" : "Auto Infiltration")
+  // Restarting this script while an infiltration is running freezes the game with the window
+  // pinned visible, so this tail opts out until that is understood (see docs/AGENTS.md).
+  const tailTitle = isInfiltrationMoneyMode(ns) ? "Auto Infiltration (money)" : "Auto Infiltration"
+  openTailLog(ns, tailTitle, { keepTailVisible: false })
   if (!SOLVE_MINIGAMES) {
     ns.print("Minigame solver disabled; waiting for minigames to fail")
   }
