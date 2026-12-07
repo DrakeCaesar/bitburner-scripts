@@ -11,7 +11,7 @@
  * Protocol: `{ id, job }` in -> `{ id, progress }` while running -> `{ id, band }` (or `{ id, error }`).
  * The job carries everything a run needs, so the worker holds no state between jobs.
  */
-import { mergeStockTraderConfig } from "./config.js"
+import { mergeStockTraderConfigs } from "./config.js"
 import { STOCK_SERVERS } from "./influence.js"
 import { StockMarketSim, createNsStub, randomSeeds } from "./marketModel.js"
 import type { SimBand, SimJob } from "./simTypes.js"
@@ -53,7 +53,7 @@ function runOne(job: SimJob, seed: number, sampleEvery: number, ticks: number): 
     ownedSf8: job.ownedSf8,
     marketData: job.marketData,
   })
-  const config = mergeStockTraderConfig(job.config)
+  const config = mergeStockTraderConfigs(job.config)
   const state = createStockTraderState()
   const samples: number[] = [job.capital]
   // Mirrors bench/stock/stockBenchCore.ts runScenario: one price update, then a tick per update.

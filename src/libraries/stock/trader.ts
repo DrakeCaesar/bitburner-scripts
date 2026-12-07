@@ -25,9 +25,10 @@
 
 import { NS } from "@ns"
 import {
-  DEFAULT_STOCK_TRADER_CONFIG,
-  mergeStockTraderConfig,
+  DEFAULT_STOCK_TRADER_CONFIGS,
+  mergeStockTraderConfigs,
   type StockTraderConfig,
+  type StockTraderConfigsInput,
 } from "@/libraries/stock/config.js"
 import { createBlindCycleState, observeBlindCycle, type BlindCycleState } from "@/libraries/stock/blindCycle.js"
 import { POS_LONG, POS_SHORT, liquidateAllPositions, sell } from "@/libraries/stock/positions.js"
@@ -194,14 +195,22 @@ export interface ResolvedStockThresholds {
   fromPrices: boolean
 }
 
-export function resolveStockThresholds(ns: NS, config: StockTraderConfig): ResolvedStockThresholds {
-  const cfg = mergeStockTraderConfig(config)
-  const fromPrices = !hasMarketData(ns)
+/**
+ * The set of settings for the data the player has right now: `with4S` once the 4S TIX API is owned,
+ * `no4S` until then. Read every update, so buying 4S mid-run switches sets on the next decision.
+ */
+export function activeStockConfig(ns: NS, configs: StockTraderConfigsInput): StockTraderConfig {
+  const merged = mergeStockTraderConfigs(configs)
+  return hasMarketData(ns) ? merged.with4S : merged.no4S
+}
+
+/** The thresholds in force for an already-chosen set (see activeStockConfig). */
+export function resolveStockThresholds(ns: NS, cfg: StockTraderConfig): ResolvedStockThresholds {
   return {
-    entryEdge: fromPrices ? cfg.no4sEntryEdge : cfg.entryEdge,
+    entryEdge: cfg.entryEdge,
     exitEdge: cfg.exitEdge,
-    rotationCostFactor: fromPrices ? cfg.no4sRotationCostFactor : cfg.rotationCostFactor,
-    fromPrices,
+    rotationCostFactor: cfg.rotationCostFactor,
+    fromPrices: !hasMarketData(ns),
   }
 }
 
@@ -400,8 +409,8 @@ export function canUseStockShorts(ns: NS): boolean {
   return (reset.ownedSF.get(8) ?? 0) >= 2
 }
 
-export function shortsActive(ns: NS, config: StockTraderConfig): boolean {
-  return mergeStockTraderConfig(config).enableShorts && canUseStockShorts(ns)
+export function shortsActive(ns: NS, cfg: StockTraderConfig): boolean {
+  return cfg.enableShorts && canUseStockShorts(ns)
 }
 
 /** Cash kept back: the larger of the absolute floor and the share of net worth. */
@@ -409,8 +418,8 @@ export function cashReserve(config: StockTraderConfig, netWorth: number): number
   return Math.max(config.moneyKeep, config.reserveFraction * netWorth)
 }
 
-export function buildConfigSummary(ns: NS, config: StockTraderConfig): string {
-  const cfg = mergeStockTraderConfig(config)
+export function buildConfigSummary(ns: NS, configs: StockTraderConfigsInput): string {
+  const cfg = activeStockConfig(ns, configs)
   let shortLabel: string
   if (!cfg.enableShorts) {
     shortLabel = "off"
@@ -436,13 +445,13 @@ export function buildConfigSummary(ns: NS, config: StockTraderConfig): string {
 
 export function collectTraderSnapshot(
   ns: NS,
-  config: StockTraderConfig,
+  configs: StockTraderConfigsInput,
   sessionStartNetWorth: number,
   tickCount: number,
   lastTickActions: string[],
   state: StockTraderState = createStockTraderState()
 ): StockTraderSnapshot {
-  const cfg = mergeStockTraderConfig(config)
+  const cfg = activeStockConfig(ns, configs)
   const allowShorts = shortsActive(ns, cfg)
   const symbolNames = ns.stock.getSymbols()
   const homeCash = ns.getServerMoneyAvailable("home")
@@ -466,7 +475,7 @@ export function collectTraderSnapshot(
     commission: ns.stock.getConstants().StockMarketCommission,
     tickCount,
     lastTickActions,
-    configSummary: buildConfigSummary(ns, cfg),
+    configSummary: buildConfigSummary(ns, configs),
   }
 }
 
@@ -522,14 +531,15 @@ function buyMarketDataIfDue(ns: NS, cfg: StockTraderConfig, actions: string[]): 
  */
 export function runStockTradingTick(
   ns: NS,
-  config: StockTraderConfig = DEFAULT_STOCK_TRADER_CONFIG,
+  configs: StockTraderConfigsInput = DEFAULT_STOCK_TRADER_CONFIGS,
   state: StockTraderState = createStockTraderState()
 ): string[] {
-  const cfg = mergeStockTraderConfig(config)
+  const all = mergeStockTraderConfigs(configs)
   const actions: string[] = []
-  // Phase 0: the 4S API, if this account qualifies. Before the thresholds, so the rest of this tick
-  // already sees real forecasts instead of estimates.
-  buyMarketDataIfDue(ns, cfg, actions)
+  // Phase 0: the 4S API, if this account qualifies (a no-4S setting). Before the set is chosen, so the
+  // rest of this tick already trades on real forecasts with the with-4S settings.
+  buyMarketDataIfDue(ns, all.no4S, actions)
+  const cfg = hasMarketData(ns) ? all.with4S : all.no4S
   const thresholds = resolveStockThresholds(ns, cfg)
   const blind = thresholds.fromPrices
   const allowShorts = shortsActive(ns, cfg)

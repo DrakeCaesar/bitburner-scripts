@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="../../webui/toolUi.css" />
     <style>
       /* Page-specific layout only; the shared kit (webui/toolUi.css) carries the rest. */
-      #chart {
+      .chart {
         width: 100%;
         height: 300px;
         display: block;
@@ -72,6 +72,29 @@
       .tuneTable td:first-child {
         text-align: left;
       }
+      /* Results: without 4S on the left, with 4S on the right; one column on a narrow window. */
+      #modeColumns {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      @media (max-width: 1100px) {
+        #modeColumns {
+          grid-template-columns: 1fr;
+        }
+      }
+      .modeColumn {
+        min-width: 0;
+      }
+      .modeColumn h3,
+      .configSet h3 {
+        margin: 4px 0 6px;
+        font-size: 12px;
+        color: var(--text);
+      }
+      .configSet + .configSet {
+        margin-top: 10px;
+      }
       .hidden {
         display: none;
       }
@@ -131,10 +154,9 @@
           </label>
           <label
             class="field"
-            title="With 4S the game publishes the forecast and volatility, so nothing needs estimating. Untick it to model a run without the 4S Market Data TIX API."
+            title="Cash the trader never spends - the in-game script's first argument. Applies to both sets and every line."
           >
-            <span>4S market data</span>
-            <span class="fieldToggle"><input id="has4s" type="checkbox" data-checked="1" checked /></span>
+            <span>Money keep ($)</span><input id="moneyKeep" type="text" inputmode="numeric" data-group="1" />
           </label>
         </div>
         <div class="hint" id="seedHint"></div>
@@ -142,12 +164,19 @@
 
       <section>
         <h2>Strategy config</h2>
-        <div class="fields" id="configFields"></div>
-        <div class="fields" style="margin-top: 4px">
-          <label class="field">
-            <span>Enable shorts</span>
-            <span class="fieldToggle"><input id="enableShorts" type="checkbox" data-checked="1" checked /></span>
-          </label>
+        <div class="hint">
+          The trader keeps one set per data source and switches when 4S is bought: a run without 4S trades on the first
+          set (and buys the API at the net worth set there), then on the second. 4S stays for the rest of the BitNode,
+          so every run after the first starts on the second set.
+        </div>
+        <div class="configSet">
+          <h3>Without 4S</h3>
+          <div class="fields" id="configFields_no4S"></div>
+          <div class="fields" id="configOnly_no4S" style="margin-top: 4px" title="Only used without 4S"></div>
+        </div>
+        <div class="configSet">
+          <h3>With 4S</h3>
+          <div class="fields" id="configFields_with4S"></div>
         </div>
         <div class="buttons">
           <button id="runBtn" class="primary">Run benchmark</button>
@@ -162,8 +191,11 @@
         <div class="hint">
           Bred search over the strategy genes. Every genome is measured on the same seeds as the run above (common
           random numbers), the best survives each generation, and the winner is re-measured against the shipped defaults
-          on held-back seeds the search never saw. The stored result is charted as "tuned". The search starts from the
-          config form.
+          on held-back seeds the search never saw. Genomes are ranked by early growth: log growth per 1000 updates until
+          the account first reaches $1t, where the share caps start to flatten every strategy onto the same ceiling.
+          Both sets are tuned in one go: the with-4S set first (on runs that own 4S), then the without-4S set on runs
+          that start without it, trading on the freshly tuned with-4S set once they buy it. The stored result is charted
+          as "tuned". The search starts from the config form.
         </div>
         <div class="fields">
           <label class="field"
@@ -194,36 +226,31 @@
           <input type="file" id="tuneImportFile" accept=".json,application/json" style="display: none" />
         </div>
         <div class="hint" id="tuneFileHint"></div>
-        <div id="tuneTables"></div>
+        <div id="tuneTable_with4S"></div>
+        <div id="tuneTable_no4S"></div>
       </section>
 
       <section id="results" class="hidden">
         <h2>Results</h2>
-        <div class="cards" id="cards"></div>
-        <canvas id="chart" width="1200" height="300"></canvas>
-        <table class="legend" id="legend">
-          <tbody id="legendBody"></tbody>
-        </table>
-        <div class="scrollFrame" style="margin-top: 10px">
-          <table id="symbolTable">
-            <thead>
-              <tr>
-                <th>Symbol</th>
-                <th>Trades</th>
-                <th>P/L</th>
-                <th>Position</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
+        <div id="modeColumns"></div>
       </section>
 
       <section>
         <h2>Grid sweep</h2>
         <div class="hint">
           Comma-separated values per field; blank keeps the current value. Every combination runs against every seed,
-          ranked by mean return. Click a result row to load that config into the form.
+          ranked by early growth (log growth per 1000 updates until $1t). The sweep varies one set on its own market:
+          the without-4S set on runs that start without 4S, the with-4S set on runs that own it. Click a result row to
+          load it into that set.
+        </div>
+        <div class="fields">
+          <label class="field">
+            <span>Sweep set</span>
+            <select id="gridMode" data-value="no4S">
+              <option value="no4S">without 4S</option>
+              <option value="with4S">with 4S</option>
+            </select>
+          </label>
         </div>
         <div class="fields" id="gridFields"></div>
         <div class="buttons">
@@ -248,7 +275,8 @@
       // for a build. No inlined copy to keep in sync.
       import * as StockBench from "./stockBenchCore"
       const {
-        DEFAULT_STOCK_TRADER_CONFIG,
+        DEFAULT_STOCK_TRADER_CONFIGS,
+        NO_4S_ONLY_KEYS,
         NUMERIC_CONFIG_KEYS,
         cartesianConfigs,
         randomSeeds,
@@ -264,12 +292,31 @@
         pairedGain,
         genomeConfig,
       } = StockBench
+
+      /**
+       * The strategy keeps one complete set of settings per data source and uses the with-4S set
+       * whenever 4S is owned (src/libraries/stock/config.ts). Every run measures both: the left
+       * column starts without 4S (and switches to the with-4S set if it buys the API), the right
+       * one has 4S from the first update, as every run after the first in a BitNode does.
+       */
+      const MODES = [
+        { id: "no4S", title: "Without 4S", marketData: false },
+        { id: "with4S", title: "With 4S", marketData: true },
+      ]
+      const MODE_BY_ID = Object.fromEntries(MODES.map((mode) => [mode.id, mode]))
+      // Tuning order: the no-4S runs trade on the with-4S set once they buy the API, so that set is
+      // tuned first and the no-4S search runs on top of the result.
+      const TUNE_ORDER = ["with4S", "no4S"]
+      const NO_4S_ONLY = new Set(NO_4S_ONLY_KEYS)
+      // Money keep is the account's cash policy (the in-game script's first argument), not part of
+      // a set: it sits with the market and applies to every line and both sets.
+      const SET_KEYS = NUMERIC_CONFIG_KEYS.filter((key) => key !== "moneyKeep")
+      const keysFor = (mode) => SET_KEYS.filter((key) => mode === "no4S" || !NO_4S_ONLY.has(key))
+
       const LABELS = {
-        moneyKeep: "money keep ($)",
         reserveFraction: "cash reserve",
         entryEdge: "entry edge",
         exitEdge: "exit edge",
-        no4sEntryEdge: "entry edge (no 4S)",
         historyTicks: "history updates",
         buy4sAtNetWorth: "buy 4S at ($)",
         maxOpenPositions: "max positions",
@@ -278,7 +325,6 @@
         minNewWeight: "min new weight",
         slices: "slices",
         rotationCostFactor: "rotation hurdle",
-        no4sRotationCostFactor: "rotation hurdle (no 4S)",
         impactScale: "impact scale",
         varianceScale: "variance drag",
         stopLossPct: "stop loss",
@@ -288,11 +334,9 @@
         minShares: "min shares",
       }
       const COLS = {
-        moneyKeep: "keep",
         reserveFraction: "res",
         entryEdge: "entry",
         exitEdge: "exit",
-        no4sEntryEdge: "entry4s",
         historyTicks: "hist",
         buy4sAtNetWorth: "4Sat",
         maxOpenPositions: "pos",
@@ -301,7 +345,6 @@
         minNewWeight: "minW",
         slices: "slc",
         rotationCostFactor: "rot",
-        no4sRotationCostFactor: "rot4s",
         impactScale: "imp",
         varianceScale: "var",
         stopLossPct: "stop",
@@ -320,14 +363,28 @@
         holdAll: "#808080", // grey   - buy and hold, unfiltered
       }
       const SERIES_COLORS = [PALETTE.tuned, PALETTE.saved, PALETTE.edited, PALETTE.hold]
-      const STORAGE_KEY = "toolui.stockBench.v1"
-      const TUNE_KEY = "toolui.stockBench.tuned.v2"
-      const MARKET_DEFAULTS = { capital: 250e6, ticks: 14_400, seed: 1, seeds: 25, node: 8, sf8: 3, influence: 0 }
+      // v2: two config sets. The v1 form held one flat set; its values do not map onto these inputs.
+      const STORAGE_KEY = "toolui.stockBench.v2"
+      // v3: one stored genome per set. A v2 result was a single genome for one mode.
+      const TUNE_KEY = "toolui.stockBench.tuned.v3"
+      const MARKET_DEFAULTS = {
+        capital: 250e6,
+        ticks: 14_400,
+        seed: 1,
+        seeds: 25,
+        node: 8,
+        sf8: 3,
+        influence: 0,
+        moneyKeep: 0,
+      }
       const TUNE_DEFAULTS = { tunePopulation: 6, tuneGenerations: 6, tuneSeed: 1 }
       const MAX_WORKERS = 12
 
       const $ = (id) => document.getElementById(id)
       const money = (value) => ToolUi.format.money(value)
+      /** Early growth: log growth per 1000 updates until $1t (BenchResult.earlyGrowth). */
+      const slope = (value) => Number(value).toFixed(3)
+      const signedSlope = (value) => `${value >= 0 ? "+" : "-"}${Math.abs(value).toFixed(3)}`
       const pct = (value) => ToolUi.format.pct(value)
       const signedPct = (value) => ToolUi.format.signedPct(value)
       const signedMoney = (value) => ToolUi.format.signedMoney(value)
@@ -349,33 +406,57 @@
       for (const [id, value] of Object.entries(MARKET_DEFAULTS)) prepareNumber($(id), value)
       for (const [id, value] of Object.entries(TUNE_DEFAULTS)) prepareNumber($(id), value)
 
-      const configInputs = {}
-      for (const key of NUMERIC_CONFIG_KEYS) {
+      function fieldLabel(caption, control) {
         const label = document.createElement("label")
         label.className = "field"
-        const caption = document.createElement("span")
-        caption.textContent = LABELS[key] ?? key
-        const input = document.createElement("input")
-        input.id = `cfg_${key}`
-        prepareNumber(input, DEFAULT_STOCK_TRADER_CONFIG[key])
-        label.append(caption, input)
-        $("configFields").appendChild(label)
-        configInputs[key] = input
+        const span = document.createElement("span")
+        span.textContent = caption
+        label.append(span, control)
+        return label
+      }
+
+      /** One form per set: the common settings, then (no-4S only) the settings that only it has. */
+      const configInputs = { no4S: {}, with4S: {} }
+      const shortsInputs = {}
+      for (const mode of MODES) {
+        for (const key of keysFor(mode.id)) {
+          const input = document.createElement("input")
+          input.id = `cfg_${mode.id}_${key}`
+          prepareNumber(input, DEFAULT_STOCK_TRADER_CONFIGS[mode.id][key])
+          const target = NO_4S_ONLY.has(key) ? $(`configOnly_${mode.id}`) : $(`configFields_${mode.id}`)
+          target.appendChild(fieldLabel(LABELS[key] ?? key, input))
+          configInputs[mode.id][key] = input
+        }
+        const toggle = document.createElement("span")
+        toggle.className = "fieldToggle"
+        toggle.innerHTML = `<input id="shorts_${mode.id}" type="checkbox" data-checked="1" checked />`
+        $(`configFields_${mode.id}`).appendChild(fieldLabel("Enable shorts", toggle))
+        shortsInputs[mode.id] = $(`shorts_${mode.id}`)
       }
 
       const gridInputs = {}
-      for (const key of NUMERIC_CONFIG_KEYS) {
-        const label = document.createElement("label")
-        label.className = "field"
-        const caption = document.createElement("span")
-        caption.textContent = `${LABELS[key] ?? key} [grid]`
+      for (const key of SET_KEYS) {
         const input = document.createElement("input")
         input.type = "text"
         input.id = `grid_${key}`
         input.placeholder = "blank = fixed"
-        label.append(caption, input)
-        $("gridFields").appendChild(label)
+        $("gridFields").appendChild(fieldLabel(`${LABELS[key] ?? key} [grid]`, input))
         gridInputs[key] = input
+      }
+
+      /** Results: one column per set, left without 4S and right with it. */
+      for (const mode of MODES) {
+        const column = document.createElement("div")
+        column.className = "modeColumn"
+        column.innerHTML =
+          `<h3>${mode.title}</h3>` +
+          `<div class="cards" id="cards_${mode.id}"></div>` +
+          `<canvas id="chart_${mode.id}" class="chart" width="1200" height="300"></canvas>` +
+          `<table class="legend"><tbody id="legend_${mode.id}"></tbody></table>` +
+          `<div class="scrollFrame" style="margin-top: 10px"><table id="symbols_${mode.id}">` +
+          `<thead><tr><th>Symbol</th><th>Trades</th><th>P/L</th><th>Position</th></tr></thead>` +
+          `<tbody></tbody></table></div>`
+        $("modeColumns").appendChild(column)
       }
 
       // The worker count defaults to the core count (grey placeholder), capped at 12.
@@ -385,15 +466,23 @@
       const form = ToolUi.persist(STORAGE_KEY, document)
       form.restore()
 
-      function readConfig() {
+      const readMoneyKeep = () => Math.max(0, ToolUi.numberOf("moneyKeep") || 0)
+
+      /** One set as the form holds it; blank fields are left out so the set's defaults apply. */
+      function readSet(mode) {
         const config = {}
-        for (const key of NUMERIC_CONFIG_KEYS) {
-          const value = ToolUi.numberOf(configInputs[key])
+        for (const key of keysFor(mode)) {
+          const value = ToolUi.numberOf(configInputs[mode][key])
           if (Number.isFinite(value)) config[key] = value
         }
-        config.enableShorts = $("enableShorts").checked
+        config.enableShorts = shortsInputs[mode].checked
+        config.moneyKeep = readMoneyKeep()
         return config
       }
+
+      const readConfigs = () => ({ with4S: readSet("with4S"), no4S: readSet("no4S") })
+      /** The shipped sets with only the account's money keep: the reference line. */
+      const accountConfigs = () => ({ with4S: { moneyKeep: readMoneyKeep() }, no4S: { moneyKeep: readMoneyKeep() } })
 
       function readMarket() {
         return {
@@ -401,7 +490,6 @@
           ticks: Math.max(1, Math.floor(ToolUi.numberOf("ticks") || 1)),
           bitNode: Math.max(1, Math.floor(ToolUi.numberOf("node") || 1)),
           ownedSf8: Math.max(0, Math.floor(ToolUi.numberOf("sf8") || 0)),
-          marketData: $("has4s").checked,
           influence: Math.max(0, ToolUi.numberOf("influence") || 0),
         }
       }
@@ -420,15 +508,23 @@
         const more = seeds.length > 4 ? `, ... ${ToolUi.format.count(seeds[seeds.length - 1])}` : ""
         $("seedHint").textContent =
           `stream ${readSeedStream()}: ${seeds.length} pseudo-random seed${seeds.length === 1 ? "" : "s"} ` +
-          `(${shown}${more}) - charted as median with a p10-p90 band. ` +
+          `(${shown}${more}) - charted as median with a p10-p90 band, once without 4S and once with it. ` +
           `Same stream and count always give these seeds; raising the count only adds more.`
       }
       const readWorkerCount = () =>
         Math.max(1, Math.min(MAX_WORKERS, Math.floor(ToolUi.numberOf("workers") || ToolUi.coreCount())))
 
+      /** The set the grid sweeps; fields the set does not have are greyed out. */
+      const readGridMode = () => ($("gridMode").value === "with4S" ? "with4S" : "no4S")
+
+      function syncGridFields() {
+        const keys = new Set(keysFor(readGridMode()))
+        for (const [key, input] of Object.entries(gridInputs)) input.disabled = !keys.has(key)
+      }
+
       function readGrid() {
         const grid = {}
-        for (const key of NUMERIC_CONFIG_KEYS) {
+        for (const key of keysFor(readGridMode())) {
           const raw = gridInputs[key].value.trim()
           if (raw === "") continue
           const values = raw
@@ -453,7 +549,7 @@
 
       function updateGridCount() {
         try {
-          const configs = cartesianConfigs(readConfig(), readGrid())
+          const configs = cartesianConfigs(readSet(readGridMode()), readGrid())
           const swept = Object.keys(readGrid())
           $("gridCount").textContent = swept.length
             ? `${configs.length} configs x ${readSeedCount()} seeds = ${configs.length * readSeedCount()} runs`
@@ -511,24 +607,31 @@
         return results
       }
 
+      /** The run options of one mode: the market plus whether 4S is owned from the start. */
+      const modeOptions = (market, mode) => ({ ...market, marketData: MODE_BY_ID[mode].marketData })
+
       // ---- chart -----------------------------------------------------------
       // The axis is logarithmic in net worth: compounding multiplies, so equal vertical distance is
       // an equal multiple. Each series is the median seed with a p10-p90 band, so a single lucky
       // seed cannot dominate the picture and the spread is visible.
       //
-      // Sizing: the CSS box owns the display size (#chart), this only sizes the backing store to
+      // Sizing: the CSS box owns the display size (.chart), this only sizes the backing store to
       // match it times the device pixel ratio, and then draws in CSS pixels. Reading clientWidth
       // but assuming a fixed height is what used to squash the chart whenever the window changed.
-      let lastChartSeries = []
-      // Series the reader has switched off by clicking their legend row. Kept across runs so a
-      // noisy line stays hidden while you re-run at different settings.
+      const lastChartSeries = { no4S: [], with4S: [] }
+      // Series the reader has switched off by clicking their legend row. Shared by both charts, so
+      // a line hidden on one side is hidden on the other, and kept across runs.
       const hiddenSeries = new Set()
 
-      function drawChart(series) {
-        lastChartSeries = series
-        const canvas = $("chart")
+      const redrawCharts = () => {
+        for (const mode of MODES) if (lastChartSeries[mode.id].length > 0) drawChart(mode.id, lastChartSeries[mode.id])
+      }
+
+      function drawChart(mode, series) {
+        lastChartSeries[mode] = series
+        const canvas = $(`chart_${mode}`)
         const dpr = window.devicePixelRatio || 1
-        const width = Math.max(240, Math.floor(canvas.clientWidth || 1200))
+        const width = Math.max(240, Math.floor(canvas.clientWidth || 600))
         const height = Math.max(140, Math.floor(canvas.clientHeight || 300))
         const bufferWidth = Math.round(width * dpr)
         const bufferHeight = Math.round(height * dpr)
@@ -542,7 +645,7 @@
         ctx.clearRect(0, 0, width, height)
 
         const usable = series.filter((s) => s.median.length > 1)
-        $("legendBody").innerHTML = ""
+        $(`legend_${mode}`).innerHTML = ""
         if (usable.length === 0) return
         // The axis follows what is actually drawn, so hiding a line that dwarfs the others makes
         // them readable. With everything hidden, fall back to all of them to keep the axis sane.
@@ -641,16 +744,16 @@
           ctx.lineWidth = 2
           ctx.stroke()
         })
-        renderLegend(usable)
+        renderLegend(mode, usable)
       }
 
       /**
        * The legend is a table so every column lines up - name, seed count, median return, p10, p90 -
-       * and each row is a switch for its series: clicking it hides the line, clicking again brings it
-       * back. Rows are built as elements rather than one innerHTML blob so each can own its handler.
+       * and each row is a switch for its series: clicking it hides the line on both charts, clicking
+       * again brings it back. Rows are built as elements so each can own its handler.
        */
-      function renderLegend(series) {
-        const body = $("legendBody")
+      function renderLegend(mode, series) {
+        const body = $(`legend_${mode}`)
         body.innerHTML = ""
         const head = document.createElement("tr")
         head.className = "head"
@@ -677,7 +780,7 @@
           row.addEventListener("click", () => {
             if (hiddenSeries.has(s.id)) hiddenSeries.delete(s.id)
             else hiddenSeries.add(s.id)
-            drawChart(lastChartSeries)
+            redrawCharts()
           })
           body.appendChild(row)
         }
@@ -699,15 +802,13 @@
       }
 
       /**
-       * Draw every layer that is available: the shipped config, the stored tuned
-       * genome, the config being edited, and the hold references. The reader switches lines off by
-       * clicking them.
+       * Draw every layer of one mode that is available: the shipped config, the stored tuned
+       * genome, the config being edited, and the hold references.
        */
-      function chartAll(layers) {
+      function chartAll(mode, layers) {
         // Two layers can be the same config measured twice (the form often equals the shipped
-        // config, or a freshly tuned genome).
-        // Same seeds and same result means the same curve, so the later line is dropped rather than
-        // drawn on top of an identical one.
+        // config, or a freshly tuned genome). Same seeds and same result means the same curve, so
+        // the later line is dropped rather than drawn on top of an identical one.
         const identical = (a, b) =>
           Boolean(a && b) &&
           a.length === b.length &&
@@ -728,16 +829,24 @@
           layers.holdFiltered ? curveSeries("hold", "hold (filtered)", layers.holdFiltered, PALETTE.hold) : null,
           layers.holdAll ? curveSeries("holdAll", "hold (all)", layers.holdAll, PALETTE.holdAll) : null,
         ].filter(Boolean)
-        drawChart(series)
+        drawChart(mode, series)
       }
 
       // ---- results ---------------------------------------------------------
       /** Cards for the edited config; `paired` compares it with the shipped defaults on the same seeds. */
-      function renderCards(stats, holdStats, holdStatsAll, paired) {
+      function renderCards(mode, stats, holdStats, holdStatsAll, paired) {
         const cards = [
+          { k: "early growth /1k updates", v: slope(stats.meanEarlyGrowth) },
+          {
+            k: "reached $1t",
+            v:
+              `${stats.reachedTarget}/${stats.runs}` +
+              (stats.medianUpdatesToTarget === null
+                ? ""
+                : ` (median ${((stats.medianUpdatesToTarget * 6) / 3600).toFixed(1)}h)`),
+          },
           { k: "mean return", v: signedPct(stats.meanReturnPct), tone: cls(stats.meanReturnPct) },
           { k: "median return", v: signedPct(stats.medianReturnPct), tone: cls(stats.medianReturnPct) },
-          { k: "std dev", v: pct(stats.stdReturnPct) },
           { k: "worst seed", v: signedPct(stats.minReturnPct), tone: cls(stats.minReturnPct) },
           { k: "mean max DD", v: `-${pct(stats.meanMaxDrawdownPct)}`, tone: "neg" },
           {
@@ -747,36 +856,35 @@
           },
           { k: "mean trades", v: ToolUi.format.count(stats.meanTrades) },
           { k: "mean commission", v: money(stats.meanCommission) },
-          { k: "mean net worth", v: money(stats.meanNetWorth) },
         ]
         if (paired) {
-          const verdict = paired.lowRatio > 1 ? "pos" : paired.highRatio < 1 ? "neg" : "dim"
+          const verdict = paired.growthLow > 0 ? "pos" : paired.growthHigh < 0 ? "neg" : "dim"
           const fmt = (value) => (value >= 100 ? ToolUi.format.grouped(Math.round(value), 0) : value.toFixed(2))
           cards.push({
-            k: "vs shipped same seed",
-            v: `${fmt(paired.geometricRatio)}x (95% ${fmt(paired.lowRatio)}-${fmt(paired.highRatio)}x)`,
+            k: "early growth vs shipped",
+            v: `${signedSlope(paired.growthDiff)} (95% ${signedSlope(paired.growthLow)} to ${signedSlope(paired.growthHigh)})`,
             tone: verdict,
           })
-          cards.push({ k: "seeds edited wins", v: `${paired.wins}/${paired.runs}`, tone: verdict })
+          cards.push({ k: "seeds edited faster", v: `${paired.growthWins}/${paired.runs}`, tone: verdict })
+          cards.push({
+            k: "final net worth vs shipped",
+            v: `${fmt(paired.geometricRatio)}x (95% ${fmt(paired.lowRatio)}-${fmt(paired.highRatio)}x)`,
+            tone: paired.lowRatio > 1 ? "pos" : paired.highRatio < 1 ? "neg" : "dim",
+          })
         }
         if (holdStats) {
           const delta = stats.meanReturnPct - holdStats.meanReturnPct
           cards.push({ k: "vs hold (filtered)", v: signedPct(delta), tone: cls(delta) })
-          cards.push({
-            k: "hold mean return",
-            v: signedPct(holdStats.meanReturnPct),
-            tone: cls(holdStats.meanReturnPct),
-          })
         }
         if (holdStatsAll) {
           const delta = stats.meanReturnPct - holdStatsAll.meanReturnPct
           cards.push({ k: "vs hold (all)", v: signedPct(delta), tone: cls(delta) })
         }
-        ToolUi.setCards($("cards"), cards)
+        ToolUi.setCards($(`cards_${mode}`), cards)
       }
 
-      function renderSymbols(perSymbol) {
-        $("symbolTable").querySelector("tbody").innerHTML = perSymbol
+      function renderSymbols(mode, perSymbol) {
+        $(`symbols_${mode}`).querySelector("tbody").innerHTML = perSymbol
           .filter((s) => s.trades > 0)
           .map((row) => {
             const position =
@@ -793,105 +901,123 @@
           .join("")
       }
 
-      /** Stored tuning result: genome, the config it was tuned against, and its score. */
-      const tuneStore = () => ToolUi.store.read(TUNE_KEY, null)
+      /** Cards, symbols and chart of one mode from its layers. */
+      function renderColumn(mode, layers) {
+        renderCards(
+          mode,
+          aggregate(layers.edited),
+          layers.holdFiltered ? aggregate(layers.holdFiltered) : null,
+          layers.holdAll ? aggregate(layers.holdAll) : null,
+          layers.saved ? pairResults(layers.edited, layers.saved) : null
+        )
+        renderSymbols(mode, layers.edited[0].perSymbol)
+        chartAll(mode, layers)
+      }
 
-      /** Options that reproduce the stored tuned genome: its own config, not whatever the form holds now. */
-      function tunedOptions() {
+      /**
+       * Stored tuning result: per set, the genome and its score, plus the sets it was tuned against.
+       * Either set may be missing when a search was stopped before reaching it.
+       */
+      const tuneStore = () => ToolUi.store.read(TUNE_KEY, null)
+      const hasTuned = (stored) => Boolean(stored?.with4S?.genome || stored?.no4S?.genome)
+
+      /** Both sets the stored result describes, with the form's money keep (an account policy). */
+      function tunedConfigs() {
         const stored = tuneStore()
-        if (!stored?.genome) return null
-        // The cash reserve is an account policy, not a gene: take money keep from the form so a genome
-        // tuned on a large account still means the same thing on a small one.
-        const config = { ...(stored.config ?? {}), ...genomeConfig(stored.genome), moneyKeep: readConfig().moneyKeep }
-        return { stored, options: { ...readMarket(), config } }
+        if (!hasTuned(stored)) return null
+        const set = (mode) => ({
+          ...(stored.config?.[mode] ?? {}),
+          ...(stored[mode]?.genome ? genomeConfig(stored[mode].genome) : {}),
+          moneyKeep: readMoneyKeep(),
+        })
+        return { with4S: set("with4S"), no4S: set("no4S") }
       }
 
       async function runBenchmark() {
         const market = readMarket()
         const seeds = readSeeds()
         const baseline = $("baseline").value
-        // Every line runs with the form's money keep: it is the player's account policy, not part of
-        // a config, and a line that cannot spend anything would read as a flat +0.00%.
-        const account = { moneyKeep: readConfig().moneyKeep }
-        // `saved` is the shipped config, the reference every other line is paired against.
-        const plan = [{ key: "saved", options: { ...market, config: account } }]
-        const tuned = tunedOptions()
-        if (tuned) plan.push({ key: "tuned", options: tuned.options })
-        plan.push({ key: "edited", options: { ...market, config: readConfig() } })
+        const edited = readConfigs()
+        const tuned = tunedConfigs()
+        // Per mode: `saved` is the shipped config (the reference every other line is paired against),
+        // then the stored tuned result, the edited form, and the hold references.
+        const plan = []
+        for (const mode of MODES) {
+          const options = modeOptions(market, mode.id)
+          plan.push({ mode: mode.id, key: "saved", options: { ...options, config: accountConfigs() } })
+          if (tuned) plan.push({ mode: mode.id, key: "tuned", options: { ...options, config: tuned } })
+          plan.push({ mode: mode.id, key: "edited", options: { ...options, config: edited } })
+          // One hold run per seed: a buy-and-hold return varies wildly between markets, so a
+          // single seed's hold is noise next to a multi-seed mean and cannot be subtracted from it.
+          if (baseline !== "none") {
+            plan.push({
+              mode: mode.id,
+              key: "holdFiltered",
+              hold: true,
+              filtered: true,
+              options: { ...options, config: edited },
+            })
+          }
+          if (baseline === "all") {
+            plan.push({
+              mode: mode.id,
+              key: "holdAll",
+              hold: true,
+              filtered: false,
+              options: { ...options, config: edited },
+            })
+          }
+        }
 
         setBusy(true)
         const started = performance.now()
         const progress = (done, total) => setStatus(`running ${done}/${total}...`)
         progress(0, 1)
         try {
-          const jobs = []
-          for (const entry of plan) {
-            for (const seed of seeds) jobs.push({ kind: "strategy", options: { ...entry.options, seed } })
-          }
-          const holdJobs = []
-          // One hold run per seed: a buy-and-hold return varies wildly between markets, so a
-          // single seed's hold is noise next to a 1000-seed mean and cannot be subtracted from it.
-          // Holding buys once, so a run costs a fraction of a strategy run.
-          if (baseline !== "none") {
-            for (const seed of seeds) {
-              holdJobs.push({ kind: "hold", filtered: true, options: { ...market, config: readConfig(), seed } })
-            }
-          }
-          if (baseline === "all") {
-            for (const seed of seeds) {
-              holdJobs.push({ kind: "hold", filtered: false, options: { ...market, config: readConfig(), seed } })
-            }
-          }
-          const results = await runJobs([...jobs, ...holdJobs], progress)
-
-          const layer = (key) => {
-            const index = plan.findIndex((entry) => entry.key === key)
-            if (index === -1) return null
-            return results.slice(index * seeds.length, (index + 1) * seeds.length)
-          }
-          const holdStart = plan.length * seeds.length
-          const editedResults = layer("edited")
-          const savedResults = layer("saved")
-          const tunedResults = layer("tuned")
-          // Both baselines were run on every seed, so they are sliced with the same width.
-          const holdFiltered = baseline === "none" ? null : results.slice(holdStart, holdStart + seeds.length)
-          const holdAll =
-            baseline === "all" ? results.slice(holdStart + seeds.length, holdStart + seeds.length * 2) : null
-
-          renderCards(
-            aggregate(editedResults),
-            holdFiltered ? aggregate(holdFiltered) : null,
-            holdAll ? aggregate(holdAll) : null,
-            pairResults(editedResults, savedResults)
+          const jobs = plan.flatMap((entry) =>
+            seeds.map((seed) =>
+              entry.hold
+                ? { kind: "hold", filtered: entry.filtered, options: { ...entry.options, seed } }
+                : { kind: "strategy", options: { ...entry.options, seed } }
+            )
           )
-          renderSymbols(editedResults[0].perSymbol)
-          chartAll({
-            saved: savedResults,
-            tuned: tunedResults,
-            edited: editedResults,
-            holdFiltered,
-            holdAll,
-          })
+          const results = await runJobs(jobs, progress)
+          const layer = (mode, key) => {
+            const index = plan.findIndex((entry) => entry.mode === mode && entry.key === key)
+            return index === -1 ? null : results.slice(index * seeds.length, (index + 1) * seeds.length)
+          }
+
+          const notes = []
+          for (const mode of MODES) {
+            const layers = {
+              saved: layer(mode.id, "saved"),
+              tuned: layer(mode.id, "tuned"),
+              edited: layer(mode.id, "edited"),
+              holdFiltered: layer(mode.id, "holdFiltered"),
+              holdAll: layer(mode.id, "holdAll"),
+            }
+            renderColumn(mode.id, layers)
+            // A run that never traded is flat +0.00%, which is easy to misread as a result.
+            if (layers.edited.every((run) => run.trades === 0)) {
+              const keep = readMoneyKeep()
+              notes.push(
+                `${mode.title}: ` +
+                  (keep >= market.capital
+                    ? `no trades, money keep ${money(keep)} is at or above capital ${money(market.capital)}`
+                    : "no trades at all, the entry edge never cleared")
+              )
+            }
+            const tunedPaired = layers.tuned ? pairResults(layers.tuned, layers.saved) : null
+            if (tunedPaired) {
+              notes.push(
+                `${mode.title}: tuned ${signedSlope(tunedPaired.growthDiff)} vs shipped ` +
+                  `(${tunedPaired.growthWins}/${tunedPaired.runs} faster)`
+              )
+            }
+          }
 
           $("results").classList.remove("hidden")
           const seconds = ((performance.now() - started) / 1000).toFixed(2)
-          const notes = []
-          // A run that never traded is flat +0.00%, which is easy to misread as a result. Lead with
-          // the cause: the usual one is a cash reserve larger than the account.
-          if (editedResults.every((run) => run.trades === 0)) {
-            const keep = readConfig().moneyKeep
-            notes.push(
-              keep >= market.capital
-                ? `no trades: money keep ${money(keep)} is at or above capital ${money(market.capital)}`
-                : "no trades at all - the entry edge never cleared"
-            )
-          }
-          const tunedPaired = tunedResults ? pairResults(tunedResults, savedResults) : null
-          if (tunedPaired) {
-            notes.push(
-              `tuned ${ToolUi.format.ratio(tunedPaired.geometricRatio)} vs shipped (${tunedPaired.wins}/${tunedPaired.runs})`
-            )
-          }
           setStatus(
             `done in ${seconds}s - ${seeds.length} seed${seeds.length === 1 ? "" : "s"}` +
               (notes.length ? ` | ${notes.join(" | ")}` : "")
@@ -917,8 +1043,6 @@
         impactScale: "imp",
         reserveFraction: "reserve",
         enableShorts: "sht",
-        no4sEntryEdge: "n4e",
-        no4sRotationCostFactor: "n4r",
         historyTicks: "hist",
       }
 
@@ -937,35 +1061,27 @@
           .join("  ")
       }
 
-      const currentSpecs = () => stockGeneSpecs($("has4s").checked)
-
-      /** What was stored, when it was found, and the genes. */
+      /** What was stored, when it was found, and the genes, one line per set. */
       function renderTuneHint() {
         const seeds = readSeedCount()
         const population = Math.floor(ToolUi.numberOf("tunePopulation") || 6)
         const generations = Math.floor(ToolUi.numberOf("tuneGenerations") || 6)
-        const plan = `${population} genomes x ${generations} generations, ${seeds} seed${seeds === 1 ? "" : "s"} each`
+        const plan =
+          `${population} genomes x ${generations} generations per set, ${seeds} seed${seeds === 1 ? "" : "s"} each, ` +
+          `with 4S first, then without 4S on top of it`
         const stored = tuneStore()
-        const row = stored?.genome
-          ? `stored: generation ${stored.generation}/${stored.generations}, growth ${signedPct(stored.growthPct ?? 0)} - ` +
-            genomeSummary(stored.genome, currentSpecs())
-          : "no search yet"
-        $("tuneHint").textContent =
-          `${row}\n${plan}; the stored result is charted as "tuned", "Apply best to form" loads it into the config`
-        $("tuneApply").disabled = !stored?.genome
-      }
-
-      function saveTuneStore(genome, growthPct, report) {
-        ToolUi.store.write(TUNE_KEY, {
-          genome,
-          growthPct,
-          generation: report.index,
-          generations: report.generations,
-          // The config the search was run against, so the tuned line can be reproduced later even
-          // if the form has moved on.
-          config: readConfig(),
+        const lines = TUNE_ORDER.map((mode) => {
+          const entry = stored?.[mode]
+          if (!entry?.genome) return `${MODE_BY_ID[mode].title}: no search yet`
+          return (
+            `${MODE_BY_ID[mode].title}: generation ${entry.generation}/${entry.generations}, ` +
+            `early growth ${slope(entry.earlyGrowth ?? 0)}/1k - ${genomeSummary(entry.genome, stockGeneSpecs(mode))}`
+          )
         })
-        renderTuneHint()
+        $("tuneHint").textContent =
+          `${lines.join("\n")}\n${plan}; the stored result is charted as "tuned", ` +
+          `"Apply best to form" loads it into both sets`
+        $("tuneApply").disabled = !hasTuned(stored)
       }
 
       // ---- tuning store file: import / export ------------------------------
@@ -973,20 +1089,22 @@
       // machine. Import replaces rather than merges.
 
       // Gene ranges come from the search itself, so an imported genome is normalised exactly the
-      // way breeding normalises it (both 4S modes are included: the file does not say which one
-      // produced it, and a no-4S genome carries the history genes).
-      const GENE_SPECS_BY_KEY = new Map(stockGeneSpecs(false).map((spec) => [spec.key, spec]))
+      // way breeding normalises it.
+      const GENE_SPECS = {
+        with4S: new Map(stockGeneSpecs("with4S").map((spec) => [spec.key, spec])),
+        no4S: new Map(stockGeneSpecs("no4S").map((spec) => [spec.key, spec])),
+      }
 
       const tuneFileNote = (text) => {
         $("tuneFileHint").textContent = text
       }
 
-      /** One genome, clamped to the ranges in play; unknown genes are dropped and counted. */
-      function cleanGenome(raw, counts) {
+      /** One genome, clamped to its set's ranges; unknown genes are dropped and counted. */
+      function cleanGenome(raw, mode, counts) {
         if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
         const genome = {}
         for (const [key, value] of Object.entries(raw)) {
-          const spec = GENE_SPECS_BY_KEY.get(key)
+          const spec = GENE_SPECS[mode].get(key)
           if (!spec) {
             counts.dropped++
             continue
@@ -1006,44 +1124,49 @@
         return Object.keys(genome).length > 0 ? genome : null
       }
 
-      /** The config a genome was measured against, keeping only fields the strategy reads. */
-      function cleanStoredConfig(raw) {
-        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined
+      /** The set a genome was measured against, keeping only fields that set reads. */
+      function cleanStoredSet(raw, mode) {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {}
         const config = {}
         for (const [key, value] of Object.entries(raw)) {
           if (key === "enableShorts") {
             config[key] = Boolean(value)
             continue
           }
-          if (!NUMERIC_CONFIG_KEYS.includes(key)) continue
+          if (!keysFor(mode).includes(key)) continue
           const number = Number(value)
           if (Number.isFinite(number) && number >= 0) config[key] = number
         }
-        return Object.keys(config).length > 0 ? config : undefined
+        return config
       }
 
       /**
        * Rebuilds a tuning result from the fields that are allowed to be there, so an imported file
        * cannot put anything unexpected on the chart. Unusable genes are dropped and counted; a file
-       * with no usable genome is an error.
+       * with no usable genome is an error, and so is one from the single-set tuner.
        */
       function sanitizeTuningEntry(raw) {
         if (!raw || typeof raw !== "object" || Array.isArray(raw))
           throw new Error("not a tuning file: expected an object")
-        const counts = { dropped: 0 }
-        const genome = cleanGenome(raw.genome, counts)
-        if (!genome) throw new Error("not a tuning file: no usable genome")
-        const finite = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0)
-        return {
-          entry: {
-            genome,
-            growthPct: finite(raw.growthPct),
-            generation: finite(raw.generation),
-            generations: finite(raw.generations),
-            config: cleanStoredConfig(raw.config),
-          },
-          dropped: counts.dropped,
+        if (raw.genome && !raw.with4S && !raw.no4S) {
+          throw new Error("this file is from the single-set tuner, before the 4S / no-4S split - re-tune instead")
         }
+        const counts = { dropped: 0 }
+        const finite = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0)
+        const entry = { config: {} }
+        for (const mode of TUNE_ORDER) {
+          entry.config[mode] = cleanStoredSet(raw.config?.[mode], mode)
+          const genome = cleanGenome(raw[mode]?.genome, mode, counts)
+          if (!genome) continue
+          entry[mode] = {
+            genome,
+            earlyGrowth: finite(raw[mode].earlyGrowth),
+            generation: finite(raw[mode].generation),
+            generations: finite(raw[mode].generations),
+          }
+        }
+        if (!hasTuned(entry)) throw new Error("not a tuning file: no usable genome")
+        return { entry, dropped: counts.dropped }
       }
 
       /**
@@ -1060,7 +1183,7 @@
 
       function exportTuning() {
         const stored = tuneStore()
-        if (!stored?.genome) {
+        if (!hasTuned(stored)) {
           tuneFileNote("nothing to export yet - tune first")
           return
         }
@@ -1098,23 +1221,23 @@
         tuneFileNote(`imported tuning from ${file.name}${result.dropped ? `, skipped ${result.dropped}` : ""}`)
       }
 
-      /** The search's current generation, with one column per gene. */
-      function renderTuneTable(specs, report) {
-        const container = $("tuneTables")
+      /** One set's current generation, with one column per gene. */
+      function renderTuneTable(mode, specs, report) {
+        const container = $(`tuneTable_${mode}`)
         container.innerHTML = ""
         if (!report) return
         const table = document.createElement("table")
         table.className = "tuneTable"
         const caption = document.createElement("caption")
         caption.textContent =
-          `generation ${report.index}/${report.generations}` +
-          (report.best ? `, best ${signedPct(report.best.score.growthPct)}` : "")
+          `${MODE_BY_ID[mode].title}: generation ${report.index}/${report.generations}` +
+          (report.best ? `, best ${slope(report.best.score.earlyGrowth)}/1k updates` : "")
         const thead = document.createElement("thead")
         const head = document.createElement("tr")
         head.innerHTML = [
           "#",
           ...specs.map((spec) => TUNE_GENE_LABELS[spec.key] ?? spec.key),
-          "growth",
+          "growth/1k",
           "vs default",
           "maxDD",
         ]
@@ -1125,10 +1248,10 @@
         body.innerHTML = report.rows
           .map((row) => {
             const genes = specs.map((spec) => `<td>${geneText(spec, row.genome[spec.key])}</td>`).join("")
-            const gain = row.gain ? `${signedPct(Math.expm1(row.gain.diff))} +-${pct(row.gain.se)}` : "-"
+            const gain = row.gain ? `${signedSlope(row.gain.diff)} +-${slope(row.gain.se)}` : "-"
             return (
               `<tr><td>${row.rank}</td>${genes}` +
-              `<td class="${cls(row.score.growthPct)}">${signedPct(row.score.growthPct)}</td>` +
+              `<td>${slope(row.score.earlyGrowth)}</td>` +
               `<td class="${cls(row.gain?.diff ?? 0)}">${gain}</td>` +
               `<td class="neg">-${pct(row.score.meanDrawdownPct)}</td></tr>`
             )
@@ -1140,138 +1263,174 @@
         container.appendChild(table)
       }
 
-      function applyGenome(genome, specs) {
-        for (const spec of specs) {
-          const value = genome[spec.key]
+      /** Put one set's values into its form; `set` may be a genome or a whole config. */
+      function applySet(mode, set) {
+        for (const [key, value] of Object.entries(set)) {
           if (value === undefined) continue
-          if (spec.key === "enableShorts") $("enableShorts").checked = Boolean(value)
-          else if (configInputs[spec.key]) configInputs[spec.key].value = String(value)
+          if (key === "enableShorts") shortsInputs[mode].checked = Boolean(value)
+          else if (configInputs[mode][key]) configInputs[mode][key].value = String(value)
         }
+      }
+
+      function applyStoredTuning() {
+        const stored = tuneStore()
+        if (!hasTuned(stored)) return
+        for (const mode of TUNE_ORDER) if (stored[mode]?.genome) applySet(mode, stored[mode].genome)
         // Setting values programmatically fires no input event, so store it explicitly.
         form.save()
         updateGridCount()
-        setStatus("loaded the tuned genome into the config - Run benchmark charts it as its own line")
+        setStatus("loaded the tuned sets into the config - Run benchmark charts them as their own lines")
       }
 
       let tuneCancel = false
 
-      /** Breed, measure, and keep the best genome; the chart and table update every generation. */
+      /**
+       * Breed, measure, and keep the best genome of each set: with 4S first, then without 4S on top
+       * of it. The chart and table of the set being searched update every generation.
+       */
       async function runTuner() {
         const market = readMarket()
         const seeds = readSeeds()
-        const base = readConfig()
+        const base = readConfigs()
         if (seeds.length < 4) {
           setStatus("tuning needs several seeds: raise Seeds before tuning", "error")
           return
         }
-        const specs = currentSpecs()
-        const tuner = new StockTuner({
-          specs,
-          population: Math.floor(ToolUi.numberOf("tunePopulation") || 6),
-          generations: Math.floor(ToolUi.numberOf("tuneGenerations") || 6),
-          seed: Math.floor(ToolUi.numberOf("tuneSeed") || 1),
-          trainSeeds: seeds,
-          resume: $("tuneResume").checked ? (tuneStore()?.genome ?? null) : null,
-        })
-        // One genome on one seed, merged through the tuner so the search's own clamped values win.
-        const optionsFor = (genome, seed) => ({ ...market, seed, config: tuner.config(genome, base) })
-        let chartRuns = null
-        let report = null
+        const previous = tuneStore()
+        const resume = $("tuneResume").checked
+        // Grows as each set finishes: the no-4S search runs with the tuned with-4S set.
+        const current = { with4S: { ...base.with4S }, no4S: { ...base.no4S } }
+        const result = { config: base }
+        const reference = { no4S: {}, with4S: {} }
+        const chart = (mode) => chartAll(mode, { ...reference[mode], holdFiltered: null, holdAll: null })
 
         tuneCancel = false
         setBusy(true)
         const started = performance.now()
-        const reference = { saved: null, edited: null }
-        const chart = () => chartAll({ ...reference, tuned: chartRuns, holdFiltered: null, holdAll: null })
+        for (const mode of TUNE_ORDER) renderTuneTable(mode, [], null)
         try {
           // Reference lines once, on the same seeds, so the tuned line sits next to something
           // stable while the search runs.
           const fixed = []
-          for (const config of [{ moneyKeep: base.moneyKeep }, base]) {
-            for (const seed of seeds) fixed.push({ kind: "strategy", options: { ...market, config, seed } })
+          for (const mode of MODES) {
+            for (const config of [accountConfigs(), base]) {
+              for (const seed of seeds) {
+                fixed.push({ kind: "strategy", options: { ...modeOptions(market, mode.id), config, seed } })
+              }
+            }
           }
           setStatus(`measuring the reference lines on ${seeds.length} seeds...`)
           const fixedResults = await runJobs(fixed, () => {})
-          reference.saved = fixedResults.slice(0, seeds.length)
-          reference.edited = fixedResults.slice(seeds.length, seeds.length * 2)
-          renderCards(aggregate(reference.edited), null, null, pairResults(reference.edited, reference.saved))
-          renderSymbols(reference.edited[0].perSymbol)
+          MODES.forEach((mode, index) => {
+            const offset = index * 2 * seeds.length
+            reference[mode.id].saved = fixedResults.slice(offset, offset + seeds.length)
+            reference[mode.id].edited = fixedResults.slice(offset + seeds.length, offset + 2 * seeds.length)
+            renderColumn(mode.id, reference[mode.id])
+          })
           $("results").classList.remove("hidden")
-          chart()
 
-          while (!tuner.finished && !tuneCancel) {
-            const jobs = []
-            const owners = []
-            for (const item of tuner.pending()) {
-              for (const seed of seeds) {
-                // lite: the search needs the score, not the equity curve of every run.
-                jobs.push({ kind: "strategy", options: optionsFor(item.genome, seed), lite: true })
-                owners.push(item.key)
-              }
-            }
-            const results = await runJobs(jobs, (done, total) =>
-              setStatus(`generation ${tuner.generation + 1}: ${done}/${total} runs...`)
-            )
-            const perKey = new Map()
-            results.forEach((result, index) => {
-              const key = owners[index]
-              if (!perKey.has(key)) perKey.set(key, [])
-              perKey.get(key).push(result)
+          for (const mode of TUNE_ORDER) {
+            if (tuneCancel) break
+            const specs = stockGeneSpecs(mode)
+            const tuner = new StockTuner({
+              mode,
+              specs,
+              population: Math.floor(ToolUi.numberOf("tunePopulation") || 6),
+              generations: Math.floor(ToolUi.numberOf("tuneGenerations") || 6),
+              seed: Math.floor(ToolUi.numberOf("tuneSeed") || 1),
+              trainSeeds: seeds,
+              resume: resume ? (previous?.[mode]?.genome ?? null) : null,
             })
-            const scores = new Map()
-            for (const [key, runs] of perKey) scores.set(key, scoreGenome(key, runs))
-            report = tuner.commit(scores)
-            renderTuneTable(specs, report)
-            if (report.improved) {
-              // The incumbent's curve: re-run it with curves, since the scored runs were lite.
-              chartRuns = await runJobs(
-                seeds.map((seed) => ({ kind: "strategy", options: optionsFor(report.best.genome, seed) })),
-                () => {}
+            // One genome on one seed, merged through the tuner so the search's own clamped values win.
+            const configFor = (genome) => ({ ...current, [mode]: tuner.config(genome, base[mode]) })
+            const optionsFor = (genome, seed) => ({ ...modeOptions(market, mode), seed, config: configFor(genome) })
+            let report = null
+
+            while (!tuner.finished && !tuneCancel) {
+              const jobs = []
+              const owners = []
+              for (const item of tuner.pending()) {
+                for (const seed of seeds) {
+                  // lite: the search needs the score, not the equity curve of every run.
+                  jobs.push({ kind: "strategy", options: optionsFor(item.genome, seed), lite: true })
+                  owners.push(item.key)
+                }
+              }
+              const results = await runJobs(jobs, (done, total) =>
+                setStatus(`${MODE_BY_ID[mode].title}, generation ${tuner.generation + 1}: ${done}/${total} runs...`)
               )
-              chart()
+              const perKey = new Map()
+              results.forEach((run, index) => {
+                const key = owners[index]
+                if (!perKey.has(key)) perKey.set(key, [])
+                perKey.get(key).push(run)
+              })
+              const scores = new Map()
+              for (const [key, runs] of perKey) scores.set(key, scoreGenome(key, runs))
+              report = tuner.commit(scores)
+              renderTuneTable(mode, specs, report)
+              if (report.improved) {
+                // The incumbent's curve: re-run it with curves, since the scored runs were lite.
+                reference[mode].tuned = await runJobs(
+                  seeds.map((seed) => ({ kind: "strategy", options: optionsFor(report.best.genome, seed) })),
+                  () => {}
+                )
+                chart(mode)
+              }
+              setStatus(
+                `${MODE_BY_ID[mode].title}, generation ${report.index}/${tuner.generations}: ` +
+                  `best ${slope(report.best.score.earlyGrowth)}/1k (${((performance.now() - started) / 1000).toFixed(0)}s)`
+              )
             }
-            setStatus(
-              `generation ${report.index}/${tuner.generations}: best ${signedPct(report.best.score.growthPct)} ` +
-                `(${((performance.now() - started) / 1000).toFixed(0)}s)`
-            )
+
+            // Re-measure the winner on held-back seeds the search never saw: that is the number that
+            // decides whether to keep it.
+            const best = tuner.best
+            if (!best) throw new Error("the search produced no genome")
+            const validateJobs = []
+            for (const seed of tuner.validationSeeds) {
+              validateJobs.push({ kind: "strategy", options: optionsFor(best.genome, seed), lite: true })
+              validateJobs.push({ kind: "strategy", options: optionsFor(tuner.defaultGenome, seed), lite: true })
+            }
+            setStatus(`${MODE_BY_ID[mode].title}: validating on ${tuner.validationSeeds.length} held-back seeds...`)
+            const validateResults = await runJobs(validateJobs, () => {})
+            const tunedRuns = validateResults.filter((_, index) => index % 2 === 0)
+            const defaultRuns = validateResults.filter((_, index) => index % 2 === 1)
+            const gain = pairedGain(tunedRuns, defaultRuns)
+            const tunedScore = scoreGenome("tuned", tunedRuns)
+            renderTuneTable(mode, specs, {
+              index: tuner.generation,
+              generations: tuner.generations,
+              rows: [{ rank: 1, genome: best.genome, score: tunedScore, gain }],
+              best,
+              improved: false,
+              cached: 0,
+              evaluated: 0,
+            })
+            current[mode] = configFor(best.genome)[mode]
+            result[mode] = {
+              genome: best.genome,
+              earlyGrowth: tunedScore.earlyGrowth,
+              generation: tuner.generation,
+              generations: tuner.generations,
+              validation: gain ? { diff: gain.diff, se: gain.se, wins: gain.wins, runs: gain.runs } : null,
+            }
+            ToolUi.store.write(TUNE_KEY, result)
+            renderTuneHint()
           }
 
-          // Re-measure the winner on held-back seeds the search never saw: that is the number that
-          // decides whether to keep it.
-          const best = tuner.best
-          if (!best) throw new Error("the search produced no genome")
-          const validateJobs = []
-          for (const seed of tuner.validationSeeds) {
-            validateJobs.push({ kind: "strategy", options: optionsFor(best.genome, seed), lite: true })
-            validateJobs.push({ kind: "strategy", options: optionsFor(tuner.defaultGenome, seed), lite: true })
-          }
-          setStatus(`validating on ${tuner.validationSeeds.length} held-back seeds...`)
-          const validateResults = await runJobs(validateJobs, () => {})
-          const tunedRuns = validateResults.filter((_, index) => index % 2 === 0)
-          const defaultRuns = validateResults.filter((_, index) => index % 2 === 1)
-          const gain = pairedGain(tunedRuns, defaultRuns)
-          const tunedScore = scoreGenome("tuned", tunedRuns)
-          const defaultScore = scoreGenome("default", defaultRuns)
-          report = {
-            index: tuner.generation,
-            generations: tuner.generations,
-            rows: [{ rank: 1, genome: best.genome, score: tunedScore, gain }],
-            best,
-            improved: false,
-            cached: 0,
-            evaluated: 0,
-          }
-          saveTuneStore(best.genome, tunedScore.growthPct, report)
-          renderTuneTable(specs, report)
-          chart()
-          setStatus(
-            `tuned ${signedPct(tunedScore.growthPct)} vs default ${signedPct(defaultScore.growthPct)}` +
-              (gain
-                ? ` - paired ${signedPct(Math.expm1(gain.diff))} +-${pct(gain.se)}, better on ${gain.wins}/${gain.runs}`
-                : "") +
-              ` (${tuner.validationSeeds.length} held-back seeds)`,
-            gain && gain.diff < 0 ? "error" : undefined
-          )
+          const summary = TUNE_ORDER.filter((mode) => result[mode]).map((mode) => {
+            const validation = result[mode].validation
+            return (
+              `${MODE_BY_ID[mode].title}: ${slope(result[mode].earlyGrowth)}/1k` +
+              (validation
+                ? `, ${signedSlope(validation.diff)} +-${slope(validation.se)} vs default, ` +
+                  `faster on ${validation.wins}/${validation.runs} held-back seeds`
+                : "")
+            )
+          })
+          const worse = TUNE_ORDER.some((mode) => (result[mode]?.validation?.diff ?? 0) < 0)
+          setStatus(`tuned - ${summary.join(" | ")}`, worse ? "error" : undefined)
         } catch (error) {
           setStatus(String(error?.stack ?? error), "error")
         } finally {
@@ -1281,16 +1440,18 @@
 
       // ---- grid ------------------------------------------------------------
       let lastGrid = []
+      let lastGridMode = "no4S"
 
       async function runGrid() {
         const market = readMarket()
+        const mode = readGridMode()
         const grid = readGrid()
         const seeds = readSeeds()
-        const base = readConfig()
+        const base = readConfigs()
 
         let configs
         try {
-          configs = cartesianConfigs(base, grid)
+          configs = cartesianConfigs(base[mode], grid)
         } catch (error) {
           setStatus(String(error.message ?? error), "error")
           return
@@ -1303,22 +1464,29 @@
           const jobs = []
           for (const config of configs) {
             for (const seed of seeds) {
-              jobs.push({ kind: "strategy", options: { ...market, config, seed } })
+              jobs.push({
+                kind: "strategy",
+                options: { ...modeOptions(market, mode), config: { ...base, [mode]: config }, seed },
+              })
             }
           }
           const results = await runJobs(jobs, (done, total) => setStatus(`grid ${done}/${total}...`))
 
+          lastGridMode = mode
           lastGrid = configs
             .map((config, index) => ({
               config,
               stats: aggregate(results.slice(index * seeds.length, (index + 1) * seeds.length)),
             }))
-            .sort((a, b) => b.stats.meanReturnPct - a.stats.meanReturnPct)
+            .sort((a, b) => b.stats.meanEarlyGrowth - a.stats.meanEarlyGrowth)
 
           renderGridTable(swept)
           $("gridResults").classList.remove("hidden")
           const seconds = ((performance.now() - started) / 1000).toFixed(2)
-          setStatus(`grid done in ${seconds}s - ${lastGrid.length} configs x ${seeds.length} seeds`)
+          setStatus(
+            `grid done in ${seconds}s - ${lastGrid.length} configs x ${seeds.length} seeds, ` +
+              `${MODE_BY_ID[mode].title.toLowerCase()}`
+          )
         } catch (error) {
           setStatus(String(error?.stack ?? error), "error")
         } finally {
@@ -1330,7 +1498,7 @@
         $("gridTable").querySelector("thead").innerHTML =
           "<tr><th>#</th>" +
           swept.map((key) => `<th>${COLS[key] ?? key}</th>`).join("") +
-          "<th>mean</th><th>median</th><th>std</th><th>meanDD</th><th>trades</th><th>commission</th><th>net worth</th></tr>"
+          "<th>growth/1k</th><th>mean</th><th>median</th><th>std</th><th>meanDD</th><th>trades</th><th>commission</th><th>net worth</th></tr>"
 
         const body = $("gridTable").querySelector("tbody")
         body.innerHTML = lastGrid
@@ -1339,6 +1507,7 @@
             return (
               `<tr class="pickable" data-index="${index}"><td>${index + 1}</td>` +
               cells.map((cell) => `<td>${cell}</td>`).join("") +
+              `<td>${slope(row.stats.meanEarlyGrowth)}</td>` +
               `<td class="${cls(row.stats.meanReturnPct)}">${signedPct(row.stats.meanReturnPct)}</td>` +
               `<td class="${cls(row.stats.medianReturnPct)}">${signedPct(row.stats.medianReturnPct)}</td>` +
               `<td>${pct(row.stats.stdReturnPct)}</td>` +
@@ -1353,13 +1522,14 @@
         body.querySelectorAll("tr").forEach((tr) => {
           tr.addEventListener("click", () => {
             const row = lastGrid[Number(tr.dataset.index)]
-            for (const key of NUMERIC_CONFIG_KEYS) {
-              if (row.config[key] !== undefined) configInputs[key].value = String(row.config[key])
-            }
-            if (row.config.enableShorts !== undefined) $("enableShorts").checked = row.config.enableShorts
+            const { moneyKeep: _keep, ...set } = row.config
+            applySet(lastGridMode, set)
             form.save()
             updateGridCount()
-            setStatus(`loaded grid result #${Number(tr.dataset.index) + 1} into the form`)
+            setStatus(
+              `loaded grid result #${Number(tr.dataset.index) + 1} into the ` +
+                `${MODE_BY_ID[lastGridMode].title.toLowerCase()} set`
+            )
           })
         })
       }
@@ -1372,11 +1542,7 @@
         tuneCancel = true
         setStatus("stopping after this generation")
       })
-      $("tuneApply").addEventListener("click", () => {
-        const stored = tuneStore()
-        if (!stored?.genome) return
-        applyGenome(stored.genome, stockGeneSpecs(false))
-      })
+      $("tuneApply").addEventListener("click", applyStoredTuning)
       $("tuneExport").addEventListener("click", exportTuning)
       $("tuneImport").addEventListener("click", () => $("tuneImportFile").click())
       $("tuneImportFile").addEventListener("change", async () => {
@@ -1391,6 +1557,7 @@
       })
       $("resetBtn").addEventListener("click", () => {
         form.clear()
+        syncGridFields()
         updateGridCount()
         renderTuneHint()
         setStatus("config reset to src/libraries/stock/config.ts defaults")
@@ -1409,7 +1576,13 @@
       })
 
       for (const input of Object.values(gridInputs)) input.addEventListener("input", updateGridCount)
-      for (const input of Object.values(configInputs)) input.addEventListener("input", updateGridCount)
+      for (const mode of MODES) {
+        for (const input of Object.values(configInputs[mode.id])) input.addEventListener("input", updateGridCount)
+      }
+      $("gridMode").addEventListener("change", () => {
+        syncGridFields()
+        updateGridCount()
+      })
       for (const id of ["capital", "ticks", "seed", "seeds", "node", "sf8", "workers", "baseline", "influence"]) {
         $(id).addEventListener("input", updateGridCount)
       }
@@ -1417,34 +1590,33 @@
         $(id).addEventListener("input", renderSeedHint)
         $(id).addEventListener("change", renderSeedHint)
       }
-      for (const id of ["tunePopulation", "tuneGenerations", "has4s"]) {
+      for (const id of ["tunePopulation", "tuneGenerations", "seeds"]) {
         $(id).addEventListener("input", renderTuneHint)
         $(id).addEventListener("change", renderTuneHint)
       }
 
       renderSeedHint()
       renderTuneHint()
-      tuneFileNote("export saves the stored tuning result in one file, import replaces it")
+      syncGridFields()
+      tuneFileNote("export saves the stored tuning result (both sets) in one file, import replaces it")
       updateGridCount()
       ensurePool()
 
-      // The chart is sized from its CSS box, so it has to be redrawn when that box changes:
+      // The charts are sized from their CSS boxes, so they have to be redrawn when a box changes:
       // window resizes, a scrollbar appearing, a panel collapsing. ResizeObserver covers all of
       // them; the dpr query catches moving the window to a display with different scaling.
-      const redrawChart = () => {
-        if (lastChartSeries.length > 0) drawChart(lastChartSeries)
-      }
       if (typeof ResizeObserver === "function") {
-        new ResizeObserver(redrawChart).observe($("chart"))
+        const observer = new ResizeObserver(redrawCharts)
+        for (const mode of MODES) observer.observe($(`chart_${mode.id}`))
       } else {
-        window.addEventListener("resize", redrawChart)
+        window.addEventListener("resize", redrawCharts)
       }
       const watchPixelRatio = () => {
         const query = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
         query.addEventListener(
           "change",
           () => {
-            redrawChart()
+            redrawCharts()
             watchPixelRatio()
           },
           { once: true }
@@ -1453,7 +1625,6 @@
       watchPixelRatio()
 
       setStatus("ready")
-      if (new URLSearchParams(location.search).has("autorun")) runBenchmark()
     </script>
   </body>
 </html>

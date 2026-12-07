@@ -15,12 +15,14 @@
  * - **Resume is safe.** A stored genome seeds the next population and already counts as
  *   measured, so a stop/start cycle continues from the best values instead of restarting.
  *
- * What differs from ipvgo: fitness here is continuous (money) rather than a win rate, so the
- * score is the mean log growth across seeds — the geometric mean, which is what compounding
- * actually does. Averaging plain returns would let one explosive seed decide a genome.
+ * What differs from ipvgo: fitness here is continuous (money) rather than a win rate. The score
+ * is the mean early growth across seeds: log growth per 1000 updates until the account first
+ * reaches EARLY_GROWTH_TARGET. Log, because averaging plain returns would let one explosive seed
+ * decide a genome; up to a target, because past it the share caps put every genome on the same
+ * ceiling and the final number stops telling them apart.
  */
 
-import { DEFAULT_STOCK_TRADER_CONFIG, type StockTraderConfig } from "@/libraries/stock/config.js"
+import { DEFAULT_STOCK_TRADER_CONFIGS, type StockDataMode, type StockTraderConfig } from "@/libraries/stock/config.js"
 
 import { mulberry32 } from "./stockMarketModel.js"
 import type { BenchResult } from "./stockBenchCore.js"
@@ -36,8 +38,6 @@ export type StockGeneKey =
   | "impactScale"
   | "reserveFraction"
   | "enableShorts"
-  | "no4sEntryEdge"
-  | "no4sRotationCostFactor"
   | "historyTicks"
 
 export interface StockGeneSpec {
@@ -74,21 +74,13 @@ const PRICE_GENES: readonly StockGeneSpec[] = [
   { key: "enableShorts", label: "shorts", kind: "bool", min: 0, max: 1, step: 1, digits: 0 },
 ]
 
-// Only reachable without 4S data, so they are only genes in that mode: a gene that cannot
-// change the outcome would just be noise the search has to carry.
-const HISTORY_GENES: readonly StockGeneSpec[] = [
-  { key: "no4sEntryEdge", label: "entry edge (no 4S)", kind: "float", min: 0.001, max: 0.01, step: 0.001, digits: 3 },
-  {
-    key: "no4sRotationCostFactor",
-    label: "rotation hurdle (no 4S)",
-    kind: "int",
-    min: 8,
-    max: 256,
-    step: 8,
-    digits: 0,
-  },
-  { key: "historyTicks", label: "history updates", kind: "int", min: 5, max: 120, step: 5, digits: 0 },
-]
+// The no-4S set searches the same genes with ranges for a noisy edge estimate: a higher entry bar
+// and a much higher rotation hurdle, plus the history window, which only exists without 4S.
+const NO_4S_GENES: readonly StockGeneSpec[] = PRICE_GENES.map((spec) => {
+  if (spec.key === "entryEdge") return { ...spec, min: 0.001, max: 0.01, step: 0.001, digits: 3 }
+  if (spec.key === "rotationCostFactor") return { ...spec, min: 8, max: 256, step: 8 }
+  return spec
+}).concat([{ key: "historyTicks", label: "history updates", kind: "int", min: 5, max: 120, step: 5, digits: 0 }])
 
 /**
  * Smallest gap kept between the entry and exit thresholds. `exitEdge` at or above `entryEdge`
@@ -98,8 +90,9 @@ const HISTORY_GENES: readonly StockGeneSpec[] = [
  */
 const MIN_ENTRY_EXIT_GAP = 0.0005
 
-export function stockGeneSpecs(marketData: boolean): StockGeneSpec[] {
-  return marketData ? [...PRICE_GENES] : [...PRICE_GENES, ...HISTORY_GENES]
+/** The genes of one set of settings: `with4S` or `no4S` (config.ts). */
+export function stockGeneSpecs(mode: StockDataMode): StockGeneSpec[] {
+  return mode === "with4S" ? [...PRICE_GENES] : [...NO_4S_GENES]
 }
 
 /** The genes in play, as a partial config plus booleans. */
@@ -168,9 +161,9 @@ export function clampGenome(genome: StockGenome, specs: readonly StockGeneSpec[]
   return out
 }
 
-/** The shipped defaults, so a run has a status quo to beat. */
-export function defaultsGenome(specs: readonly StockGeneSpec[]): StockGenome {
-  const shipped: StockGenome = { ...DEFAULT_STOCK_TRADER_CONFIG }
+/** The shipped defaults of one set, so a run has a status quo to beat. */
+export function defaultsGenome(specs: readonly StockGeneSpec[], mode: StockDataMode): StockGenome {
+  const shipped: StockGenome = { ...DEFAULT_STOCK_TRADER_CONFIGS[mode] }
   return clampGenome(shipped, specs)
 }
 
@@ -222,14 +215,18 @@ export function breedGenomes(
 export interface GenomeScore {
   key: string
   runs: number
-  /** Mean of log(final / capital) across seeds. The fitness: this is log geometric growth. */
-  logGrowth: number
-  /** exp(logGrowth) - 1, i.e. the geometric mean return, which is what one account would earn. */
+  /**
+   * The fitness: mean early growth across seeds, i.e. log growth per 1000 updates until net worth
+   * first reached EARLY_GROWTH_TARGET (BenchResult.earlyGrowth). The slope of the chart's straight
+   * part, not the final net worth, which every strategy shares once the share caps bind.
+   */
+  earlyGrowth: number
+  /** exp(earlyGrowth) - 1: how much the account grows per 1000 updates on the way up. */
   growthPct: number
-  /** Middle seed's return, for reading against the mean. */
+  /** Middle seed's final return, for reading against the slope. */
   medianGrowthPct: number
   meanDrawdownPct: number
-  /** Standard error of `logGrowth`; how much of the gap between two genomes could be noise. */
+  /** Standard error of `earlyGrowth`; how much of the gap between two genomes could be noise. */
   se: number
   results: BenchResult[]
 }
@@ -241,7 +238,7 @@ export interface GenomeScore {
  * difference cancels it, exactly like the paired comparison the benchmark reports.
  */
 export interface PairedGain {
-  /** Mean per-seed log difference; exp() of it is the growth ratio. */
+  /** Mean per-seed early-growth difference, in log growth per 1000 updates. */
   diff: number
   se: number
   wins: number
@@ -254,10 +251,7 @@ export function pairedGain(genome: readonly BenchResult[], reference: readonly B
   for (const result of genome) {
     const other = bySeed.get(result.seed)
     if (!other) continue
-    diffs.push(
-      Math.log(Math.max(result.finalNetWorth, 1e-9) / Math.max(result.capital, 1)) -
-        Math.log(Math.max(other.finalNetWorth, 1e-9) / Math.max(other.capital, 1))
-    )
+    diffs.push(result.earlyGrowth - other.earlyGrowth)
   }
   if (diffs.length === 0) return null
   const diff = mean(diffs)
@@ -285,17 +279,17 @@ function median(values: readonly number[]): number {
 }
 
 export function scoreGenome(key: string, results: readonly BenchResult[]): GenomeScore {
-  const logs = results.map((result) => Math.log(Math.max(result.finalNetWorth, 1e-9) / Math.max(result.capital, 1)))
-  const logGrowth = mean(logs)
-  const spread = logs.length > 1 ? mean(logs.map((value) => (value - logGrowth) ** 2)) : 0
+  const slopes = results.map((result) => result.earlyGrowth)
+  const earlyGrowth = mean(slopes)
+  const spread = slopes.length > 1 ? mean(slopes.map((value) => (value - earlyGrowth) ** 2)) : 0
   return {
     key,
     runs: results.length,
-    logGrowth,
-    growthPct: Math.expm1(logGrowth),
+    earlyGrowth,
+    growthPct: Math.expm1(earlyGrowth),
     medianGrowthPct: median(results.map((result) => result.returnPct)),
     meanDrawdownPct: mean(results.map((result) => result.maxDrawdownPct)),
-    se: Math.sqrt(spread / Math.max(1, logs.length)),
+    se: Math.sqrt(spread / Math.max(1, slopes.length)),
     // A score is kept for every genome the search has ever measured, so it holds only what scoring
     // and the paired comparison read: the final numbers and the drawdown. The equity curve is one
     // point per update and perSymbol is 33 rows, so keeping either is what runs the tab out of
@@ -312,7 +306,7 @@ export function scoreGenome(key: string, results: readonly BenchResult[]): Genom
 
 function betterThan(a: GenomeScore, b: GenomeScore | null): boolean {
   if (!b) return true
-  if (a.logGrowth !== b.logGrowth) return a.logGrowth > b.logGrowth
+  if (a.earlyGrowth !== b.earlyGrowth) return a.earlyGrowth > b.earlyGrowth
   // Same growth: prefer the one that got there with less pain.
   return a.meanDrawdownPct < b.meanDrawdownPct
 }
@@ -343,6 +337,8 @@ export interface TuneGeneration {
 }
 
 export interface StockTunerOptions {
+  /** Which set of settings the genomes are; `specs` should be `stockGeneSpecs(mode)`. */
+  mode: StockDataMode
   specs: readonly StockGeneSpec[]
   population: number
   generations: number
@@ -360,6 +356,7 @@ export interface PendingGenome {
 }
 
 export class StockTuner {
+  readonly mode: StockDataMode
   readonly specs: readonly StockGeneSpec[]
   readonly generations: number
   readonly trainSeeds: readonly number[]
@@ -376,13 +373,14 @@ export class StockTuner {
   private lastRows: TuneRow[] = []
 
   constructor(options: StockTunerOptions) {
+    this.mode = options.mode
     this.specs = options.specs
     this.generations = Math.max(1, Math.floor(options.generations))
     this.size = Math.max(2, Math.floor(options.population))
     this.trainSeeds = [...options.trainSeeds]
     if (this.trainSeeds.length === 0) throw new Error("tuning needs at least one training seed")
     this.rng = mulberry32(Math.max(1, Math.floor(options.seed) || 1))
-    this.defaults = defaultsGenome(this.specs)
+    this.defaults = defaultsGenome(this.specs, this.mode)
     // 3x the training set, at least 60, drawn away from the training seeds so the final
     // comparison is on markets the search never selected against.
     const validationCount = Math.max(this.trainSeeds.length * 3, 60)

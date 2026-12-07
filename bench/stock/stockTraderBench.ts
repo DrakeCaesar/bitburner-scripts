@@ -15,9 +15,12 @@
 import { pathToFileURL } from "node:url"
 
 import {
-  DEFAULT_STOCK_TRADER_CONFIG,
-  mergeStockTraderConfig,
+  NO_4S_ONLY_KEYS,
+  mergeStockTraderConfigs,
+  type StockDataMode,
   type StockTraderConfig,
+  type StockTraderConfigs,
+  type StockTraderConfigsInput,
 } from "@/libraries/stock/config.js"
 import { buildConfigSummary } from "@/libraries/stock/trader.js"
 
@@ -29,10 +32,9 @@ import {
   SEED_STRIDE,
   StockTuner,
   aggregate,
-  cartesianConfigs,
-  defaultsGenome,
   genomeKey,
   logGrowth,
+  EARLY_GROWTH_TARGET,
   measureHeadroom,
   pairResults,
   pairedGain,
@@ -45,6 +47,7 @@ import {
   type Aggregate,
   type BenchResult,
   type GenomeScore,
+  type PairedGain,
   type PairedStats,
   type StockGeneSpec,
   type StockGenome,
@@ -67,7 +70,6 @@ const CONFIG_FLAGS: Record<string, ConfigFlagSpec> = {
   reserve: { key: "reserveFraction", kind: "number" },
   "entry-edge": { key: "entryEdge", kind: "number" },
   "exit-edge": { key: "exitEdge", kind: "number" },
-  "no4s-entry-edge": { key: "no4sEntryEdge", kind: "number" },
   "history-ticks": { key: "historyTicks", kind: "number" },
   "max-positions": { key: "maxOpenPositions", kind: "number" },
   "max-weight": { key: "maxWeight", kind: "number" },
@@ -75,7 +77,6 @@ const CONFIG_FLAGS: Record<string, ConfigFlagSpec> = {
   "min-new-weight": { key: "minNewWeight", kind: "number" },
   slices: { key: "slices", kind: "number" },
   rotation: { key: "rotationCostFactor", kind: "number" },
-  "no4s-rotation": { key: "no4sRotationCostFactor", kind: "number" },
   impact: { key: "impactScale", kind: "number" },
   "idle-fraction": { key: "idleEntryFraction", kind: "number" },
   variance: { key: "varianceScale", kind: "number" },
@@ -83,6 +84,39 @@ const CONFIG_FLAGS: Record<string, ConfigFlagSpec> = {
   "min-shares": { key: "minShares", kind: "number" },
   shorts: { key: "enableShorts", kind: "boolean" },
   "buy-4s-at": { key: "buy4sAtNetWorth", kind: "number" },
+}
+
+/** Both sets, each written to only by the flags that address it. */
+interface CliConfigs {
+  with4S: Partial<StockTraderConfig>
+  no4S: Partial<StockTraderConfig>
+}
+
+const MODES: readonly StockDataMode[] = ["with4S", "no4S"]
+const NO_4S_ONLY = new Set<string>(NO_4S_ONLY_KEYS)
+
+/**
+ * A config flag and the set(s) it writes: `--entry-edge` sets both, `--4s-entry-edge` only the
+ * with-4S set, `--no4s-entry-edge` only the no-4S set. `--no4s-rotation` keeps its old meaning that
+ * way. The no-4S-only fields (history, buy-4s-at) always go to the no-4S set.
+ */
+function resolveConfigFlag(flag: string): { spec: ConfigFlagSpec; modes: readonly StockDataMode[] } | null {
+  let name = flag
+  let modes: readonly StockDataMode[] = MODES
+  if (name.startsWith("no4s-")) {
+    name = name.slice(5)
+    modes = ["no4S"]
+  } else if (name.startsWith("4s-")) {
+    name = name.slice(3)
+    modes = ["with4S"]
+  }
+  const spec = CONFIG_FLAGS[name]
+  if (!spec) return null
+  if (NO_4S_ONLY.has(spec.key)) {
+    if (modes.length === 1 && modes[0] === "with4S") return null
+    modes = ["no4S"]
+  }
+  return { spec, modes }
 }
 
 interface CliOptions {
@@ -96,14 +130,14 @@ interface CliOptions {
   seedStream: number | null
   bitNode: number
   ownedSf8: number
-  config: Partial<StockTraderConfig>
+  config: CliConfigs
   /** Also run the shipped defaults on the same seeds and print the paired difference. */
   compare: boolean
   marketData: boolean
   /** Modelled stock-flagged hack/grow events per update on each held company's server. */
   influence: number
   baseline: "none" | "filtered" | "all"
-  grid: { flag: string; key: ConfigKey; values: number[] }[]
+  grid: { flag: string; key: ConfigKey; modes: readonly StockDataMode[]; values: number[] }[]
   json: boolean
   quiet: boolean
   symbols: number
@@ -149,7 +183,7 @@ function parseArgs(argv: readonly string[]): CliOptions {
     seedStream: null,
     bitNode: 8,
     ownedSf8: 3,
-    config: {},
+    config: { with4S: {}, no4S: {} },
     compare: false,
     marketData: true,
     influence: 0,
@@ -255,8 +289,9 @@ function parseArgs(argv: readonly string[]): CliOptions {
         const eqIdx = spec.indexOf("=")
         if (eqIdx === -1) throw new Error(`--grid expects <flag>=<v1,v2,...>, got '${spec}'`)
         const gridFlag = spec.slice(0, eqIdx).toLowerCase()
-        const configFlag = CONFIG_FLAGS[gridFlag]
-        if (!configFlag || configFlag.kind !== "number") {
+        const resolved = resolveConfigFlag(gridFlag)
+        const configFlag = resolved?.spec
+        if (!resolved || !configFlag || configFlag.kind !== "number") {
           throw new Error(`--grid does not support '${gridFlag}' (numeric config flags only)`)
         }
         const values = spec
@@ -265,7 +300,7 @@ function parseArgs(argv: readonly string[]): CliOptions {
           .filter((part) => part.trim() !== "")
           .map((part) => requireNumber(gridFlag, part))
         if (values.length === 0) throw new Error(`--grid ${gridFlag} needs at least one value`)
-        options.grid.push({ flag: gridFlag, key: configFlag.key, values })
+        options.grid.push({ flag: gridFlag, key: configFlag.key, modes: resolved.modes, values })
         break
       }
       case "headroom":
@@ -284,14 +319,17 @@ function parseArgs(argv: readonly string[]): CliOptions {
         options.help = true
         break
       default: {
-        const configFlag = CONFIG_FLAGS[flag]
-        if (!configFlag) throw new Error(`Unknown flag --${flag} (try --help)`)
+        const resolved = resolveConfigFlag(flag)
+        if (!resolved) throw new Error(`Unknown flag --${flag} (try --help)`)
+        const { spec: configFlag, modes } = resolved
+        let value: number | boolean
         if (configFlag.kind === "boolean") {
           const text = eq !== -1 ? raw.slice(eq + 1) : argv[i + 1]?.startsWith("--") ? "1" : (argv[++i] ?? "1")
-          ;(options.config as Record<string, unknown>)[configFlag.key] = parseNumberArg(text) !== 0
+          value = parseNumberArg(text) !== 0
         } else {
-          ;(options.config as Record<string, unknown>)[configFlag.key] = requireNumber(flag, nextValue())
+          value = requireNumber(flag, nextValue())
         }
+        for (const mode of modes) (options.config[mode] as Record<string, unknown>)[configFlag.key] = value
         break
       }
     }
@@ -299,8 +337,9 @@ function parseArgs(argv: readonly string[]): CliOptions {
 
   // `--no-4s` models a player who never buys the API, which is what every earlier comparison meant.
   // Ask for the purchase explicitly with `--buy-4s-at <amount>` to measure it.
-  if (!options.marketData && options.config.buy4sAtNetWorth === undefined) {
-    options.config.buy4sAtNetWorth = 0
+  // `--tune` measures the no-4S set with the purchase, as a fresh BitNode would see it.
+  if (!options.marketData && !options.tune && options.config.no4S.buy4sAtNetWorth === undefined) {
+    options.config.no4S.buy4sAtNetWorth = 0
   }
 
   return options
@@ -327,6 +366,9 @@ Seeds
   --seed-range <a-b>   Run exactly seeds a..b inclusive, e.g. --seed-range 1-100
 
 Config overrides (defaults come from src/libraries/stock/config.ts)
+  The strategy keeps two sets of settings and uses the with-4S one whenever 4S is owned. A plain
+  flag sets both sets; prefix it with 4s- or no4s- to set one, e.g. --no4s-entry-edge 0.004.
+  --history-ticks and --buy-4s-at only exist in the no-4S set. Defaults below are with-4S.
   --entry-edge <f>          Min |(2*forecast-1)*volatility| for a company to get money (default 0.0025)
   --exit-edge <f>           Close when the edge falls to this (default 0)
   --max-positions <n>       Most companies held at once (default 8)
@@ -340,10 +382,10 @@ Config overrides (defaults come from src/libraries/stock/config.ts)
   --money-keep <n>          Cash kept back in dollars; the larger reserve wins (default 0)
   --min-shares <n>          Skip orders below this size (default 50)
   --shorts <0|1>            Enable short positions
-  --buy-4s-at <n>           Buy the 4S TIX API once net worth reaches n (default 30b in game,
+  --buy-4s-at <n>           Buy the 4S TIX API once net worth reaches n (default 50b in game,
                             0 under --no-4s)
-  --no4s-entry-edge <f>     Entry threshold when there is no 4S data (default 0.003)
-  --no4s-rotation <f>       Rotation hurdle when there is no 4S data (default 64)
+  --no4s-entry-edge <f>     Entry threshold of the no-4S set (default 0.003)
+  --no4s-rotation <f>       Rotation hurdle of the no-4S set (default 64)
   --history-ticks <n>       Updates used to estimate edge and volatility without 4S (default 40)
   --idle-fraction <f>       Entry bar for otherwise idle cash, as a fraction of the entry bar (default 0.6)
   --variance <f>            Weight on the variance drag of log growth in the allocation (default 1)
@@ -358,9 +400,11 @@ Config overrides (defaults come from src/libraries/stock/config.ts)
                             difference, plus the same-seed (paired) ratio and its 95% interval
 
 Genetic tuning (searches the config for you, on the seeds given above)
-  --tune               Run the search instead of a single config. Trains on the seeds from
-                       --seed-range/--seed-stream/--seeds, then checks the winner against the
-                       shipped defaults on held-back seeds the search never saw
+  --tune               Run the search instead of a single config, for both sets in one go:
+                       first the with-4S set on runs with 4S, then the no-4S set on runs without
+                       it (which switch to the tuned with-4S set once they buy the API). Trains on
+                       the seeds from --seed-range/--seed-stream/--seeds, then checks each winner
+                       against the shipped defaults on held-back seeds the search never saw
   --generations <n>    Generations to breed (default 6)
   --population <n>     Genomes per generation, at least 2 (default 6)
   --tune-seed <n>      Seed for the search's own random stream (default 1)
@@ -379,6 +423,7 @@ Reporting
 
 Grid sweeps (runs every combination across all seeds)
   --grid entry-edge=0.002,0.0025,0.003 --grid max-positions=3,4,5
+  (4s-/no4s- prefixes work here too)
 
 GUI: pnpm run stock:viz  ->  open bench/stock/stockTraderViz.html
 `
@@ -394,7 +439,7 @@ function seedList(options: CliOptions): number[] {
   return Array.from({ length: options.seeds }, (_, i) => options.seed + i * SEED_STRIDE)
 }
 
-function runSeeds(options: CliOptions, config: Partial<StockTraderConfig>): BenchResult[] {
+function runSeeds(options: CliOptions, config: StockTraderConfigsInput): BenchResult[] {
   return seedList(options).map((seed) =>
     runTraderScenario({
       seed,
@@ -423,6 +468,9 @@ const money = (value: number, digits?: number): string =>
 const count = (value: number): string => groupDigits(value, 0)
 const pct = (value: number): string => `${groupDigits(value * 100, 2)}%`
 const signedPct = (value: number): string => `${value >= 0 ? "+" : "-"}${groupDigits(Math.abs(value) * 100, 2)}%`
+/** Early growth, in log growth per 1000 updates (BenchResult.earlyGrowth). */
+const slope = (value: number): string => value.toFixed(3)
+const signedSlope = (value: number): string => `${value >= 0 ? "+" : "-"}${Math.abs(value).toFixed(3)}`
 const signedMoney = (value: number): string => `${value >= 0 ? "+" : "-"}${money(Math.abs(value))}`
 const pad = (text: string, width: number, align: "left" | "right" = "right"): string =>
   align === "right" ? text.padStart(width) : text.padEnd(width)
@@ -443,14 +491,13 @@ function seedLabel(options: CliOptions): string {
   return `seed ${options.seed} (${count})`
 }
 
-function printHeader(options: CliOptions, config: Partial<StockTraderConfig>): void {
+function printHeader(options: CliOptions, config: StockTraderConfigsInput): void {
   const sim = new StockMarketSim({ seed: options.seed, cash: options.capital })
   const ns = createNsStub(sim, {
     bitNode: options.bitNode,
     ownedSf8: options.ownedSf8,
     marketData: options.marketData,
   })
-  const merged = mergeStockTraderConfig(config)
   console.log("=== stock trader benchmark (bitburner-src market model) ===")
   console.log(
     `market   ${sim.stocks.length} symbols | ${MS_PER_STOCK_UPDATE / 1000}s per update | 75-update cycles | ` +
@@ -460,14 +507,15 @@ function printHeader(options: CliOptions, config: Partial<StockTraderConfig>): v
     `run      ${seedLabel(options)} | capital ${money(options.capital)} | ` +
       `${count(options.ticks)} updates (${gameHours(options.ticks).toFixed(1)}h) | BitNode ${options.bitNode}`
   )
-  console.log(`strategy ${buildConfigSummary(ns as never, merged)}`)
+  console.log(`strategy ${buildConfigSummary(ns as never, config)}`)
   if (options.influence > 0) {
     console.log(`hacking  ${options.influence} stock-flagged grow/hack events per update on each held company's server`)
   }
 }
 
 /** Guards that explain a run which cannot mean anything. Printed in every mode, including --quiet. */
-function printWarnings(options: CliOptions, merged: StockTraderConfig): void {
+function printWarnings(options: CliOptions, configs: StockTraderConfigs): void {
+  const merged = options.marketData ? configs.with4S : configs.no4S
   if (options.capital <= merged.moneyKeep) {
     console.log(
       `warning  capital (${money(options.capital)}) is at or below money-keep (${money(merged.moneyKeep)}); ` +
@@ -539,6 +587,11 @@ function printAggregate(results: readonly BenchResult[], label: string): void {
     `return  mean ${signedPct(stats.meanReturnPct)} | median ${signedPct(stats.medianReturnPct)} | ` +
       `std ${pct(stats.stdReturnPct)} | min ${signedPct(stats.minReturnPct)} | max ${signedPct(stats.maxReturnPct)}`
   )
+  console.log(
+    `growth  ${slope(stats.meanEarlyGrowth)} log per 1000 updates up to ${money(EARLY_GROWTH_TARGET)} | ` +
+      `${stats.reachedTarget}/${stats.runs} reached it` +
+      (stats.medianUpdatesToTarget === null ? "" : `, median ${groupDigits(stats.medianUpdatesToTarget)} updates`)
+  )
   console.log(`risk    mean max drawdown -${pct(stats.meanMaxDrawdownPct)} | worst -${pct(stats.worstMaxDrawdownPct)}`)
   console.log(
     `capital ${pct(stats.meanExposurePct)} of net worth in positions | ${pct(stats.meanFlatTickPct)} of ticks flat` +
@@ -573,13 +626,17 @@ function warnFeeShare(results: readonly BenchResult[]): void {
 function printPaired(stats: PairedStats, better: string, baseline: string): void {
   const ratio = (value: number): string => `${value >= 100 ? groupDigits(Math.round(value)) : value.toFixed(2)}x`
   const verdict =
-    stats.lowRatio > 1
-      ? `${better} is better on average (95% interval excludes 1x)`
-      : stats.highRatio < 1
-        ? `${baseline} is better on average (95% interval excludes 1x)`
-        : `no measurable difference at this horizon (interval spans 1x)`
+    stats.growthLow > 0
+      ? `${better} grows faster early on (95% interval excludes 0)`
+      : stats.growthHigh < 0
+        ? `${baseline} grows faster early on (95% interval excludes 0)`
+        : `no measurable difference in early growth (interval spans 0)`
   console.log(
-    `\npaired  net worth ratio ${better} / ${baseline}, same seed: ${stats.wins}/${stats.runs} seeds better | ` +
+    `\npaired  early growth ${better} - ${baseline}, same seed: ${stats.growthWins}/${stats.runs} seeds faster | ` +
+      `${signedSlope(stats.growthDiff)} log per 1000 updates (95% ${signedSlope(stats.growthLow)} - ${signedSlope(stats.growthHigh)})`
+  )
+  console.log(
+    `        final net worth ratio ${better} / ${baseline}, same seed: ${stats.wins}/${stats.runs} seeds better | ` +
       `geometric mean ${ratio(stats.geometricRatio)} (95% ${ratio(stats.lowRatio)} - ${ratio(stats.highRatio)}) | ` +
       `median ${ratio(stats.medianRatio)}`
   )
@@ -607,17 +664,48 @@ function printSeedTable(results: readonly BenchResult[]): void {
 }
 
 interface GridRow {
-  config: Partial<StockTraderConfig>
+  config: StockTraderConfigsInput
+  /** The swept value per grid entry, in `options.grid` order. */
+  values: number[]
   stats: Aggregate
 }
 
+/** Every combination of the grid entries on top of the base sets. */
+function gridConfigs(options: CliOptions): { config: StockTraderConfigsInput; values: number[] }[] {
+  let rows: { config: CliConfigs; values: number[] }[] = [
+    { config: { with4S: { ...options.config.with4S }, no4S: { ...options.config.no4S } }, values: [] },
+  ]
+  for (const entry of options.grid) {
+    const next: typeof rows = []
+    for (const row of rows) {
+      for (const value of entry.values) {
+        const config: CliConfigs = { with4S: { ...row.config.with4S }, no4S: { ...row.config.no4S } }
+        for (const mode of entry.modes) (config[mode] as Record<string, unknown>)[entry.key] = value
+        next.push({ config, values: [...row.values, value] })
+      }
+    }
+    rows = next
+  }
+  return rows
+}
+
 function printGrid(rows: readonly GridRow[], options: CliOptions): void {
-  console.log(`\n--- grid sweep: ${rows.length} configs x ${options.seeds} seeds, ranked by mean return ---`)
-  const headers = [...options.grid.map((g) => g.flag), "mean", "median", "std", "meanDD", "trades", "commission"]
+  console.log(`\n--- grid sweep: ${rows.length} configs x ${options.seeds} seeds, ranked by early growth ---`)
+  const headers = [
+    ...options.grid.map((g) => g.flag),
+    "growth/1k",
+    "mean",
+    "median",
+    "std",
+    "meanDD",
+    "trades",
+    "commission",
+  ]
   const aligns: ("left" | "right")[] = headers.map(() => "right")
   const configText = (value: number): string => (Number.isInteger(value) ? groupDigits(value) : String(value))
   const body = rows.map((row) => [
-    ...options.grid.map((g) => configText(Number(row.config[g.key]))),
+    ...row.values.map((value) => configText(value)),
+    slope(row.stats.meanEarlyGrowth),
     signedPct(row.stats.meanReturnPct),
     signedPct(row.stats.medianReturnPct),
     pct(row.stats.stdReturnPct),
@@ -656,7 +744,7 @@ function printGenome(genome: StockGenome, specs: readonly StockGeneSpec[]): stri
 }
 
 function printTuneRows(report: TuneGeneration, specs: readonly StockGeneSpec[], started: number): void {
-  const headers = ["rank", ...specs.map((spec) => spec.label), "growth", "+-se", "vs default", "maxDD"]
+  const headers = ["rank", ...specs.map((spec) => spec.label), "growth/1k", "+-se", "vs default", "maxDD"]
   const body = report.rows.map((row) => [
     String(row.rank),
     ...specs.map((spec) => {
@@ -669,17 +757,17 @@ function printTuneRows(report: TuneGeneration, specs: readonly StockGeneSpec[], 
           ? String(value)
           : Number(value).toFixed(spec.digits)
     }),
-    signedPct(row.score.growthPct),
-    `+-${groupDigits(row.score.se * 100, 2)}%`,
-    row.gain ? `${signedPct(Math.expm1(row.gain.diff))} +-${groupDigits(row.gain.se * 100, 2)}%` : "-",
+    slope(row.score.earlyGrowth),
+    `+-${slope(row.score.se)}`,
+    row.gain ? `${signedSlope(row.gain.diff)} +-${slope(row.gain.se)}` : "-",
     `-${pct(row.score.meanDrawdownPct)}`,
   ])
   const widths = headers.map((header, i) => Math.max(header.length, ...body.map((cells) => (cells[i] ?? "").length)))
   const aligns: ("left" | "right")[] = headers.map(() => "right")
   const leader = report.rows[0]
   console.log(
-    `\ngen ${report.index}/${report.generations}  best ${signedPct(leader.score.growthPct)}` +
-      (leader.gain ? ` (${signedPct(Math.expm1(leader.gain.diff))} vs default)` : "") +
+    `\ngen ${report.index}/${report.generations}  best ${slope(leader.score.earlyGrowth)}/1k updates` +
+      (leader.gain ? ` (${signedSlope(leader.gain.diff)} vs default)` : "") +
       `  [${report.cached} reused, ${report.evaluated} measured]` +
       (report.improved ? "  <- new best" : "")
   )
@@ -689,44 +777,45 @@ function printTuneRows(report: TuneGeneration, specs: readonly StockGeneSpec[], 
   console.log(`elapsed ${((performance.now() - started) / 1000).toFixed(1)}s`)
 }
 
-function runTune(options: CliOptions): number {
-  const specs = stockGeneSpecs(options.marketData)
-  // Tuning on one seed is meaningless: the fitness would be a single market's opinion. When
-  // the caller did not ask for a seed set, use a contiguous block so a run is still a search.
-  const requested = seedList(options)
-  const trainSeeds = requested.length >= 4 ? requested : Array.from({ length: 16 }, (_, i) => options.seed + i)
+interface TunePhaseResult {
+  /** The winner's settings for this set, or the base set when the search found nothing better. */
+  config: Partial<StockTraderConfig>
+  genome: StockGenome
+  tuned: GenomeScore
+  baseline: GenomeScore
+  gain: PairedGain | null
+}
+
+/**
+ * Search one set. `others` is the rest of the config: in the no-4S phase that is the tuned with-4S
+ * set, because a run that buys the API trades on it from then on.
+ */
+function tunePhase(
+  options: CliOptions,
+  mode: StockDataMode,
+  others: CliConfigs,
+  trainSeeds: readonly number[],
+  started: number
+): TunePhaseResult {
+  const specs = stockGeneSpecs(mode)
   const tuner = new StockTuner({
+    mode,
     specs,
     population: options.population,
     generations: options.generations,
     seed: options.tuneSeed,
     trainSeeds,
   })
-  const merged = mergeStockTraderConfig(options.config)
-  const started = performance.now()
-
-  console.log("=== stock trader tuner (bitburner-src market model) ===")
-  console.log(
-    `market   ${new StockMarketSim({ seed: trainSeeds[0], cash: options.capital }).stocks.length} symbols | ` +
-      `${MS_PER_STOCK_UPDATE / 1000}s per update | 75-update cycles | commission ${money(STOCK_MARKET_COMMISSION)}`
-  )
-  console.log(
-    `run      ${seedLabel(options)} | capital ${money(options.capital)} | ` +
-      `${count(options.ticks)} updates (${gameHours(options.ticks).toFixed(1)}h) | BitNode ${options.bitNode}`
-  )
-  console.log(
-    `search   ${options.population} genomes x ${options.generations} generations, ` +
-      `${trainSeeds.length} training seed${trainSeeds.length === 1 ? "" : "s"}, ` +
-      `${tuner.validationSeeds.length} held back | search seed ${options.tuneSeed}`
-  )
+  const marketData = mode === "with4S"
+  console.log(`\n=== ${marketData ? "with 4S: the published forecast" : "without 4S: edges estimated from prices"} ===`)
   console.log(`genes    ${specs.map((spec) => `${spec.label} ${spec.min}-${spec.max}`).join(", ")}`)
-  console.log(`fitness  mean log growth over the training seeds (geometric mean return), tie-break lower drawdown`)
-  console.log(`mode     ${options.marketData ? "4S forecast" : "no 4S, edge from price history"}`)
-  if (merged.moneyKeep > 0)
-    console.log(`fixed    money keep ${money(merged.moneyKeep)}, min shares ${count(merged.minShares)}`)
 
+  const configFor = (genome: StockGenome): CliConfigs => ({
+    ...others,
+    [mode]: tuner.config(genome, others[mode]),
+  })
   const runGenome = (genome: StockGenome, seeds: readonly number[]): GenomeScore => {
-    const config = tuner.config(genome, options.config)
+    const config = configFor(genome)
     const results = seeds.map((seed) =>
       runTraderScenario({
         seed,
@@ -735,7 +824,7 @@ function runTune(options: CliOptions): number {
         config,
         bitNode: options.bitNode,
         ownedSf8: options.ownedSf8,
-        marketData: options.marketData,
+        marketData,
         influence: options.influence,
       })
     )
@@ -751,27 +840,70 @@ function runTune(options: CliOptions): number {
   const best = tuner.best
   if (!best) throw new Error("the search produced no genome")
   const tuned = runGenome(best.genome, tuner.validationSeeds)
-  const baseline = runGenome(defaultsGenome(specs), tuner.validationSeeds)
+  const baseline = runGenome(tuner.defaultGenome, tuner.validationSeeds)
   const gain = pairedGain(tuned.results, baseline.results)
-  const ratio = Math.exp(tuned.logGrowth - baseline.logGrowth)
 
   console.log(`\nvalidated on ${count(tuner.validationSeeds.length)} held-back seeds:`)
   console.log(
-    `  tuned    ${signedPct(tuned.growthPct)} +-${groupDigits(tuned.se * 100, 2)}%  ` +
-      `median ${signedPct(tuned.medianGrowthPct)}  maxDD -${pct(tuned.meanDrawdownPct)}`
+    `  tuned    ${slope(tuned.earlyGrowth)}/1k +-${slope(tuned.se)}  ` +
+      `final median ${signedPct(tuned.medianGrowthPct)}  maxDD -${pct(tuned.meanDrawdownPct)}`
   )
   console.log(
-    `  default  ${signedPct(baseline.growthPct)} +-${groupDigits(baseline.se * 100, 2)}%  ` +
-      `median ${signedPct(baseline.medianGrowthPct)}  maxDD -${pct(baseline.meanDrawdownPct)}`
+    `  default  ${slope(baseline.earlyGrowth)}/1k +-${slope(baseline.se)}  ` +
+      `final median ${signedPct(baseline.medianGrowthPct)}  maxDD -${pct(baseline.meanDrawdownPct)}`
   )
   if (gain) {
     console.log(
-      `  paired   ${signedPct(Math.expm1(gain.diff))} +-${groupDigits(gain.se * 100, 2)}% per seed, ` +
-        `better on ${count(gain.wins)}/${count(gain.runs)} seeds  (growth ratio ${groupDigits(ratio, 2)}x)`
+      `  paired   ${signedSlope(gain.diff)} +-${slope(gain.se)} log per 1000 updates, ` +
+        `faster on ${count(gain.wins)}/${count(gain.runs)} seeds`
     )
   }
-  console.log(`\nbest genome: ${printGenome(best.genome, specs)}`)
-  if (options.json) console.log(JSON.stringify({ genome: best.genome, tuned, baseline, gain }, null, 2))
+  console.log(`best ${mode} genome: ${printGenome(best.genome, specs)}`)
+  return { config: configFor(best.genome)[mode], genome: best.genome, tuned, baseline, gain }
+}
+
+function runTune(options: CliOptions): number {
+  // Tuning on one seed is meaningless: the fitness would be a single market's opinion. When
+  // the caller did not ask for a seed set, use a contiguous block so a run is still a search.
+  const requested = seedList(options)
+  const trainSeeds = requested.length >= 4 ? requested : Array.from({ length: 16 }, (_, i) => options.seed + i)
+  const merged = mergeStockTraderConfigs(options.config)
+  const started = performance.now()
+
+  console.log("=== stock trader tuner (bitburner-src market model) ===")
+  console.log(
+    `market   ${new StockMarketSim({ seed: trainSeeds[0], cash: options.capital }).stocks.length} symbols | ` +
+      `${MS_PER_STOCK_UPDATE / 1000}s per update | 75-update cycles | commission ${money(STOCK_MARKET_COMMISSION)}`
+  )
+  console.log(
+    `run      ${seedLabel(options)} | capital ${money(options.capital)} | ` +
+      `${count(options.ticks)} updates (${gameHours(options.ticks).toFixed(1)}h) | BitNode ${options.bitNode}`
+  )
+  console.log(
+    `search   two sets, ${options.population} genomes x ${options.generations} generations each, ` +
+      `${trainSeeds.length} training seed${trainSeeds.length === 1 ? "" : "s"} | search seed ${options.tuneSeed}`
+  )
+  console.log(
+    `fitness  early growth: log growth per 1000 updates until ${money(EARLY_GROWTH_TARGET)}, tie-break lower drawdown`
+  )
+  if (merged.with4S.moneyKeep > 0)
+    console.log(`fixed    money keep ${money(merged.with4S.moneyKeep)}, min shares ${count(merged.with4S.minShares)}`)
+
+  const with4S = tunePhase(options, "with4S", options.config, trainSeeds, started)
+  const no4S = tunePhase(options, "no4S", { ...options.config, with4S: with4S.config }, trainSeeds, started)
+
+  if (options.json) {
+    console.log(
+      JSON.stringify(
+        {
+          with4S: { genome: with4S.genome, tuned: with4S.tuned, baseline: with4S.baseline, gain: with4S.gain },
+          no4S: { genome: no4S.genome, tuned: no4S.tuned, baseline: no4S.baseline, gain: no4S.gain },
+        },
+        null,
+        2
+      )
+    )
+  }
   console.log(`\nelapsed ${((performance.now() - started) / 1000).toFixed(1)}s`)
   return 0
 }
@@ -812,17 +944,12 @@ function main(): number {
       return runTune(options)
     }
     if (options.grid.length > 0) {
-      const grid: Record<string, readonly number[]> = {}
-      for (const entry of options.grid) {
-        const key = entry.key as string
-        grid[key] = [...(grid[key] ?? []), ...entry.values]
-      }
-      const configs = cartesianConfigs(options.config, grid as Parameters<typeof cartesianConfigs>[1])
-      const rows: GridRow[] = configs.map((config) => ({
+      const rows: GridRow[] = gridConfigs(options).map(({ config, values }) => ({
         config,
+        values,
         stats: aggregate(runSeeds(options, config)),
       }))
-      rows.sort((a, b) => b.stats.meanReturnPct - a.stats.meanReturnPct)
+      rows.sort((a, b) => b.stats.meanEarlyGrowth - a.stats.meanEarlyGrowth)
 
       if (options.json) {
         console.log(
@@ -845,10 +972,8 @@ function main(): number {
     // by the paired ratio instead of two noisy means. A run that will not buy the 4S API (the
     // `--no-4s` default, or `--buy-4s-at 0`) is compared against defaults that also do not buy it,
     // otherwise the pair measures a policy change as well as the setting under test.
-    const compareConfig =
-      options.config.buy4sAtNetWorth === 0
-        ? { ...DEFAULT_STOCK_TRADER_CONFIG, buy4sAtNetWorth: 0 }
-        : DEFAULT_STOCK_TRADER_CONFIG
+    const compareConfig: StockTraderConfigsInput =
+      options.config.no4S.buy4sAtNetWorth === 0 ? { no4S: { buy4sAtNetWorth: 0 } } : {}
     const comparisons = options.compare
       ? [{ label: "shipped defaults", results: runSeeds(options, compareConfig) }]
       : []
@@ -879,7 +1004,7 @@ function main(): number {
         JSON.stringify(
           {
             options,
-            config: mergeStockTraderConfig(options.config),
+            config: mergeStockTraderConfigs(options.config),
             aggregate: aggregate(results),
             runs: results.map(stripCurve),
             comparisons: comparisons.map((entry) => ({
@@ -902,7 +1027,7 @@ function main(): number {
     }
 
     if (!options.quiet) printHeader(options, options.config)
-    printWarnings(options, mergeStockTraderConfig(options.config))
+    printWarnings(options, mergeStockTraderConfigs(options.config))
 
     if (options.quiet) {
       for (const result of results) {

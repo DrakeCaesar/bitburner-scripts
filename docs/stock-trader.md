@@ -171,8 +171,19 @@ every size (section 13).
 
 **Without 4S data** the game throws from `getForecast`/`getVolatility`, so both are estimated from
 prices (section 11): the market cycle is found from the prices themselves, each company's edge is
-tracked across cycles, and the same rules run on the estimates with a higher entry bar
-(`no4sEntryEdge`) and a much higher rotation hurdle (`no4sRotationCostFactor`).
+tracked across cycles, and the same rules run on the estimates with a higher entry bar and a much
+higher rotation hurdle.
+
+**Two config sets, one per data source.** The config is a pair, `{ with4S, no4S }`
+(`StockTraderConfigs`, `src/libraries/stock/config.ts`). Each set is a complete `StockTraderConfig`;
+the trader reads `has4SDataTixApi()` every update and trades on the matching one, so the moment it
+buys 4S it switches to the with-4S set. Both sets carry the same settings, with different defaults
+where the measurements differ (entry edge 0.25% vs 0.3%, rotation hurdle 8 vs 64), plus two that only
+the no-4S set has: `historyTicks` (the price window of the estimates) and `buy4sAtNetWorth` (when to buy
+the API, which only means something before you own it). There is no with-4S-only setting. `moneyKeep`
+is the account's floor, the script's first argument, and applies to both. 4S stays for the rest of the
+BitNode, so the first run of a BitNode climbs on the no-4S set and every later one starts on the
+with-4S set — which is why the two are tuned and scored separately rather than as one average.
 
 **Hacking can push forecasts our way** (section 12): the script tells hack/grow workers which
 company servers to influence, at no RAM cost to them.
@@ -323,9 +334,10 @@ capital.
 The market has a _fixed size_ and your money does not. `getMaxShares` is 20% of a company and never
 grows, so as the account compounds, more and more of it cannot be placed above the entry edge. The
 aggregate report's `capital ... % of net worth in positions` shows it: below ~60%, extra time can no
-longer compound and the score measures which companies happened to be capped during a price run.
-**Use 3000 updates for judging changes**; at very long horizons a single seed can suggest the opposite
-verdict, and only many seeds are trustworthy.
+longer compound and the final number measures which companies happened to be capped during a price
+run. That is why the bench scores **early growth** (next section) rather than final net worth: the
+default horizon is 24 hours (14,400 updates from $250m, the BN8 opening), which shows the whole curve,
+but every strategy ends on the same ceiling, so only the slope on the way up tells them apart.
 
 ### What counts as a valid number of updates
 
@@ -336,22 +348,36 @@ verdict, and only many seeds are trustworthy.
 | **41 or more** for the no-4S estimate to be at full strength | `historyTicks` defaults to 40, so the window only fills at update 41.                                  |
 | **150 or more** for the no-4S cycle-aware estimate           | The cycle phase is only trusted after 150 updates of prices; before that the moving average is used.   |
 | **2 or more** to draw a chart                                | A single point has no line.                                                                            |
-| **~20,000 or less** for a meaningful comparison              | Past that the share caps bind and the score turns into a draw from a wide distribution.                |
+| long enough to reach $1t                                     | Early growth is measured up to $1t; a run that stops short is scored on its whole length instead.      |
 
 ## 8. Measuring a change honestly
+
+### The score: early growth
+
+Wealth compounds, so until the share caps bind the chart's log line is straight, and its slope is what
+a strategy controls. **Early growth** is that slope: log growth per 1000 updates until net worth first
+reaches **$1t** (`EARLY_GROWTH_TARGET`), or over the whole run if it never gets there. $1t sits just
+below the bend, which starts once the account is a few percent of the value of every company's 20%
+cap (about $6–9t). For scale, the shipped rules score about 1.6–1.7 with 4S; +0.1 is about 1.35×
+more money after 3000 updates. The report also gives how many seeds reached $1t and the median
+number of updates they took. Final net worth is still printed, but it no longer decides anything.
 
 ### How many seeds is enough
 
 One seed cannot separate two configs, because the spread between seeds is comparable to the mean.
 `--compare` (CLI) and the GUI's cards therefore report a **paired** comparison: both configs run on
-the _same_ seeds, so each seed contributes one ratio instead of two independent noisy numbers.
+the _same_ seeds, so each seed contributes one difference instead of two independent noisy numbers.
+A 1% instead of 10% cash reserve, 12 seeds at the defaults:
 
 ```
-paired  net worth ratio this config / shipped defaults, same seed: 93/100 seeds better | geometric mean 1.73x (95% 1.61x - 1.86x)
-verdict this config is better on average (95% interval excludes 1x)
+paired  early growth this config - shipped defaults, same seed: 12/12 seeds faster | +0.116 log per 1000 updates (95% +0.076 - +0.156)
+        final net worth ratio this config / shipped defaults, same seed: 3/12 seeds better | geometric mean 0.88x (95% 0.71x - 1.08x) | median 0.96x
+verdict this config grows faster early on (95% interval excludes 0)
 ```
 
-At 3000 updates, 20–25 seeds is enough to see a real difference; use 100 for something subtle.
+The second line is why the score changed: after 24 hours both configs sit on the same ceiling, and the
+final ratio cannot see a faster climb. 20–25 seeds are enough for a difference of 0.05; use 100 for
+something subtle.
 
 ### Where the seeds come from
 
@@ -372,14 +398,17 @@ policy rather than part of a config; a line that never traded is labelled `(no t
 
 ## 9. How to watch it happen
 
-- `pnpm run tools` → open `http://localhost:5173/bench/stock/stockTraderViz.html`. One run draws the strategy **as
-  shipped**, the stored **tuned** genome, the **edited config** (only when it differs from those), and
-  the buy-and-hold references, each as the median seed with a p10–p90 band. The status line reports
-  tuned against shipped on the same seeds, and the cards compare the edited config with the shipped
-  one. There is one strategy, with and without 4S; the earlier v4 and v6 reference lines were removed
-  with the code paths they measured.
+- `pnpm run tools` → open `http://localhost:5173/bench/stock/stockTraderViz.html`. The config form shows
+  both sets one below the other: **Without 4S** (the common settings, then history and the 4S purchase
+  threshold) and **With 4S**. Money keep sits with the market, since it applies to both. One run draws
+  two charts side by side: **left without 4S** (the run starts without the API and switches to the
+  with-4S set if it buys it), **right with 4S** from the first update. Each draws the strategy **as
+  shipped**, the stored **tuned** sets, the **edited config** (only when it differs from those), and
+  the buy-and-hold references, each as the median seed with a p10–p90 band, with its own cards and
+  per-company table. The status line reports tuned against shipped per side, on the same seeds.
 - **The legend is the switchboard.** It is a table — series, seeds, median return, p10, p90 — and
-  clicking a row hides that line; clicking again brings it back. The axis rescales to what is drawn.
+  clicking a row hides that line on both charts; clicking again brings it back. Each axis rescales to
+  what is drawn.
 - `pnpm run test:stock -- --rotation 4 --compare --seed-range 1-100` prints a changed config's paired
   comparison against the shipped defaults in the terminal.
 - In game, the trader's Positions tab shows an **Edge** column next to Forecast and Vol, so you can
@@ -421,9 +450,10 @@ more genes join (entry edge, rotation hurdle and history length for the estimate
 cannot change the outcome would only be noise. `moneyKeep`, `minShares`, `minNewWeight` and `slices`
 stay out: they are questions of scale or precision, not strategy.
 
-**Fitness** is the mean of `log(final money / starting money)` over the training seeds — the
-_geometric_ mean growth. Ties break toward the lower drawdown. Not the plain mean return: one
-explosive seed would decide a genome's fate.
+**Fitness** is the mean early growth over the training seeds (section 8): log growth per 1000
+updates until the account first reaches $1t. Ties break toward the lower drawdown. It is a log
+measure, so one explosive seed cannot decide a genome's fate, and it stops at $1t, because past it
+the share caps put every genome on the same ceiling.
 
 ### Three ideas that make it work
 
@@ -442,7 +472,7 @@ explosive seed would decide a genome's fate.
 population = defaults + random genomes   (or: stored best + mutations around it, on a resume)
 repeat for each generation:
     measure every genome the cache does not have   (population x seeds runs)
-    rank by geometric mean growth
+    rank by early growth
     keep the best two   (elitism)
     fill the rest: tournament-of-2 parents -> uniform crossover per gene
                    -> 40% chance of nudging each gene, clamped to its range
@@ -455,10 +485,10 @@ because an exit at or above the entry closes every position the tick after it op
 
 ### How to read the numbers
 
-- **growth** is the geometric mean return over the training seeds, **±se** its standard error. A gap
+- **growth/1k** is the mean early growth over the training seeds, **±se** its standard error. A gap
   smaller than about two standard errors is not yet a gap.
-- **vs default** is the paired difference against the shipped config on the same seeds. This is the
-  honest "is it better" column.
+- **vs default** is the paired early-growth difference against the shipped config on the same seeds.
+  This is the honest "is it better" column.
 - **maxDD** is the average worst drawdown, the tie-breaker.
 
 Sixteen training seeds and nine genes is enough to fit noise, and the search will do exactly that if
@@ -466,15 +496,22 @@ you let it: a training gain that turns negative on the held-back seeds is the to
 
 ### Running it
 
-- GUI: **Genetic tuning** section. The result is stored and charted as **tuned**; _Apply best to
-  form_ loads it into the config. **Export** saves it as `stock-tune-yyyy-mm-dd-hh-mm.json` (the
-  genome, the growth it scored, how far the search ran, and the config it was measured against);
-  **Import file...** replaces the stored result. Imported genes are clamped to the search's own
-  ranges and unknown genes dropped, so a hand-edited file cannot quietly change what is drawn. Files
-  from the old v2/v3 tuner are refused: their genes no longer exist.
-- CLI: `pnpm run test:stock -- --tune --seed-range 1-40 --population 8 --generations 6`. The seeds
-  given are the training seeds (at least 4, else a block of 16 from `--seed`), `--tune-seed` seeds
-  the search itself.
+- **Both sets in one go, with 4S first.** The with-4S set is searched on runs that own 4S from the
+  start. The no-4S set is then searched on runs that start without it, with the freshly tuned with-4S
+  set in place — a no-4S run that buys the API trades on it afterwards, so tuning no-4S first would
+  measure it against a set that is about to change. Each set has its own fitness (its own early
+  growth), its own held-back validation, and its own genes: the no-4S search adds `historyTicks` and
+  searches entry edge and rotation hurdle over wider ranges (0.1–1% and 8–256).
+- GUI: **Genetic tuning** section, one table per set. The result is stored and charted as **tuned** on
+  both charts; _Apply best to form_ loads both sets. Stopping keeps the sets that finished.
+  **Export** saves it as `stock-tune-yyyy-mm-dd-hh-mm.json` (per set: the genome, the growth it
+  scored, how far the search ran; plus both sets it was measured against); **Import file...** replaces
+  the stored result. Imported genes are clamped to their set's search ranges and unknown genes
+  dropped, so a hand-edited file cannot quietly change what is drawn. Files from the single-set tuner
+  are refused: a genome there was tuned for one data source and does not say which.
+- CLI: `pnpm run test:stock -- --tune --seed-range 1-40 --population 8 --generations 6` tunes both
+  sets the same way and prints each. The seeds given are the training seeds (at least 4, else a block
+  of 16 from `--seed`), `--tune-seed` seeds the search itself.
 - More seeds beat more generations, and a genome is only meaningful for the market it was measured
   on: capital, update count, BitNode and 4S availability all move the answer.
 
@@ -560,7 +597,7 @@ Measured paired against the moving average alone (all other rules the same):
 For scale, an oracle that knew exactly which companies flipped at each cycle scored 3.67×: the
 estimator recovers almost all of what that information is worth. Re-tuning the no-4S entry bar and
 rotation hurdle for the better signal changed nothing measurable, so they keep their values
-(`no4sEntryEdge` 0.3%, rotation hurdle 64).
+(the no-4S set's entry edge 0.3%, rotation hurdle 64).
 
 The honest summary: on the cycle-aware rules blind mode earns about a fifth of what 4S does (+2,192%
 against +10,086% median at $10b) instead of a twentieth, and is worth running from somewhere between

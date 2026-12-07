@@ -1,7 +1,7 @@
 import { NS } from "@ns"
 import { killOtherInstances } from "@/libraries/batchCalculations.js"
 import { parseStockTraderArgs } from "@/libraries/stock/args.js"
-import { mergeStockTraderConfig } from "@/libraries/stock/config.js"
+import { mergeStockTraderConfigs } from "@/libraries/stock/config.js"
 import { STOCK_TABS, renderStockTraderDashboard } from "@/libraries/stock/display.js"
 import { publishStockInfluence, stockInfluenceFor } from "@/libraries/stock/influence.js"
 import { SimBridge } from "@/libraries/stock/simBridge.js"
@@ -53,7 +53,7 @@ async function runLiquidateMode(ns: NS): Promise<void> {
       const actions = liquidateAllPositions(ns)
       tickCount++
 
-      const snapshot = collectTraderSnapshot(ns, mergeStockTraderConfig({}), sessionStartNetWorth, tickCount, actions)
+      const snapshot = collectTraderSnapshot(ns, mergeStockTraderConfigs(), sessionStartNetWorth, tickCount, actions)
       snapshot.configSummary = "LIQUIDATE — sell all longs, cover all shorts, then exit"
       await renderStockTraderDashboard(ns, tabbedLog, snapshot)
 
@@ -86,7 +86,7 @@ async function runTradeMode(ns: NS): Promise<void> {
   ns.atExit(() => sim.dispose())
   const simJob = (ticks: number, capital: number): SimJob => {
     const reset = ns.getResetInfo()
-    const merged = mergeStockTraderConfig(config)
+    const merged = mergeStockTraderConfigs(config)
     return {
       ticks,
       seeds: BACKDROP_SEEDS,
@@ -163,8 +163,8 @@ export async function main(ns: NS): Promise<void> {
   if (!hasMarketData(ns)) {
     const { config } = parseStockTraderArgs(ns)
     const autoBuy =
-      config.buy4sAtNetWorth > 0
-        ? `, and buys the 4S TIX API itself once net worth reaches $${ns.format.number(config.buy4sAtNetWorth)}`
+      config.no4S.buy4sAtNetWorth > 0
+        ? `, and buys the 4S TIX API itself once net worth reaches $${ns.format.number(config.no4S.buy4sAtNetWorth)}`
         : ""
     ns.tprint(
       `No 4S Market Data TIX API: forecasts and volatilities are unavailable, ` +

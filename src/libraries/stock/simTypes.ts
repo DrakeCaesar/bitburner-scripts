@@ -1,4 +1,4 @@
-import type { StockTraderConfig } from "./config.js"
+import type { StockTraderConfigsInput } from "./config.js"
 
 /**
  * Types shared by the backdrop worker, its bridge, and the dashboard that draws the result.
@@ -11,7 +11,8 @@ export interface SimJob {
   seeds: number
   seedStream: number
   capital: number
-  config: Partial<StockTraderConfig>
+  /** Both sets: a run without 4S switches to the with-4S set if it buys the API. */
+  config: StockTraderConfigsInput
   bitNode: number
   ownedSf8: number
   marketData: boolean

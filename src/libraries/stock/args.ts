@@ -1,5 +1,10 @@
 import { NS } from "@ns"
-import { mergeStockTraderConfig, type StockTraderConfig } from "@/libraries/stock/config.js"
+import {
+  bothSets,
+  mergeStockTraderConfigs,
+  type StockTraderConfig,
+  type StockTraderConfigs,
+} from "@/libraries/stock/config.js"
 
 export type StockTraderMode = "trade" | "liquidate"
 
@@ -7,7 +12,7 @@ const LIQUIDATE_ALIASES = new Set(["liquidate", "sell", "sellall", "exit", "clos
 
 export interface StockTraderRunOptions {
   mode: StockTraderMode
-  config: StockTraderConfig
+  config: StockTraderConfigs
 }
 
 function isLiquidateArg(value: string): boolean {
@@ -22,7 +27,7 @@ function isLiquidateArg(value: string): boolean {
 export function parseStockTraderArgs(ns: NS): StockTraderRunOptions {
   const first = String(ns.args[0] ?? "").trim()
   if (first !== "" && isLiquidateArg(first)) {
-    return { mode: "liquidate", config: mergeStockTraderConfig({}) }
+    return { mode: "liquidate", config: mergeStockTraderConfigs() }
   }
 
   const overrides: Partial<StockTraderConfig> = {}
@@ -35,5 +40,6 @@ export function parseStockTraderArgs(ns: NS): StockTraderRunOptions {
     if (shorts === 0) overrides.enableShorts = false
     if (shorts === 1) overrides.enableShorts = true
   }
-  return { mode: "trade", config: mergeStockTraderConfig(overrides) }
+  // The arguments are the account's policy, not a strategy choice, so they apply to both sets.
+  return { mode: "trade", config: mergeStockTraderConfigs(bothSets(overrides)) }
 }

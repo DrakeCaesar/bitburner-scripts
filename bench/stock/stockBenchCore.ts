@@ -8,9 +8,11 @@
 
 import type { NS } from "@ns"
 import {
-  DEFAULT_STOCK_TRADER_CONFIG,
+  DEFAULT_STOCK_TRADER_CONFIGS,
   mergeStockTraderConfig,
+  mergeStockTraderConfigs,
   type StockTraderConfig,
+  type StockTraderConfigsInput,
 } from "@/libraries/stock/config.js"
 import {
   allocateWithImpact,
@@ -34,7 +36,7 @@ import {
 } from "./stockMarketModel.js"
 
 // Re-exported so the GUI bundle gets the config defaults and money formatter.
-export { DEFAULT_STOCK_TRADER_CONFIG } from "@/libraries/stock/config.js"
+export { DEFAULT_STOCK_TRADER_CONFIGS, NO_4S_ONLY_KEYS, mergeStockTraderConfigs } from "@/libraries/stock/config.js"
 export { formatNumber } from "./stockMarketModel.js"
 
 export const DEFAULT_CAPITAL = 250e6
@@ -43,12 +45,19 @@ export const DEFAULT_TICKS = 14_400
 export const DEFAULT_SEED = 1337
 export const SEED_STRIDE = 9973
 export const MAX_GRID_COMBINATIONS = 500
+/**
+ * Early growth is measured up to this net worth. Below it every strategy compounds at a steady rate;
+ * from a few trillion the 20% share caps bind and every strategy flattens onto the same ceiling, so
+ * final net worth over a long run says little about how fast it got there.
+ */
+export const EARLY_GROWTH_TARGET = 1e12
 
 export interface BenchOptions {
   seed: number
   capital: number
   ticks: number
-  config: Partial<StockTraderConfig>
+  /** Both sets of settings: the run starts on `no4S` when `marketData` is false, `with4S` otherwise. */
+  config: StockTraderConfigsInput
   bitNode: number
   ownedSf8: number
   /** Set false to model a player without the 4S Market Data TIX API (no forecasts, no volatilities). */
@@ -96,6 +105,14 @@ export interface BenchResult {
   avgOpenPositions: number
   /** Money the strategy spent on the 4S TIX API itself (0 when it did not buy it). */
   marketDataSpend: number
+  /**
+   * Log growth per 1000 updates until net worth first reached EARLY_GROWTH_TARGET, or over the whole
+   * run when it never did: the slope of the chart's straight part. The score the tuner and the
+   * paired comparison rank by.
+   */
+  earlyGrowth: number
+  /** Updates until net worth first reached EARLY_GROWTH_TARGET, or null if it never did. */
+  updatesToTarget: number | null
   perSymbol: SymbolStats[]
   equityCurve: number[]
 }
@@ -116,6 +133,11 @@ export interface Aggregate {
   meanExposurePct: number
   /** Average share of ticks holding nothing at all. */
   meanFlatTickPct: number
+  /** Mean early growth: log growth per 1000 updates up to EARLY_GROWTH_TARGET. */
+  meanEarlyGrowth: number
+  /** Runs that reached EARLY_GROWTH_TARGET, and the median number of updates they took. */
+  reachedTarget: number
+  medianUpdatesToTarget: number | null
 }
 
 export interface StrategyHooks {
@@ -174,6 +196,19 @@ function unrealizedAtMark(sim: StockMarketSim): number {
   return total
 }
 
+/** The slope up to EARLY_GROWTH_TARGET (see BenchResult.earlyGrowth). */
+export function measureEarlyGrowth(
+  equityCurve: readonly number[],
+  capital: number
+): { earlyGrowth: number; updatesToTarget: number | null } {
+  if (equityCurve.length === 0 || !(capital > 0)) return { earlyGrowth: 0, updatesToTarget: null }
+  let index = capital < EARLY_GROWTH_TARGET ? equityCurve.findIndex((value) => value >= EARLY_GROWTH_TARGET) : -1
+  const reached = index !== -1
+  if (!reached) index = equityCurve.length - 1
+  const earlyGrowth = (Math.log(Math.max(equityCurve[index], 1e-9) / capital) / (index + 1)) * 1000
+  return { earlyGrowth, updatesToTarget: reached ? index + 1 : null }
+}
+
 /** Runs one strategy against a fresh market and collects performance metrics. */
 export function runScenario(options: BenchOptions, createHooks: (sim: StockMarketSim) => StrategyHooks): BenchResult {
   const sim = new StockMarketSim({ seed: options.seed, cash: options.capital })
@@ -214,6 +249,7 @@ export function runScenario(options: BenchOptions, createHooks: (sim: StockMarke
   const closingTrades = sim.trades.filter((t) => t.kind === "sell" || t.kind === "cover")
   const wins = closingTrades.filter((t) => t.realized > 0).length
   const finalNetWorth = sim.netWorth()
+  const { earlyGrowth, updatesToTarget } = measureEarlyGrowth(equityCurve, options.capital)
   const finalPositionsValue = sim.positionsValue()
 
   const perSymbol: SymbolStats[] = sim.stocks
@@ -255,6 +291,8 @@ export function runScenario(options: BenchOptions, createHooks: (sim: StockMarke
     flatTickPct: options.ticks > 0 ? flatTicks / options.ticks : 0,
     avgOpenPositions: average(openPositionCounts),
     marketDataSpend: sim.marketDataSpend,
+    earlyGrowth,
+    updatesToTarget,
     perSymbol,
     equityCurve,
   }
@@ -268,7 +306,7 @@ export function runTraderScenario(options: BenchOptions): BenchResult {
       ownedSf8: options.ownedSf8,
       marketData: options.marketData,
     })
-    const config = mergeStockTraderConfig(options.config)
+    const config = mergeStockTraderConfigs(options.config)
     // Fresh state per run: the strategy learns prices and the market cycle from what it has seen.
     const state = createStockTraderState()
     const influence = Math.max(0, options.influence ?? 0)
@@ -296,7 +334,8 @@ function applyInfluence(sim: StockMarketSim, events: number): void {
  * `filtered` restricts picks to symbols the strategy would consider buyable (same edge threshold).
  */
 export function runHoldBaseline(options: BenchOptions, filtered: boolean): BenchResult {
-  const config = mergeStockTraderConfig(options.config)
+  const mode = options.marketData === false ? "no4S" : "with4S"
+  const config = mergeStockTraderConfig(options.config[mode], mode)
 
   return runScenario(options, (sim) => ({
     setup: () => {
@@ -442,6 +481,7 @@ export { randomSeeds }
 export function aggregate(results: readonly BenchResult[]): Aggregate {
   const returns = results.map((r) => r.returnPct)
   const drawdowns = results.map((r) => r.maxDrawdownPct)
+  const reached = results.flatMap((r) => (r.updatesToTarget === null ? [] : [r.updatesToTarget]))
   return {
     runs: results.length,
     meanReturnPct: average(returns),
@@ -456,40 +496,61 @@ export function aggregate(results: readonly BenchResult[]): Aggregate {
     meanNetWorth: average(results.map((r) => r.finalNetWorth)),
     meanExposurePct: average(results.map((r) => r.exposureAvgPct)),
     meanFlatTickPct: average(results.map((r) => r.flatTickPct)),
+    meanEarlyGrowth: average(results.map((r) => r.earlyGrowth)),
+    reachedTarget: reached.length,
+    medianUpdatesToTarget: reached.length > 0 ? median(reached) : null,
   }
 }
 
 export interface PairedStats {
   runs: number
+  /** Final net worth, per-seed ratio. */
   wins: number
   geometricRatio: number
   lowRatio: number
   highRatio: number
   medianRatio: number
+  /** Early growth, per-seed difference in log growth per 1000 updates, with its 95% interval. */
+  growthWins: number
+  growthDiff: number
+  growthLow: number
+  growthHigh: number
 }
 
 /**
  * Compare two strategies seed by seed. Both see the identical market on a given seed, so the
- * per-seed net-worth ratio is much less noisy than the difference between two means. Net worth is
- * multiplicative, so the summary is the geometric mean ratio with a 95% interval derived from the
- * spread of the log ratios.
+ * per-seed difference is much less noisy than the difference between two means. Two numbers: the
+ * early-growth difference (the verdict) and the final net-worth ratio — geometric mean with a 95%
+ * interval from the spread of the log ratios, since net worth is multiplicative.
  */
 export function pairResults(current: readonly BenchResult[], baseline: readonly BenchResult[]): PairedStats | null {
   const bySeed = new Map(baseline.map((result) => [result.seed, result]))
   const ratios: number[] = []
+  const growthDiffs: number[] = []
   for (const result of current) {
     const other = bySeed.get(result.seed)
     if (!other || !(other.finalNetWorth > 0) || !(result.finalNetWorth > 0)) continue
     ratios.push(result.finalNetWorth / other.finalNetWorth)
+    growthDiffs.push(result.earlyGrowth - other.earlyGrowth)
   }
   if (ratios.length === 0) return null
 
+  const halfWidthOf = (values: readonly number[], center: number): number =>
+    1.96 *
+    Math.sqrt(
+      values.reduce((sum, value) => sum + (value - center) ** 2, 0) / Math.max(1, values.length - 1) / values.length
+    )
   const logs = ratios.map((ratio) => Math.log(ratio))
   const meanLog = average(logs)
-  const spread = logs.reduce((sum, value) => sum + (value - meanLog) ** 2, 0) / Math.max(1, logs.length - 1)
-  const halfWidth = 1.96 * Math.sqrt(spread / logs.length)
+  const halfWidth = halfWidthOf(logs, meanLog)
+  const growthDiff = average(growthDiffs)
+  const growthHalfWidth = halfWidthOf(growthDiffs, growthDiff)
 
   return {
+    growthWins: growthDiffs.filter((value) => value > 0).length,
+    growthDiff,
+    growthLow: growthDiff - growthHalfWidth,
+    growthHigh: growthDiff + growthHalfWidth,
     runs: ratios.length,
     wins: ratios.filter((ratio) => ratio > 1).length,
     geometricRatio: Math.exp(meanLog),
@@ -570,7 +631,6 @@ export const NUMERIC_CONFIG_KEYS = [
   "reserveFraction",
   "entryEdge",
   "exitEdge",
-  "no4sEntryEdge",
   "historyTicks",
   "buy4sAtNetWorth",
   "maxOpenPositions",
@@ -579,7 +639,6 @@ export const NUMERIC_CONFIG_KEYS = [
   "minNewWeight",
   "slices",
   "rotationCostFactor",
-  "no4sRotationCostFactor",
   "impactScale",
   "varianceScale",
   "stopLossPct",
@@ -705,8 +764,16 @@ export function runSelfTest(): string[] {
   {
     const plain = parseStockTraderArgs({ args: [] } as unknown as NS).config
     const noShorts = parseStockTraderArgs({ args: [5e9, 0] } as unknown as NS).config
-    check(plain.enableShorts && plain.moneyKeep === 0, "self-test: no arguments should give the defaults")
-    check(!noShorts.enableShorts && noShorts.moneyKeep === 5e9, "self-test: <moneyKeep> <shorts 0> should apply")
+    for (const mode of ["with4S", "no4S"] as const) {
+      check(
+        plain[mode].enableShorts && plain[mode].moneyKeep === 0,
+        `self-test: no arguments should give the ${mode} defaults`
+      )
+      check(
+        !noShorts[mode].enableShorts && noShorts[mode].moneyKeep === 5e9,
+        `self-test: <moneyKeep> <shorts 0> should apply to the ${mode} set`
+      )
+    }
   }
 
   // The 4S TIX API is bought by the strategy itself at `buy4sAtNetWorth`, and only then.
@@ -715,13 +782,13 @@ export function runSelfTest(): string[] {
       seed: 11,
       capital: 30e9,
       ticks: 400,
-      config: { ...DEFAULT_STOCK_TRADER_CONFIG, buy4sAtNetWorth: 30e9 },
+      config: { no4S: { buy4sAtNetWorth: 30e9 } },
       bitNode: 8,
       ownedSf8: 3,
       marketData: false,
     }
     const buying = runTraderScenario(base)
-    const never = runTraderScenario({ ...base, config: { ...base.config, buy4sAtNetWorth: 0 } })
+    const never = runTraderScenario({ ...base, config: { no4S: { buy4sAtNetWorth: 0 } } })
     check(buying.marketDataSpend === 25e9, `self-test: should have paid 25b for 4S, paid ${buying.marketDataSpend}`)
     check(never.marketDataSpend === 0, "self-test: a zero threshold must never buy 4S")
     check(
@@ -731,6 +798,14 @@ export function runSelfTest(): string[] {
     // Below the threshold nothing may be spent, whatever the horizon.
     const poor = runTraderScenario({ ...base, capital: 1e9 })
     check(poor.marketDataSpend === 0, "self-test: below the threshold nothing may be spent")
+
+    // Once bought, the run trades on the with-4S set: changing that set changes the run. Until then
+    // it never reads it: a run that never buys is untouched by the same change.
+    const blockWith4S = { with4S: { entryEdge: 1 } }
+    const switched = runTraderScenario({ ...base, config: { ...base.config, ...blockWith4S } })
+    check(switched.finalNetWorth !== buying.finalNetWorth, "self-test: after buying 4S the with-4S set must apply")
+    const untouched = runTraderScenario({ ...base, config: { no4S: { buy4sAtNetWorth: 0 }, ...blockWith4S } })
+    check(untouched.finalNetWorth === never.finalNetWorth, "self-test: without 4S the with-4S set must be unused")
   }
 
   // Determinism: identical seed -> identical result.
@@ -739,7 +814,7 @@ export function runSelfTest(): string[] {
       seed: 42,
       capital: 1e10,
       ticks: 400,
-      config: DEFAULT_STOCK_TRADER_CONFIG,
+      config: DEFAULT_STOCK_TRADER_CONFIGS,
       bitNode: 8,
       ownedSf8: 3,
     }
@@ -780,7 +855,7 @@ export function runSelfTest(): string[] {
       seed: 7,
       capital: 1e10,
       ticks: 300,
-      config: DEFAULT_STOCK_TRADER_CONFIG,
+      config: DEFAULT_STOCK_TRADER_CONFIGS,
       bitNode: 8,
       ownedSf8: 3,
     })
@@ -795,11 +870,11 @@ export function runSelfTest(): string[] {
       seed: 11,
       capital: 1e10,
       ticks: 300,
-      config: { ...DEFAULT_STOCK_TRADER_CONFIG, maxOpenPositions: 3 },
+      config: { with4S: { maxOpenPositions: 3 }, no4S: { maxOpenPositions: 3 } },
       bitNode: 8,
       ownedSf8: 3,
     }
-    const config = mergeStockTraderConfig(base.config)
+    const config = mergeStockTraderConfigs(base.config)
     let maxOpen = 0
     const state = createStockTraderState()
     const result = runScenario(base, (sim) => {
@@ -814,15 +889,18 @@ export function runSelfTest(): string[] {
     })
     check(result.trades > 0, "self-test: the strategy should trade at $10b")
     check(
-      maxOpen <= config.maxOpenPositions,
-      `self-test: strategy held ${maxOpen} symbols, above maxOpenPositions ${config.maxOpenPositions}`
+      maxOpen <= config.with4S.maxOpenPositions,
+      `self-test: strategy held ${maxOpen} symbols, above maxOpenPositions ${config.with4S.maxOpenPositions}`
     )
 
     const blocked = runTraderScenario({
       ...base,
-      config: { ...DEFAULT_STOCK_TRADER_CONFIG, entryEdge: 1 },
+      config: { with4S: { entryEdge: 1 } },
     })
     check(blocked.trades === 0, "self-test: an unreachable entry edge should block every trade")
+    // With 4S from the start the no-4S set is never read.
+    const ignored = runTraderScenario({ ...base, config: { ...base.config, no4S: { entryEdge: 1 } } })
+    check(ignored.finalNetWorth === result.finalNetWorth, "self-test: with 4S the no-4S set must be unused")
 
     // Without 4S the strategy must work from price history alone and never touch the gated calls.
     const blind = runTraderScenario({ ...base, ticks: 600, marketData: false })
