@@ -38,6 +38,7 @@ export type StockGeneKey =
   | "impactScale"
   | "reserveFraction"
   | "enableShorts"
+  | "releverShortAt"
   | "historyTicks"
 
 export interface StockGeneSpec {
@@ -72,6 +73,8 @@ const PRICE_GENES: readonly StockGeneSpec[] = [
   // trade away, but it must be able to reproduce the default it starts from.
   { key: "reserveFraction", label: "cash reserve", kind: "float", min: 0, max: 0.2, step: 0.01, digits: 2 },
   { key: "enableShorts", label: "shorts", kind: "bool", min: 0, max: 1, step: 1, digits: 0 },
+  // 0 is off; a short is re-levered once this share of its value is locked-up profit.
+  { key: "releverShortAt", label: "relever short at", kind: "float", min: 0, max: 0.5, step: 0.05, digits: 2 },
 ]
 
 // The no-4S set searches the same genes with ranges for a noisy edge estimate: a higher entry bar

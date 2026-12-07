@@ -81,6 +81,7 @@ const CONFIG_FLAGS: Record<string, ConfigFlagSpec> = {
   "idle-fraction": { key: "idleEntryFraction", kind: "number" },
   variance: { key: "varianceScale", kind: "number" },
   "stop-loss": { key: "stopLossPct", kind: "number" },
+  "relever-short": { key: "releverShortAt", kind: "number" },
   "min-shares": { key: "minShares", kind: "number" },
   shorts: { key: "enableShorts", kind: "boolean" },
   "buy-4s-at": { key: "buy4sAtNetWorth", kind: "number" },
@@ -374,7 +375,7 @@ Config overrides (defaults come from src/libraries/stock/config.ts)
   --max-positions <n>       Most companies held at once (default 8)
   --max-weight <f>          Most of net worth in one company (default 1)
   --max-share-fraction <f>  Fraction of getMaxShares() per company (default 1)
-  --rotation <f>            A swap must earn back this many round trips (default 8)
+  --rotation <f>            A swap must earn back this many round trips (default 16)
   --impact <f>              Scale on the modelled forecast impact of our own trades, 0 = ignore (default 1)
   --min-new-weight <f>      Smallest share of net worth worth opening a position for (default 0.02)
   --slices <n>              Cash is handed out in this many slices per update (default 40)
@@ -391,6 +392,9 @@ Config overrides (defaults come from src/libraries/stock/config.ts)
   --variance <f>            Weight on the variance drag of log growth in the allocation (default 1)
   --stop-loss <f>           Close a position once price moves this fraction against its average
                             entry, e.g. 0.08; 0 disables it (default 0)
+  --relever-short <f>       Cover a winning short once this share of its value is locked-up profit,
+                            so the cash goes back to work; with 4S only on a cycle update (default
+                            0.15 with 4S, 0 without)
   --no-4s                   Model a player without 4S Market Data: no forecasts or volatilities,
                             so they are estimated from prices and the market cycle
   --influence <n>           Model hacking influence: n stock-flagged grow (long) or hack (short)

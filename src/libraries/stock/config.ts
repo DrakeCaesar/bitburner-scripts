@@ -64,6 +64,13 @@ export interface StockTraderConfig {
    * The one exit that does not look at the forecast: it fires exactly when the forecast was wrong.
    */
   stopLossPct: number
+  /**
+   * Cover a winning short once this share of its value is locked-up profit (0 = never). A short's
+   * value is shares x (2 x entry - price) but only shares x price of it moves with the next update,
+   * so as it wins its profit stops working; covering frees that cash for the allocation. With 4S
+   * this only fires on the update a cycle is seen, when the survivors have the longest life ahead.
+   */
+  releverShortAt: number
   /** Skip orders smaller than this (commission is $100k per transaction). */
   minShares: number
   enableShorts: boolean
@@ -112,7 +119,9 @@ const WITH_4S_DEFAULTS: StockTraderConfig = {
   maxShareFraction: 1,
   minNewWeight: 0.02,
   slices: 40,
-  rotationCostFactor: 8,
+  // 16 rather than 8 since shorts are re-levered (releverShortAt): alone it changes nothing (+0.005),
+  // together the pair measured +0.109 log growth per 1000 updates on 60 fresh seeds (56/60).
+  rotationCostFactor: 16,
   impactScale: 1,
   idleEntryFraction: 0.6,
   idleExtraPositions: 8,
@@ -121,6 +130,10 @@ const WITH_4S_DEFAULTS: StockTraderConfig = {
   // Off by default: unmeasured at the time of writing (the docs' tail drawdowns are the case it
   // targets, but every other risk control measured so far cost more return than it saved).
   stopLossPct: 0,
+  // A winning short's profit stops working (its stake shrinks as it wins), so cover it on a cycle
+  // update once 15% of its value is locked-up profit and let the allocation re-place the cash. With
+  // 4S: +0.081 alone, +0.109 with the rotation hurdle above (60 fresh seeds); 5-25% measure the same.
+  releverShortAt: 0.15,
   minShares: 50,
   enableShorts: true,
 }
@@ -131,7 +144,8 @@ export const DEFAULT_STOCK_TRADER_CONFIGS: StockTraderConfigs = {
   // higher bar and a higher rotation hurdle: swapping on two noisy numbers mostly trades noise.
   // 0.005 / 32 (with 120 history updates) against the earlier 0.003 / 64 / 40: +0.037 log growth per
   // 1000 updates on 60 fresh seeds (43/60), found by the two-set tuner and confirmed outside it.
-  no4S: { ...WITH_4S_DEFAULTS, entryEdge: 0.005, rotationCostFactor: 32 },
+  // Re-levering shorts is off here: without 4S it measured +0.004 to +0.013, inside the noise.
+  no4S: { ...WITH_4S_DEFAULTS, entryEdge: 0.005, rotationCostFactor: 32, releverShortAt: 0 },
 }
 
 function finiteOrDefault(value: unknown, fallback: number): number {
@@ -167,6 +181,7 @@ export function mergeStockTraderConfig(
     idleMinOutlook: Math.max(0, finiteOrDefault(merged.idleMinOutlook, d.idleMinOutlook)),
     varianceScale: Math.max(0, finiteOrDefault(merged.varianceScale, d.varianceScale)),
     stopLossPct: clamp(finiteOrDefault(merged.stopLossPct, d.stopLossPct), 0, 0.9),
+    releverShortAt: clamp(finiteOrDefault(merged.releverShortAt, d.releverShortAt), 0, 0.95),
     minShares: Math.max(0, Math.round(finiteOrDefault(merged.minShares, d.minShares))),
     enableShorts: merged.enableShorts ?? d.enableShorts,
   }

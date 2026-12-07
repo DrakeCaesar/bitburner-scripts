@@ -106,6 +106,8 @@ One call per stock update (`runStockTradingTick`):
 note which forecasts crossed 0.50 from a clear lean  -> ticks until the next cycle
 
 1. exits: close any position whose edge has fallen to exitEdge (0: the expected move turned against it)
+   re-lever: with 4S, on the update a cycle is seen, also cover any short whose value is at least
+   releverShortAt (15%) locked-up profit, so step 3 can put that cash back to work
 
 2. rotation: compare the best company not held with the weakest holding
      candidate edge = its edge after the impact of buying it at the holding's size
@@ -123,7 +125,7 @@ note which forecasts crossed 0.50 from a clear lean  -> ticks until the next cyc
 4. idle cash: if every eligible company is at its cap and cash is left, run the same allocation
    once more for companies with edge >= 0.6 × entryEdge and outlook >= 10, at most 8 more positions
 
-never trim: only exits and rotation sell
+never trim: only exits, re-levering and rotation sell
 ```
 
 The allocation is the heart of it. Expected log growth from holding weight `w` of a company is
@@ -190,7 +192,7 @@ higher rotation hurdle.
 (`StockTraderConfigs`, `src/libraries/stock/config.ts`). Each set is a complete `StockTraderConfig`;
 the trader reads `has4SDataTixApi()` every update and trades on the matching one, so the moment it
 buys 4S it switches to the with-4S set. Both sets carry the same settings, with different defaults
-where the measurements differ (entry edge 0.25% vs 0.5%, rotation hurdle 8 vs 32), plus two that only
+where the measurements differ (entry edge 0.25% vs 0.5%, rotation hurdle 16 vs 32, re-levering shorts on vs off), plus two that only
 the no-4S set has: `historyTicks` (the price window of the estimates) and `buy4sAtNetWorth` (when to buy
 the API, which only means something before you own it). There is no with-4S-only setting. `moneyKeep`
 is the account's floor, the script's first argument, and applies to both. 4S stays for the rest of the
@@ -277,6 +279,56 @@ a company rotated out is now excluded for that update. And lowering the entry ba
 0.05%) won more on average but blew up on some seeds: companies whose outlook sits near 5, where the
 game moves the forecast ten times faster, flip back and forth across 50%. The outlook floor of 10 on
 the idle pass is what keeps them out.
+
+### Freeing the profit a winning short locks up
+
+A long and a short are not mirror images in this game. A long of `n` shares is worth `n × price` and
+all of it moves with the next update, so a winning long compounds. A short is worth
+`n × (2 × entry − price)` (its stake plus its profit), but only `n × price` of that moves with the
+next update. **As a short wins, its stake shrinks and its profit sits there earning nothing.** On the
+model, with 4S, from $250m until $1t, that locked profit averaged **13% of net worth**: nearly all of
+the capital that looked idle (cash was only 1.4%). It is also why turning shorts off measured
+neutral: the extra opportunities shorts give were being paid for with dead capital.
+
+Covering part of a short does not help: each covered share frees `2 × entry − price` and a new
+short share costs `price`, so restoring full exposure takes covering the whole position. That costs
+two spreads and moves the forecast against us twice, so _when_ it happens decides whether it pays:
+
+| rule (with 4S, 24 seeds, paired against not doing it)                                          | early growth /1k updates |
+| ---------------------------------------------------------------------------------------------- | ------------------------ |
+| cover and re-short whenever 3% is locked                                                       | −0.354                   |
+| … whenever 25% is locked                                                                       | +0.056                   |
+| … at 20%, but only on a cycle update                                                           | +0.100, 24/24            |
+| show the trader a short's edge scaled by its working share (rotation swaps it out)             | +0.081                   |
+| **cover at 10–15% on a cycle update, let the allocation re-place the cash (`releverShortAt`)** | **+0.120, 24/24**        |
+
+A short that has just survived a cycle has the longest expected life ahead of it (the next cycle,
+then 0.55/0.45 more), which is what makes the round trip pay. Covering and handing the cash to the
+allocation beats re-shorting the same company: sometimes something else is better. The threshold is
+flat from 5% to 25% on fresh seeds; 15% ships. Locked profit falls from 13% to 5% of net worth.
+
+It interacts with the rotation hurdle. Covering creates more chances to swap, and at the old hurdle
+of 8 some of that turned into churn: a hurdle of 16 alone changed nothing (+0.005), with re-levering
+12–24 all measured about +0.11. Shipped together, on 60 fresh seeds (7001–7060) from $250m over 24h:
+**+0.109 log growth per 1000 updates (95% +0.084 to +0.134), faster on 56/60**; runs that start
+without 4S gain +0.026 from it after they buy the API. In the no-4S set it measured +0.004 to
++0.013, inside the noise, so it is off there (and without 4S the trader does not see the cycle).
+
+Where that leaves the with-4S trader, measured against an oracle that knows every forecast and pays
+no costs but respects share caps (12 seeds, $250m until $1t):
+
+| net worth  | realized | + trading costs | frictionless, capped | exposure |
+| ---------- | -------- | --------------- | -------------------- | -------- |
+| below $1b  | 2.04     | 2.21            | 2.26                 | 95%      |
+| $1b–$10b   | 2.16     | 2.28            | 2.32                 | 95%      |
+| $10b–$100b | 1.91     | 2.03            | 2.19                 | 93%      |
+| $100b–$1t  | 1.40     | 1.48            | 1.70                 | 89%      |
+
+Below $10b it is within 2–3% of that bound once its costs are added back. The remaining gap is above
+$100b, where our own orders erode the forecast they were bought for. The bound ignores that impact,
+so it is not reachable there. Ideas that did not help in the same round: knowing the true hidden
+target (±0.02, as before), not buying in the first 60–150 updates without 4S, locking the no-4S
+cycle phase sooner (both within ±0.02), and a later 4S purchase (50b to 150b all measure 1.30–1.31).
 
 ## 6. Results
 
@@ -415,8 +467,8 @@ policy rather than part of a config; a line that never traded is labelled `(no t
   threshold) and **With 4S**. Money keep sits with the market, since it applies to both. One run draws
   two charts side by side: **left without 4S** (the run starts without the API and switches to the
   with-4S set if it buys it), **right with 4S** from the first update. Each draws the strategy **as
-  shipped**, the stored **tuned** sets, the **edited config** (only when it differs from those), and
-  the buy-and-hold references, each as the median seed with a p10–p90 band, with its own cards and
+  shipped**, the stored **tuned** sets, the **edited config** (only when it differs from those),
+  and the buy-and-hold references, each as the median seed with a p10–p90 band, with its own cards and
   per-company table. The status line reports tuned against shipped per side, on the same seeds.
 - **The legend is the switchboard.** It is a table — series, seeds, median return, p10, p90 — and
   clicking a row hides that line on both charts; clicking again brings it back. Each axis rescales to

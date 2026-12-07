@@ -642,6 +642,7 @@ export const NUMERIC_CONFIG_KEYS = [
   "impactScale",
   "varianceScale",
   "stopLossPct",
+  "releverShortAt",
   "idleEntryFraction",
   "idleMinOutlook",
   "idleExtraPositions",

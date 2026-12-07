@@ -569,7 +569,21 @@ export function runStockTradingTick(
     // No estimate yet (no 4S and too few samples): leave the position alone.
     if (edge === undefined) continue
     if (longShares > 0 && edge <= cfg.exitEdge) sell(ns, sym, longShares, POS_LONG, actions, "SELL")
-    if (allowShorts && shortShares > 0 && -edge <= cfg.exitEdge) sell(ns, sym, shortShares, POS_SHORT, actions, "COVER")
+    if (allowShorts && shortShares > 0 && -edge <= cfg.exitEdge) {
+      sell(ns, sym, shortShares, POS_SHORT, actions, "COVER")
+      continue
+    }
+    // Free the profit a winning short has locked up: a long's stake grows with its price, a short's
+    // shrinks, so its gains stop earning. Covering hands the cash to the allocation below, which
+    // may well short the same company again at full size.
+    const releverNow = blind || toCycle === STOCK_TICKS_PER_CYCLE
+    if (allowShorts && shortShares > 0 && cfg.releverShortAt > 0 && releverNow && -edge >= thresholds.entryEdge) {
+      const value = ns.stock.getSaleGain(sym, shortShares, POS_SHORT)
+      const working = shortShares * ns.stock.getPrice(sym)
+      if (value > 0 && (value - working) / value >= cfg.releverShortAt) {
+        sell(ns, sym, shortShares, POS_SHORT, actions, "COVER")
+      }
+    }
   }
 
   const netWorth = ns.getServerMoneyAvailable("home") + liquidationValue(ns, symbols)
