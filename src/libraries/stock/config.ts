@@ -89,10 +89,10 @@ export interface StockTraderConfig {
 
 export const DEFAULT_STOCK_TRADER_CONFIG: StockTraderConfig = {
   moneyKeep: 0,
-  // 1% of net worth: 1000 commissions, and enough to keep buying RAM, servers and augmentations out
-  // of cash while the trader runs. It costs return for that liquidity - measured below in
-  // docs/stock-trader.md section 4.
-  reserveFraction: 0.01,
+  // 10% of net worth: cash to keep buying RAM, servers and augmentations while the trader runs, and
+  // enough to pay the flat $100k commission at any size (1000 of them is $100m — 10% of a $1b
+  // account). It costs return for that liquidity - measured below in docs/stock-trader.md section 4.
+  reserveFraction: 0.1,
   entryEdge: 0.0025,
   exitEdge: 0,
   // Without 4S the edge is an estimate that correlates ~0.55 with the real one, so it needs a

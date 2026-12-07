@@ -348,7 +348,7 @@ Config overrides (defaults come from src/libraries/stock/config.ts)
   --impact <f>              Scale on the modelled forecast impact of our own trades, 0 = ignore (default 1)
   --min-new-weight <f>      Smallest share of net worth worth opening a position for (default 0.02)
   --slices <n>              Cash is handed out in this many slices per update (default 40)
-  --reserve <f>             Cash kept back as a share of net worth (default 0.01)
+  --reserve <f>             Cash kept back as a share of net worth (default 0.1)
   --money-keep <n>          Cash kept back in dollars; the larger reserve wins (default 0)
   --min-shares <n>          Skip orders below this size (default 50)
   --shorts <0|1>            Enable short positions

@@ -68,7 +68,9 @@ const PRICE_GENES: readonly StockGeneSpec[] = [
   { key: "maxWeight", label: "max weight/symbol", kind: "float", min: 0.2, max: 1, step: 0.05, digits: 2 },
   { key: "maxShareFraction", label: "max share fraction", kind: "float", min: 0.1, max: 1, step: 0.1, digits: 2 },
   { key: "impactScale", label: "impact scale", kind: "float", min: 0, max: 3, step: 0.25, digits: 2 },
-  { key: "reserveFraction", label: "cash reserve", kind: "float", min: 0, max: 0.02, step: 0.0025, digits: 4 },
+  // Wide enough to reach the shipped 10%: the reserve is a liquidity policy the search may still
+  // trade away, but it must be able to reproduce the default it starts from.
+  { key: "reserveFraction", label: "cash reserve", kind: "float", min: 0, max: 0.2, step: 0.01, digits: 2 },
   { key: "enableShorts", label: "shorts", kind: "bool", min: 0, max: 1, step: 1, digits: 0 },
 ]
 
