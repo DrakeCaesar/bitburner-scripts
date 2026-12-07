@@ -64,6 +64,66 @@ export function createAnalysis(panel) {
       }
     }
     const count = selected.length
+    const extended = selected.flatMap((r) => r.analysis.deadlines.commands)
+    const extensionCount = sum(extended.map((c) => c.extensions))
+    const runsWithExtension = selected.filter((r) => r.analysis.deadlines.commands.length).length
+    const hardTimeouts = sum(selected.map((r) => r.analysis.deadlines.timeouts))
+    const timeouts = new Map()
+    for (const r of selected)
+      for (const t of r.analysis.timeoutRecords) {
+        const k = t.commandType === "realloc" ? `realloc ${t.command.split(":").at(-1)}` : t.commandType
+        const s = timeouts.get(k) ?? { n: 0, seeds: new Set(), estimated: 0, live: 0, ms: 0 }
+        s.n++
+        s.seeds.add(r.seed)
+        s.estimated += Number(t.workerEstimate)
+        s.live += Number(t.workerLive)
+        s.ms += t.ms - t.dispatchMs
+        timeouts.set(k, s)
+      }
+    const tr = el("timeoutRows")
+    tr.replaceChildren()
+    for (const [k, s] of [...timeouts].sort((a, b) => b[1].n - a[1].n))
+      row(tr, [k, s.n, s.seeds.size, s.estimated, s.live, seconds(s.ms / s.n)])
+    el("timeoutTable").hidden = !timeouts.size
+    el("deadlineSummary").textContent =
+      `${extensionCount} extensions on ${extended.length} distinct commands in ${runsWithExtension}/${count} measured runs. ${hardTimeouts} command timeouts (with or without an extension). Worker-time is observed from first extension to resolution or observation cutoff, not the time granted.`
+    const bodyDeadlines = el("deadlines")
+    bodyDeadlines.replaceChildren()
+    for (const kind of [...new Set(extended.map((c) => c.commandType))].sort()) {
+      const cmds = extended.filter((c) => c.commandType === kind)
+      row(bodyDeadlines, [
+        kind,
+        cmds.length,
+        sum(cmds.map((c) => c.extensions)),
+        cmds.reduce((max, c) => Math.max(max, c.extensions), 0),
+        ...["completed", "abandoned", "timed_out", "pending"].map((s) => cmds.filter((c) => c.outcome === s).length),
+        seconds(sum(cmds.map((c) => c.afterExtensionMs))),
+      ])
+    }
+    el("deadlineTable").hidden = !extended.length
+    let exhausted = 0,
+      affected = 0,
+      failed = 0,
+      overdue = 0
+    const reasons = new Map()
+    for (const r of selected) {
+      const failures = r.analysis.solverFailures
+      const n = failures.filter((f) => f.reason === "solver exhausted").length
+      exhausted += n
+      if (n) affected++
+      failed += failures.length
+      overdue += r.analysis.overdueRetryWait
+      for (const f of failures) {
+        const key = JSON.stringify([f.solverId, f.reason])
+        reasons.set(key, (reasons.get(key) ?? 0) + 1)
+      }
+    }
+    el("exhausted").textContent =
+      `${exhausted} sessions ran out of guesses in ${affected}/${count} measured runs. ${failed - exhausted} sessions ended for other failure reasons. ${overdue} targets still in retry wait past their deadline at the last coordinator observation (summed across selected runs).`
+    const failuresBody = el("failures")
+    failuresBody.replaceChildren()
+    for (const [key, n] of [...reasons].sort((a, b) => b[1] - a[1])) row(failuresBody, [...JSON.parse(key), n])
+    el("failureTable").hidden = !reasons.size
     el("summary").textContent = count
       ? `${count} runs · ${selected.filter((r) => r.status === "timeout").length} timeouts · mean elapsed ${seconds(sum(Object.values(clock)) / count)} s · discovery to first maze command ${started ? seconds(firstDelay / started) + " s" : "n/a"} (${started}/${count} observed)`
       : "No runs in this selection."

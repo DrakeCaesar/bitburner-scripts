@@ -31,7 +31,7 @@ import {
 } from "./targetState.js"
 import { dispatchSessionRestore, enqueueSelfSessionRestoreFromProbe, SessionRestoreQueue } from "./sessionRestore.js"
 import { AttemptLog } from "../history/attemptLog.js"
-import { DeadlineArchive } from "../history/deadlineArchive.js"
+import { DeadlineArchive, type DeadlineObserver } from "../history/deadlineArchive.js"
 import { MasterActionLog } from "../history/masterActionLog.js"
 import { SessionArchive } from "../history/sessionArchive.js"
 import { PortPool, WorkerPool, type ManagedWorker } from "../pool/workers.js"
@@ -163,6 +163,7 @@ export interface CoordinatorOptions {
   onProgress: ProgressHandler
   onError?: (message: string) => void | Promise<void>
   solverBridge?: SolverBridge
+  onDeadlineEvent?: DeadlineObserver
 }
 
 export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promise<void> {
@@ -174,7 +175,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
 
   const sessionId = Date.now()
   const sessionArchive = new SessionArchive()
-  const deadlineArchive = new DeadlineArchive()
+  const deadlineArchive = new DeadlineArchive(options.onDeadlineEvent)
   const attemptLog = new AttemptLog((r) => sessionArchive.recordAttempt(r))
   const masterLog = new MasterActionLog()
   const portPool = new PortPool()
@@ -1893,6 +1894,7 @@ function commandTarget(payload: WorkerCommandPayload): string | undefined {
     case "labradar":
     case "spawn":
     case "migrate":
+    case "restoreSession":
       return payload.target
     case "realloc":
       return payload.host

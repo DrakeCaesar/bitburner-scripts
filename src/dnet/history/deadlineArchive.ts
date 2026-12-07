@@ -28,8 +28,17 @@ interface ActiveCommandTrack {
   masterActionFromIndex: number
 }
 
+export type DeadlineObserver = (
+  id: string,
+  commandType: string,
+  event: "dispatched" | "worker_deadline" | "extended" | "completed" | "abandoned" | "timed_out",
+  at: number,
+  track: Readonly<ActiveCommandTrack>
+) => void
+
 /** Archives command deadline timeouts with estimated vs actual timing history. */
 export class DeadlineArchive {
+  constructor(private readonly observe?: DeadlineObserver) {}
   private nextSeq = 1
   private active = new Map<string, ActiveCommandTrack>()
   private failed = new Map<string, FailedCommandDeadline>()
@@ -73,7 +82,9 @@ export class DeadlineArchive {
     targetHost?: string
   ): void {
     const id = `${workerHost}#${this.nextSeq++}`
-    this.active.set(workerHost, {
+    const replaced = this.active.get(workerHost)
+    if (replaced) this.observe?.(replaced.id, replaced.commandType, "abandoned", dispatchedAt, replaced)
+    const track: ActiveCommandTrack = {
       id,
       workerHost,
       command,
@@ -95,7 +106,9 @@ export class DeadlineArchive {
         },
       ],
       masterActionFromIndex,
-    })
+    }
+    this.active.set(workerHost, track)
+    this.observe?.(id, commandType, "dispatched", dispatchedAt, track)
   }
 
   onWorkerDeadline(workerHost: string, at: number, deadlineAt: number, commandType: string): void {
@@ -103,6 +116,7 @@ export class DeadlineArchive {
     if (!track) return
     track.workerDeadlineAt = deadlineAt
     track.currentDeadlineAt = deadlineAt
+    this.observe?.(track.id, track.commandType, "worker_deadline", at, track)
     track.events.push({
       at,
       kind: "worker_deadline",
@@ -118,6 +132,7 @@ export class DeadlineArchive {
     if (!track) return
     track.extended = true
     track.currentDeadlineAt = newDeadlineAt
+    this.observe?.(track.id, track.commandType, "extended", at, track)
     track.events.push({
       at,
       kind: "timeout_extend",
@@ -131,17 +146,21 @@ export class DeadlineArchive {
   complete(workerHost: string, endedAt: number): void {
     const track = this.active.get(workerHost)
     if (!track) return
+    this.observe?.(track.id, track.commandType, "completed", endedAt, track)
     this.recordSlip(track, endedAt)
     this.active.delete(workerHost)
   }
 
   abandon(workerHost: string): void {
+    const track = this.active.get(workerHost)
+    if (track) this.observe?.(track.id, track.commandType, "abandoned", Date.now(), track)
     this.active.delete(workerHost)
   }
 
   onTimedOut(workerHost: string, at: number, masterActions: readonly MasterActionRecord[]): void {
     const track = this.active.get(workerHost)
     if (!track) return
+    this.observe?.(track.id, track.commandType, "timed_out", at, track)
     this.active.delete(workerHost)
 
     const finalDeadlineAt = track.currentDeadlineAt

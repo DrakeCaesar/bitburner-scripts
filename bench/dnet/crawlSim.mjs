@@ -8,6 +8,7 @@ import { WORKER_SCP_FILES } from "../../src/dnet/worker/constants.ts"
 import { STASIS_SCRIPT, WORKER_SCRIPT, MUTATION_WATCHER_SCRIPT, PORT_POOL_START } from "../../src/dnet/constants.ts"
 import * as game from "virtual:dnet-game"
 import { mulberry32 } from "./labyrinthBenchCore.ts"
+import { trackDeadlines } from "./crawlDeadlines.mjs"
 
 export const scenario = "normal-v2"
 
@@ -30,7 +31,7 @@ class LocalSolvers extends SolverBridge {
 }
 
 // Only run in a disposable browser worker or standalone CLI process, never the UI realm.
-export async function simulate(seed = 1, limitMs = 600_000, progress, charisma = 500) {
+export async function simulate(seed = 1, limitMs = 600_000, progress, charisma = 500, journal) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff)
     throw new RangeError("Seed must be an unsigned 32-bit integer")
   if (!Number.isSafeInteger(limitMs) || limitMs <= 0)
@@ -46,6 +47,13 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
   const busy = new Map()
   const workerMs = {}
   const workerDetails = []
+  const deadlines = trackDeadlines()
+  const timeoutRecords = []
+  const queues = new Map(),
+    executing = new Map()
+  let lastWrite
+  let failedSessions = [],
+    overdueRetryWait = 0
   const adjacentBusyMs = {}
   const wallMs = {
     discovery: 0,
@@ -78,11 +86,27 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
       })
     )
   const ambient = mulberry32(seed ^ 0x1420fbda)
+  let positions = new Map()
+  function recordNetwork() {
+    const next = new Map(),
+      changed = []
+    for (const n of game.servers()) {
+      if (n.depth == null) continue
+      const position = `${n.depth}:${n.leftOffset}`
+      next.set(n.hostname, position)
+      if (positions.get(n.hostname) !== position)
+        changed.push({ host: n.hostname, depth: n.depth, column: n.leftOffset })
+    }
+    const removed = [...positions.keys()].filter((h) => !next.has(h))
+    if (changed.length || removed.length) record("network.positions", { changed, removed })
+    positions = next
+  }
   const mutation = () => {
     const saved = Math.random
     try {
       Math.random = ambient
       game.tick()
+      if (journal) recordNetwork()
       churn.cycles++
     } finally {
       Math.random = saved
@@ -91,10 +115,16 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
   }
   const scriptRam = (file) => (file === WORKER_SCRIPT ? 14.1 : file === STASIS_SCRIPT ? 13.65 : 0)
   const hostJobs = (h) => [...jobs.values()].filter((j) => j.host === h)
+  function record(event, data) {
+    const entry = { ms: now, event, ...data }
+    journal.push(entry)
+    return entry
+  }
   const maxRam = (h) => game.server(h)?.maxRam ?? 0
   const used = (h) => (game.server(h)?.blockedRam ?? 0) + hostJobs(h).reduce((a, j) => a + scriptRam(j.file), 0)
   function kill(pid) {
     const { port: cmdPort, file } = jobs.get(pid)
+    if (journal) record("process.stop", { pid, host: jobs.get(pid).host, file })
     if (file === WORKER_SCRIPT) {
       const current = busy.get(cmdPort)
       if (current) workerMs[current.kind] = (workerMs[current.kind] ?? 0) + now - current.start
@@ -104,6 +134,7 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
   }
   function stopHost(h, reason) {
     if (!active) return
+    if (journal) record("host.stop", { host: h, reason })
     if (reason === "Server restarted.") churn.restarts++
     else churn.shutdowns++
     for (const [pid, job] of jobs) {
@@ -223,6 +254,7 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
       const child = ++nextPid
       const job = { host: target, file, args, port: args[1], waiting: false }
       jobs.set(child, job)
+      if (journal) record("process.start", { pid: child, host: target, file, port: job.port })
       if (file === WORKER_SCRIPT) {
         job.metrics = { pid: child, host: target, liveMs: 0, waitMs: 0, betweenMs: 0, actions: {} }
         workerDetails.push(job.metrics)
@@ -238,16 +270,54 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
             .catch((err) => {
               failure = err
             })
-            .finally(() => jobs.delete(child))
+            .finally(() => {
+              if (jobs.delete(child) && journal) record("process.exit", { pid: child, host: target, file })
+            })
       )
       return child
     }
     return {
       port: {
         ...port,
+        clear(p) {
+          const queue = queues.get(p)
+          if (journal && queue?.length) record("queue.clear", { host, pid, port: p, ids: queue.map((w) => w.id) })
+          queues.delete(p)
+          port.clear(p)
+        },
+        read(p) {
+          const raw = port.read(p)
+          if (journal && commandPort(p) && raw !== "NULL PORT DATA") {
+            const id = queues.get(p)?.shift()?.id
+            executing.set(pid, id)
+            record("command.read", { id, pid, host, port: p, payload: JSON.parse(raw) })
+          }
+          return raw
+        },
+        write(p, raw) {
+          const evicted = port.write(p, raw)
+          if (journal && p >= PORT_POOL_START) {
+            const payload = JSON.parse(raw)
+            if (commandPort(p)) {
+              const q = queues.get(p) ?? []
+              if (evicted !== null && evicted !== undefined && q.length)
+                record("queue.evict", { port: p, id: q.shift().id })
+              lastWrite = record("command.write", { pid, host, port: p, payload })
+              q.push(lastWrite)
+              queues.set(p, q)
+            } else {
+              record("worker.reply", { id: executing.get(pid), pid, host, port: p, payload })
+              if (payload.type.endsWith("Result")) executing.delete(pid)
+            }
+          }
+          return evicted
+        },
         nextWrite: (p) => {
           const job = jobs.get(pid)
-          if (job?.metrics && p === job.port) job.waiting = true
+          if (job?.metrics && p === job.port) {
+            job.waiting = true
+            if (journal) record("worker.wait", { pid, host, port: p })
+          }
           return new Promise((resolve) =>
             port.nextWrite(p).then(() => {
               if (job?.metrics && p === job.port) job.waiting = false
@@ -306,6 +376,15 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
       status,
       elapsedMs: now,
       analysis: {
+        deadlines: deadlines.snapshot(Date.now()),
+        timeoutRecords: [...timeoutRecords],
+        solverFailures: failedSessions.map(({ host, session, solverId, reason }) => ({
+          host,
+          session,
+          solverId,
+          reason,
+        })),
+        overdueRetryWait,
         wallMs: { ...wallMs },
         adjacentBusyMs: { ...adjacentBusyMs },
         workers: workerDetails.map((m) => ({ ...m, actions: { ...m.actions } })),
@@ -343,19 +422,59 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
     Math.random = mulberry32(seed)
     profile = game.startGame({ alive, sleep, stopHost }, charisma)
     LAB = profile.lab
+    if (journal) {
+      record("run.start", { seed, scenario, revision: game.revision, startingCharisma: charisma, limitMs, lab: LAB })
+      recordNetwork()
+    }
     for (const f of [...WORKER_SCP_FILES, STASIS_SCRIPT]) hostFiles("home").set(f, "")
     Math.random = mulberry32(seed ^ 0x66cafa93)
     later(game.cycleMs, mutation)
     const ns = nsFor("home", 1, [])
     runCoordinator(ns, {
+      onDeadlineEvent(id, commandType, event, at, track) {
+        deadlines.observe(id, commandType, event, at)
+        if (!journal && event !== "timed_out") return
+        const info = {
+          id,
+          commandType,
+          command: track.command,
+          host: track.workerHost,
+          target: track.targetHost,
+          dispatchMs: now + (track.dispatchedAt - at),
+          deadlineMs: now + (track.currentDeadlineAt - at),
+        }
+        if (journal && event === "dispatched" && lastWrite) {
+          lastWrite.id = id
+          lastWrite.recipient = track.workerHost
+          lastWrite = undefined
+        }
+        if (event === "timed_out") {
+          const job = hostJobs(track.workerHost).find((j) => j.file === WORKER_SCRIPT)
+          const failure = {
+            ...info,
+            ms: now,
+            workerLive: !!job,
+            workerEstimate: track.workerDeadlineAt !== null,
+            activeTask: job ? (busy.get(job.port)?.kind ?? null) : null,
+          }
+          timeoutRecords.push(failure)
+          if (journal) record(event, failure)
+        } else if (journal) record(event, info)
+      },
       solverBridge: new LocalSolvers(ns),
       onError: (msg) => {
         throw Error(msg)
       },
       onProgress(snap) {
+        // The archive is cumulative and keyed by host/session. Replace, don't append per tick.
+        failedSessions = snap.failedSessions
+        overdueRetryWait = snap.targets.filter(
+          (t) => t.status === "retry_wait" && t.retryAt != null && t.retryAt <= Date.now()
+        ).length
         discovered = snap.targets.length
         if (milestones.labDiscovered === undefined && snap.targets.some((t) => t.host === LAB)) {
           milestones.labDiscovered = now
+          if (journal) record("lab.discovered", { host: LAB })
         }
         if (progress && now >= nextProgress) {
           progress(snapshot(), grid())
@@ -372,6 +491,7 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
       const solved = game.server(LAB).hasAdminRights
       if (solved || (now >= limitMs && !events.some((e) => e.time === now))) {
         const result = snapshot(solved ? "solved" : "timeout")
+        if (journal) record("run.end", { status: result.status })
         progress?.(result, grid())
         return result
       }
@@ -384,6 +504,9 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
       const index = events.findIndex((e) => e.time === now)
       if (index >= 0) events.splice(index, 1)[0].fn()
     }
+  } catch (error) {
+    if (journal) record("run.error", { message: String(error) })
+    throw error
   } finally {
     timers.port1.close()
     timers.port2.close()

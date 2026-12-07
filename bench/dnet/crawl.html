@@ -57,6 +57,30 @@
       </form>
       <p>BitNode 15 · normal labyrinth · upstream game engine · 10 simulated minute limit. A timeout is not a solve.</p>
       <p id="status" role="status">Ready</p>
+      <p id="traceError" role="alert"></p>
+      <details id="tracePanel">
+        <summary>Recorded run timelines (stored in this browser)</summary>
+        <p>
+          Each finished seed has an ordered journal. Choose a run, filter to <code>timed_out</code>, then expand an
+          event or show it in context. Times are simulated. Rows at the same time are in capture order.
+        </p>
+        <label
+          >Recorded run
+          <select data-trace="run"></select
+        ></label>
+        <button data-trace="refresh">Refresh list</button> <span data-trace="count"></span>
+        <p data-trace="meta"></p>
+        <label
+          >Event
+          <select data-trace="filter">
+            <option value="">All events</option>
+          </select></label
+        >
+        <label>Host, command or ID <input data-trace="search" type="search" /></label>
+        <button data-trace="prev">Previous</button> <button data-trace="next">Next</button>
+        <span data-trace="position"></span>
+        <div data-trace="events"></div>
+      </details>
       <section id="comparison" aria-label="Baseline comparison"></section>
       <section id="analysis" hidden>
         <h2>Where did the time go?</h2>
@@ -65,6 +89,49 @@
           <select aria-label="Analysis runs"></select
         ></label>
         <p data-part="summary"></p>
+        <h3>Command deadline extensions</h3>
+        <p data-part="deadlineSummary"></p>
+        <table data-part="timeoutTable" hidden>
+          <thead>
+            <tr>
+              <th>Timed-out command</th>
+              <th>Count</th>
+              <th>Affected seeds</th>
+              <th>Worker estimate received</th>
+              <th>Worker present at expiry</th>
+              <th>Mean dispatch → timeout (s)</th>
+            </tr>
+          </thead>
+          <tbody data-part="timeoutRows"></tbody>
+        </table>
+        <table data-part="deadlineTable" hidden>
+          <thead>
+            <tr>
+              <th>Command type</th>
+              <th>Distinct commands</th>
+              <th>Extensions</th>
+              <th>Most on one command</th>
+              <th>Completed</th>
+              <th>Abandoned</th>
+              <th>Timed out</th>
+              <th>Still pending</th>
+              <th>Worker-s after first extension</th>
+            </tr>
+          </thead>
+          <tbody data-part="deadlines"></tbody>
+        </table>
+        <h3>Solver exhaustion and retries</h3>
+        <p data-part="exhausted"></p>
+        <table data-part="failureTable" hidden>
+          <thead>
+            <tr>
+              <th>Solver</th>
+              <th>Recorded failure reason</th>
+              <th>Sessions</th>
+            </tr>
+          </thead>
+          <tbody data-part="failures"></tbody>
+        </table>
         <div class="chart-cards">
           <div>
             <h3>Elapsed time</h3>
@@ -155,7 +222,9 @@
       import baseline from "./crawlBaseline.json"
       import { drawComparison } from "./crawlCharts.mjs"
       import { createAnalysis } from "./crawlAnalysis.mjs"
+      import { setupJournal } from "./crawlTraceView.mjs"
       const el = (id) => document.getElementById(id)
+      const refreshJournals = setupJournal(el("tracePanel"))
       const updateAnalysis = createAnalysis(el("analysis"))
       const pool = new Set()
       let report
@@ -168,6 +237,7 @@
       }
       el("stop").onclick = () => {
         stop()
+        refreshJournals()
         el("status").textContent = report
           ? `Stopped: ${report.results.length}/${report.count} seeds finished`
           : "Stopped (not a solve)"
@@ -186,6 +256,7 @@
         setTimeout(() => URL.revokeObjectURL(url), 1000)
       }
       function batch(firstSeed, count, charisma) {
+        const batchId = Date.now()
         const threads = Math.min(count, navigator.hardwareConcurrency || 1)
         const results = []
         report = { firstSeed, count, charisma, threads, results }
@@ -200,7 +271,7 @@
             `${results.length}/${count} seeds finished · ${threads} workers · ${solved} solved · ${timeout} timed out · ${errors} errors`
         }
         update()
-        const dispatch = (w) => w.postMessage({ seed: next++, charisma, batch: true })
+        const dispatch = (w) => w.postMessage({ seed: next++, charisma, batch: true, batchId })
         for (let i = 0; i < threads; i++) {
           const w = makeWorker()
           pool.add(w)
@@ -212,6 +283,8 @@
           w.onmessage = ({ data }) => {
             if (!pool.has(w)) return
             results.push(data)
+            if (data.traceError)
+              el("traceError").textContent = `Trace not saved for seed ${data.seed}: ${data.traceError}`
             if (data.status === "solved") solved++
             else if (data.status === "timeout") timeout++
             else errors++
@@ -224,6 +297,7 @@
             }
             if (results.length !== count) return
             stop()
+            refreshJournals()
             const times = results
               .filter((r) => r.status === "solved")
               .map((r) => r.elapsedMs)
@@ -250,6 +324,7 @@
           return
         }
         report = undefined
+        el("traceError").textContent = ""
         updateAnalysis([])
         el("comparison").replaceChildren()
         el("download").disabled = true
@@ -301,9 +376,13 @@
                 row.insertCell().textContent = value
             }
           }
-          if (data.status !== "running") stop()
+          if (data.status !== "running") {
+            if (data.traceError) el("traceError").textContent = `Trace not saved: ${data.traceError}`
+            stop()
+            refreshJournals()
+          }
         }
-        worker.postMessage({ seed: el("seed").valueAsNumber, charisma: el("cha").valueAsNumber })
+        worker.postMessage({ seed: el("seed").valueAsNumber, charisma: el("cha").valueAsNumber, batchId: Date.now() })
       }
     </script>
   </body>
