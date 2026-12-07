@@ -66,7 +66,7 @@ export type WorkerCommandPayload =
   | { type: "restoreSession"; target: string; password?: string }
   | { type: "exit" }
 
-export type WorkerCommand = WorkerCommandPayload
+export type WorkerCommand = (Exclude<WorkerCommandPayload, { type: "exit" }> & { commandId: number }) | { type: "exit" }
 
 export interface NeighborProbeStatus {
   host: string
@@ -86,6 +86,7 @@ export interface NeighborProbeStatus {
 
 export type WorkerResponse =
   | { type: "ready"; workerHost: string; pid: number }
+  | { type: "available"; workerHost: string; pid: number }
   | { type: "deadline"; workerHost: string; commandType: string; deadlineAt: number }
   | {
       type: "authResult"
@@ -173,8 +174,9 @@ export function parseWorkerResponse(raw: unknown): WorkerResponse | null {
     const row = parsed as Record<string, unknown>
     switch (row.type) {
       case "ready":
+      case "available":
         if (typeof row.workerHost !== "string" || typeof row.pid !== "number") return null
-        return { type: "ready", workerHost: row.workerHost, pid: row.pid }
+        return { type: row.type, workerHost: row.workerHost, pid: row.pid }
       case "deadline":
         if (typeof row.workerHost !== "string" || typeof row.commandType !== "string") return null
         return {

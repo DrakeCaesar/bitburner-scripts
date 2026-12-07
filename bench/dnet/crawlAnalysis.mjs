@@ -64,6 +64,11 @@ export function createAnalysis(panel) {
       }
     }
     const count = selected.length
+    const sync = selected.map((r) => r.analysis.sync).filter(Boolean)
+    const observations = sum(sync.map((s) => s.availabilityCount))
+    el("sync").textContent = sync.length
+      ? `${sum(sync.map((s) => s.staleReads))} stale reads · ${sum(sync.map((s) => s.staleReplies))} stale replies · mean availability delay ${observations ? (sum(sync.map((s) => s.availabilityMs)) / observations).toFixed(2) + " ms" : "n/a"} (${observations} observations)`
+      : ""
     const extended = selected.flatMap((r) => r.analysis.deadlines.commands)
     const extensionCount = sum(extended.map((c) => c.extensions))
     const runsWithExtension = selected.filter((r) => r.analysis.deadlines.commands.length).length

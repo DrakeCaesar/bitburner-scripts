@@ -40,17 +40,22 @@ if (args[0] === "--test") {
   assert.equal(journal[0].event, "run.start")
   assert.equal(journal.at(-1).event, "run.end")
   assert.ok(journal.every((e, i) => !i || e.ms >= journal[i - 1].ms))
-  const failures = journal.filter((e) => e.event === "timed_out")
-  assert.ok(failures.length > 0)
-  assert.equal(failures.length, result.analysis.deadlines.timeouts)
-  assert.equal(new Set(failures.map((f) => f.id)).size, failures.length)
-  for (const f of failures) {
-    const command = journal.find((e) => e.event === "command.write" && e.id === f.id)
-    assert.equal(command.ms, f.dispatchMs)
-    assert.equal(command.recipient, f.host)
-    assert.ok(f.ms > f.deadlineMs)
+  assert.equal(result.analysis.deadlines.timeouts, 0)
+  assert.equal(result.analysis.sync.staleReads, 0)
+  assert.equal(result.analysis.sync.staleReplies, 0)
+  const permits = new Set(),
+    ids = new Set()
+  for (const e of journal) {
+    if (e.event === "process.start" && e.port) permits.delete(e.port)
+    if (e.event === "worker.reply" && e.payload.type === "available") permits.add(e.port - 1)
+    if (e.event === "command.write" && e.id) {
+      assert.ok(permits.delete(e.port), `unsolicited ${e.id}`)
+      assert.ok(Number.isSafeInteger(e.payload.commandId) && !ids.has(e.payload.commandId))
+      ids.add(e.payload.commandId)
+    }
+    if (e.event === "worker.reply" && (e.payload.type === "deadline" || e.payload.type.endsWith("Result")))
+      assert.ok(ids.has(e.payload.commandId))
   }
-  assert.ok(journal.some((e) => e.event === "command.read" && failures.some((f) => e.id === f.id && e.ms > f.ms)))
   assert.equal(result.status, "solved")
   assert.ok(result.churn.lostWorkers > 0 && result.churn.restarts > 0 && result.churn.shutdowns > 0)
   assert.ok(result.commands.spawn > 0 && result.commands.mazeMove > 0)

@@ -1,5 +1,5 @@
 {
-  "crawler": "dfce980",
+  "crawler": "pull-v1",
   "scenario": "normal-v2",
   "revision": "1da7316ffd9d",
   "startingCharisma": 500,
@@ -7,131 +7,131 @@
     {
       "seed": 1,
       "status": "solved",
-      "elapsedMs": 162540,
+      "elapsedMs": 137820,
       "workerMs": {
-        "reallocP3": 685290,
-        "reallocP1": 480570
+        "reallocP3": 441140,
+        "reallocP1": 409410
       }
     },
     {
       "seed": 2,
       "status": "solved",
-      "elapsedMs": 116840,
+      "elapsedMs": 90590,
       "workerMs": {
-        "reallocP3": 347301,
-        "reallocP1": 383990
+        "reallocP3": 267070,
+        "reallocP1": 309780
       }
     },
     {
       "seed": 3,
       "status": "solved",
-      "elapsedMs": 130400,
+      "elapsedMs": 123500,
       "workerMs": {
-        "reallocP3": 525819,
-        "reallocP1": 333270
+        "reallocP3": 526130,
+        "reallocP1": 291830
       }
     },
     {
       "seed": 4,
       "status": "solved",
-      "elapsedMs": 142550,
+      "elapsedMs": 146630,
       "workerMs": {
-        "reallocP3": 456551,
-        "reallocP1": 321150,
-        "reallocP2": 160390
+        "reallocP3": 442110,
+        "reallocP1": 276290,
+        "reallocP2": 202150
       }
     },
     {
       "seed": 5,
       "status": "solved",
-      "elapsedMs": 164190,
+      "elapsedMs": 149550,
       "workerMs": {
-        "reallocP3": 634830,
-        "reallocP2": 93930
+        "reallocP3": 623810,
+        "reallocP2": 80580
       }
     },
     {
       "seed": 6,
       "status": "solved",
-      "elapsedMs": 132650,
+      "elapsedMs": 123510,
       "workerMs": {
-        "reallocP3": 467440,
-        "reallocP1": 413530,
-        "reallocP2": 125640
+        "reallocP3": 427720,
+        "reallocP1": 487770,
+        "reallocP2": 140070
       }
     },
     {
       "seed": 7,
       "status": "solved",
-      "elapsedMs": 195330,
+      "elapsedMs": 86530,
       "workerMs": {
-        "reallocP3": 911610,
-        "reallocP1": 246570,
-        "reallocP2": 93640
+        "reallocP3": 687070,
+        "reallocP1": 128040
       }
     },
     {
       "seed": 8,
       "status": "solved",
-      "elapsedMs": 127890,
+      "elapsedMs": 74190,
       "workerMs": {
-        "reallocP3": 596259
+        "reallocP3": 505940
       }
     },
     {
       "seed": 9,
       "status": "solved",
-      "elapsedMs": 149000,
+      "elapsedMs": 149010,
       "workerMs": {
-        "reallocP3": 602411,
-        "reallocP1": 358450,
-        "reallocP2": 100670
+        "reallocP3": 578570,
+        "reallocP1": 394790,
+        "reallocP2": 101550
       }
     },
     {
       "seed": 10,
       "status": "solved",
-      "elapsedMs": 231230,
+      "elapsedMs": 192550,
       "workerMs": {
-        "reallocP3": 796260,
-        "reallocP2": 54220
+        "reallocP3": 611210,
+        "reallocP2": 19530
       }
     },
     {
       "seed": 11,
       "status": "solved",
-      "elapsedMs": 132790,
+      "elapsedMs": 124740,
       "workerMs": {
-        "reallocP3": 503320,
-        "reallocP1": 176240
+        "reallocP3": 505630,
+        "reallocP1": 160720
       }
     },
     {
       "seed": 12,
       "status": "solved",
-      "elapsedMs": 99390,
+      "elapsedMs": 95130,
       "workerMs": {
-        "reallocP3": 616902,
-        "reallocP2": 53050
+        "reallocP3": 611870,
+        "reallocP2": 56790
       }
     },
     {
       "seed": 13,
       "status": "solved",
-      "elapsedMs": 143410,
+      "elapsedMs": 147610,
       "workerMs": {
-        "reallocP3": 452000,
-        "reallocP1": 353700
+        "reallocP3": 428570,
+        "reallocP1": 405990,
+        "reallocP2": 5600
       }
     },
     {
       "seed": 14,
       "status": "solved",
-      "elapsedMs": 148430,
+      "elapsedMs": 148980,
       "workerMs": {
-        "reallocP3": 566090,
-        "reallocP1": 434010,
-        "reallocP2": 8870
+        "reallocP3": 550790,
+        "reallocP1": 463900,
+        "reallocP2": 13410
       }
     },
     {
@@ -139,217 +139,216 @@
       "status": "solved",
       "elapsedMs": 115450,
       "workerMs": {
-        "reallocP3": 647770,
-        "reallocP1": 100200,
-        "reallocP2": 100270
+        "reallocP3": 633550,
+        "reallocP1": 92100,
+        "reallocP2": 139540
       }
     },
     {
       "seed": 16,
       "status": "solved",
-      "elapsedMs": 145520,
+      "elapsedMs": 123130,
       "workerMs": {
-        "reallocP3": 668430,
-        "reallocP1": 248930,
-        "reallocP2": 51260
+        "reallocP3": 546920,
+        "reallocP1": 238380,
+        "reallocP2": 1530
       }
     },
     {
       "seed": 17,
       "status": "solved",
-      "elapsedMs": 302460,
+      "elapsedMs": 302450,
       "workerMs": {
-        "reallocP3": 607980,
-        "reallocP1": 587020
+        "reallocP3": 519170,
+        "reallocP1": 705260,
+        "reallocP2": 490
       }
     },
     {
       "seed": 18,
       "status": "solved",
-      "elapsedMs": 168110,
+      "elapsedMs": 149480,
       "workerMs": {
-        "reallocP3": 597630,
-        "reallocP1": 131770,
-        "reallocP2": 38950
+        "reallocP3": 616910,
+        "reallocP1": 118300,
+        "reallocP2": 73080
       }
     },
     {
       "seed": 19,
       "status": "solved",
-      "elapsedMs": 247370,
+      "elapsedMs": 440420,
       "workerMs": {
-        "reallocP3": 615428,
-        "reallocP1": 305620,
-        "reallocP2": 72700
+        "reallocP3": 841620,
+        "reallocP1": 738630,
+        "reallocP2": 174900
       }
     },
     {
       "seed": 20,
       "status": "solved",
-      "elapsedMs": 105440,
+      "elapsedMs": 87710,
       "workerMs": {
-        "reallocP3": 601523
+        "reallocP3": 614150
       }
     },
     {
       "seed": 21,
       "status": "solved",
-      "elapsedMs": 207600,
+      "elapsedMs": 206430,
       "workerMs": {
-        "reallocP3": 1048560,
-        "reallocP1": 459310
+        "reallocP3": 1044080,
+        "reallocP1": 548110
       }
     },
     {
       "seed": 22,
       "status": "solved",
-      "elapsedMs": 161750,
+      "elapsedMs": 163460,
       "workerMs": {
-        "reallocP3": 429883,
-        "reallocP1": 349440
+        "reallocP3": 447240,
+        "reallocP1": 376410
       }
     },
     {
       "seed": 23,
       "status": "solved",
-      "elapsedMs": 96610,
+      "elapsedMs": 90850,
       "workerMs": {
-        "reallocP3": 302700,
-        "reallocP1": 110870,
-        "reallocP2": 330
+        "reallocP3": 256340,
+        "reallocP1": 142480
       }
     },
     {
       "seed": 24,
       "status": "solved",
-      "elapsedMs": 342900,
+      "elapsedMs": 346310,
       "workerMs": {
-        "reallocP3": 858113,
-        "reallocP1": 72600,
-        "reallocP2": 25310
+        "reallocP3": 862520,
+        "reallocP1": 73100,
+        "reallocP2": 32730
       }
     },
     {
       "seed": 25,
       "status": "solved",
-      "elapsedMs": 207190,
+      "elapsedMs": 203210,
       "workerMs": {
-        "reallocP3": 899630
+        "reallocP3": 915520
       }
     },
     {
       "seed": 26,
       "status": "solved",
-      "elapsedMs": 387860,
+      "elapsedMs": 394160,
       "workerMs": {
-        "reallocP3": 1294080,
-        "reallocP1": 624080,
-        "reallocP2": 69460
+        "reallocP3": 1328120,
+        "reallocP1": 633650,
+        "reallocP2": 110380
       }
     },
     {
       "seed": 27,
       "status": "solved",
-      "elapsedMs": 177580,
+      "elapsedMs": 194940,
       "workerMs": {
-        "reallocP3": 640638,
-        "reallocP1": 196400,
-        "reallocP2": 71140
+        "reallocP3": 703980,
+        "reallocP1": 260100,
+        "reallocP2": 90240
       }
     },
     {
       "seed": 28,
       "status": "solved",
-      "elapsedMs": 203300,
+      "elapsedMs": 206260,
       "workerMs": {
-        "reallocP3": 623750,
-        "reallocP1": 44420,
-        "reallocP2": 100980
+        "reallocP3": 613100,
+        "reallocP1": 54410,
+        "reallocP2": 111950
       }
     },
     {
       "seed": 29,
       "status": "solved",
-      "elapsedMs": 147750,
+      "elapsedMs": 142600,
       "workerMs": {
-        "reallocP3": 703030,
-        "reallocP1": 3630,
-        "reallocP2": 82740
+        "reallocP3": 690320,
+        "reallocP1": 7620,
+        "reallocP2": 85430
       }
     },
     {
       "seed": 30,
       "status": "solved",
-      "elapsedMs": 156990,
+      "elapsedMs": 156980,
       "workerMs": {
-        "reallocP3": 497170,
-        "reallocP1": 252000,
-        "reallocP2": 52370
+        "reallocP3": 486910,
+        "reallocP1": 276090,
+        "reallocP2": 75700
       }
     },
     {
       "seed": 31,
       "status": "solved",
-      "elapsedMs": 142350,
+      "elapsedMs": 142560,
       "workerMs": {
-        "reallocP3": 398320,
-        "reallocP1": 73940
+        "reallocP3": 426120,
+        "reallocP1": 137550
       }
     },
     {
       "seed": 32,
       "status": "solved",
-      "elapsedMs": 162290,
+      "elapsedMs": 157820,
       "workerMs": {
-        "reallocP3": 622677,
-        "reallocP1": 95700
+        "reallocP3": 606210,
+        "reallocP1": 92900
       }
     },
     {
       "seed": 33,
       "status": "solved",
-      "elapsedMs": 127610,
+      "elapsedMs": 150060,
       "workerMs": {
-        "reallocP3": 569560,
-        "reallocP1": 121700
+        "reallocP3": 615680,
+        "reallocP1": 161940
       }
     },
     {
       "seed": 34,
       "status": "solved",
-      "elapsedMs": 101550,
+      "elapsedMs": 94740,
       "workerMs": {
-        "reallocP3": 510623,
-        "reallocP2": 93450
+        "reallocP3": 482950,
+        "reallocP2": 94140
       }
     },
     {
       "seed": 35,
       "status": "solved",
-      "elapsedMs": 164170,
+      "elapsedMs": 146870,
       "workerMs": {
-        "reallocP3": 774050,
-        "reallocP1": 76100,
-        "reallocP2": 3990
+        "reallocP3": 752630,
+        "reallocP1": 60830
       }
     },
     {
       "seed": 36,
       "status": "solved",
-      "elapsedMs": 154450,
+      "elapsedMs": 154500,
       "workerMs": {
-        "reallocP3": 759390,
-        "reallocP1": 426000,
-        "reallocP2": 58640
+        "reallocP3": 767340,
+        "reallocP1": 375000,
+        "reallocP2": 67620
       }
     },
     {
       "seed": 37,
       "status": "solved",
-      "elapsedMs": 92660,
+      "elapsedMs": 76000,
       "workerMs": {
-        "reallocP3": 478060,
-        "reallocP1": 26560
+        "reallocP3": 434770,
+        "reallocP1": 11530
       }
     },
     {
@@ -357,35 +356,35 @@
       "status": "solved",
       "elapsedMs": 216770,
       "workerMs": {
-        "reallocP3": 676676,
-        "reallocP1": 400860,
-        "reallocP2": 62570
+        "reallocP3": 668070,
+        "reallocP1": 399520,
+        "reallocP2": 66160
       }
     },
     {
       "seed": 39,
       "status": "solved",
-      "elapsedMs": 113160,
+      "elapsedMs": 125360,
       "workerMs": {
-        "reallocP3": 444880,
-        "reallocP1": 88920
+        "reallocP3": 512580,
+        "reallocP1": 140360
       }
     },
     {
       "seed": 40,
       "status": "solved",
-      "elapsedMs": 182380,
+      "elapsedMs": 96650,
       "workerMs": {
-        "reallocP3": 762456
+        "reallocP3": 524870
       }
     },
     {
       "seed": 41,
       "status": "solved",
-      "elapsedMs": 137640,
+      "elapsedMs": 137870,
       "workerMs": {
-        "reallocP3": 527400,
-        "reallocP1": 93000
+        "reallocP3": 529340,
+        "reallocP1": 97870
       }
     },
     {
@@ -393,149 +392,151 @@
       "status": "solved",
       "elapsedMs": 245300,
       "workerMs": {
-        "reallocP3": 841599,
-        "reallocP1": 937280,
-        "reallocP2": 163540
+        "reallocP3": 831790,
+        "reallocP1": 922000,
+        "reallocP2": 169510
       }
     },
     {
       "seed": 43,
       "status": "solved",
-      "elapsedMs": 140500,
+      "elapsedMs": 137540,
       "workerMs": {
-        "reallocP3": 541100,
-        "reallocP1": 337030
+        "reallocP3": 480390,
+        "reallocP1": 385520,
+        "reallocP2": 36030
       }
     },
     {
       "seed": 44,
       "status": "solved",
-      "elapsedMs": 241630,
+      "elapsedMs": 232890,
       "workerMs": {
-        "reallocP3": 567500,
-        "reallocP1": 274400,
-        "reallocP2": 139130
+        "reallocP3": 693420,
+        "reallocP1": 284140,
+        "reallocP2": 190970
       }
     },
     {
       "seed": 45,
       "status": "solved",
-      "elapsedMs": 130560,
+      "elapsedMs": 122610,
       "workerMs": {
-        "reallocP3": 574890
+        "reallocP3": 565440
       }
     },
     {
       "seed": 46,
       "status": "solved",
-      "elapsedMs": 184550,
+      "elapsedMs": 182600,
       "workerMs": {
-        "reallocP3": 720093,
-        "reallocP1": 481800
+        "reallocP3": 708430,
+        "reallocP1": 621970,
+        "reallocP2": 41330
       }
     },
     {
       "seed": 47,
       "status": "solved",
-      "elapsedMs": 139710,
+      "elapsedMs": 150360,
       "workerMs": {
-        "reallocP3": 637242,
-        "reallocP1": 148200,
-        "reallocP2": 15280
+        "reallocP3": 589220,
+        "reallocP1": 267570,
+        "reallocP2": 38020
       }
     },
     {
       "seed": 48,
       "status": "solved",
-      "elapsedMs": 354440,
+      "elapsedMs": 390860,
       "workerMs": {
-        "reallocP3": 665766,
-        "reallocP1": 1967340,
-        "reallocP2": 850
+        "reallocP3": 807100,
+        "reallocP1": 1741590,
+        "reallocP2": 126490
       }
     },
     {
       "seed": 49,
       "status": "solved",
-      "elapsedMs": 160610,
+      "elapsedMs": 154380,
       "workerMs": {
-        "reallocP3": 948714
+        "reallocP3": 939780
       }
     },
     {
       "seed": 50,
       "status": "solved",
-      "elapsedMs": 267790,
+      "elapsedMs": 267800,
       "workerMs": {
-        "reallocP3": 1058739,
-        "reallocP1": 352210,
-        "reallocP2": 90620
+        "reallocP3": 1019880,
+        "reallocP1": 358630,
+        "reallocP2": 108910
       }
     },
     {
       "seed": 51,
       "status": "solved",
-      "elapsedMs": 263210,
+      "elapsedMs": 267040,
       "workerMs": {
-        "reallocP3": 597150,
-        "reallocP2": 86430,
-        "reallocP1": 234220
+        "reallocP3": 586220,
+        "reallocP2": 91560,
+        "reallocP1": 245250
       }
     },
     {
       "seed": 52,
       "status": "solved",
-      "elapsedMs": 149170,
+      "elapsedMs": 150010,
       "workerMs": {
-        "reallocP3": 518200,
-        "reallocP1": 215400,
-        "reallocP2": 87740
+        "reallocP3": 507760,
+        "reallocP1": 227930,
+        "reallocP2": 100930
       }
     },
     {
       "seed": 53,
       "status": "solved",
-      "elapsedMs": 104830,
+      "elapsedMs": 139130,
       "workerMs": {
-        "reallocP3": 368649,
-        "reallocP1": 108760,
-        "reallocP2": 8160
+        "reallocP3": 412850,
+        "reallocP1": 155290,
+        "reallocP2": 6920
       }
     },
     {
       "seed": 54,
       "status": "solved",
-      "elapsedMs": 131010,
+      "elapsedMs": 131050,
       "workerMs": {
-        "reallocP3": 589670,
-        "reallocP1": 410310,
-        "reallocP2": 16640
+        "reallocP3": 570670,
+        "reallocP1": 426950,
+        "reallocP2": 24670
       }
     },
     {
       "seed": 55,
       "status": "solved",
-      "elapsedMs": 94210,
+      "elapsedMs": 93980,
       "workerMs": {
-        "reallocP3": 504000,
-        "reallocP2": 62100
+        "reallocP3": 492000,
+        "reallocP2": 71910
       }
     },
     {
       "seed": 56,
       "status": "solved",
-      "elapsedMs": 105310,
+      "elapsedMs": 97110,
       "workerMs": {
-        "reallocP3": 525910,
-        "reallocP1": 127790
+        "reallocP3": 488710,
+        "reallocP1": 146540
       }
     },
     {
       "seed": 57,
       "status": "solved",
-      "elapsedMs": 171720,
+      "elapsedMs": 144430,
       "workerMs": {
-        "reallocP3": 516900
+        "reallocP3": 462160
       }
     },
     {
@@ -543,65 +544,65 @@
       "status": "solved",
       "elapsedMs": 153640,
       "workerMs": {
-        "reallocP3": 517832,
+        "reallocP3": 545590,
         "reallocP1": 246360,
-        "reallocP2": 94880
+        "reallocP2": 124490
       }
     },
     {
       "seed": 59,
       "status": "solved",
-      "elapsedMs": 189180,
+      "elapsedMs": 173210,
       "workerMs": {
-        "reallocP3": 645291,
-        "reallocP1": 281510
+        "reallocP3": 639700,
+        "reallocP1": 293730
       }
     },
     {
       "seed": 60,
       "status": "solved",
-      "elapsedMs": 184430,
+      "elapsedMs": 121460,
       "workerMs": {
-        "reallocP3": 723760,
-        "reallocP1": 210470,
-        "reallocP2": 170620
+        "reallocP3": 635420,
+        "reallocP1": 61030,
+        "reallocP2": 112520
       }
     },
     {
       "seed": 61,
       "status": "solved",
-      "elapsedMs": 147780,
+      "elapsedMs": 154670,
       "workerMs": {
-        "reallocP3": 756220,
-        "reallocP1": 281700
+        "reallocP3": 756370,
+        "reallocP1": 303400
       }
     },
     {
       "seed": 62,
       "status": "solved",
-      "elapsedMs": 193820,
+      "elapsedMs": 189040,
       "workerMs": {
-        "reallocP3": 734715,
-        "reallocP1": 157450
+        "reallocP3": 723820,
+        "reallocP1": 177440
       }
     },
     {
       "seed": 63,
       "status": "solved",
-      "elapsedMs": 184590,
+      "elapsedMs": 165100,
       "workerMs": {
-        "reallocP3": 650990,
-        "reallocP1": 225640,
-        "reallocP2": 92220
+        "reallocP3": 630530,
+        "reallocP1": 192590,
+        "reallocP2": 76720
       }
     },
     {
       "seed": 64,
       "status": "solved",
-      "elapsedMs": 120520,
+      "elapsedMs": 116540,
       "workerMs": {
-        "reallocP3": 433900,
-        "reallocP1": 89500
+        "reallocP3": 424660,
+        "reallocP1": 93500
       }
     },
     {
@@ -609,63 +610,64 @@
       "status": "solved",
       "elapsedMs": 176750,
       "workerMs": {
-        "reallocP3": 615970,
-        "reallocP1": 772660
+        "reallocP3": 633630,
+        "reallocP1": 743960,
+        "reallocP2": 21170
       }
     },
     {
       "seed": 66,
       "status": "solved",
-      "elapsedMs": 134500,
+      "elapsedMs": 114710,
       "workerMs": {
-        "reallocP3": 579701,
-        "reallocP1": 419180
+        "reallocP3": 593310,
+        "reallocP1": 262670
       }
     },
     {
       "seed": 67,
       "status": "solved",
-      "elapsedMs": 128050,
+      "elapsedMs": 126450,
       "workerMs": {
-        "reallocP3": 540558,
-        "reallocP1": 91010
+        "reallocP3": 545410,
+        "reallocP1": 92410
       }
     },
     {
       "seed": 68,
       "status": "solved",
-      "elapsedMs": 164200,
+      "elapsedMs": 243540,
       "workerMs": {
-        "reallocP3": 520850,
-        "reallocP1": 226450
+        "reallocP3": 574760,
+        "reallocP1": 843580
       }
     },
     {
       "seed": 69,
       "status": "solved",
-      "elapsedMs": 205440,
+      "elapsedMs": 205450,
       "workerMs": {
-        "reallocP3": 653538,
-        "reallocP1": 19330
+        "reallocP3": 697200,
+        "reallocP1": 27040
       }
     },
     {
       "seed": 70,
       "status": "solved",
-      "elapsedMs": 138250,
+      "elapsedMs": 129980,
       "workerMs": {
-        "reallocP3": 449125,
-        "reallocP1": 64220
+        "reallocP3": 428170,
+        "reallocP1": 107720
       }
     },
     {
       "seed": 71,
       "status": "solved",
-      "elapsedMs": 122380,
+      "elapsedMs": 104700,
       "workerMs": {
-        "reallocP3": 765500,
-        "reallocP1": 80200,
-        "reallocP2": 49570
+        "reallocP3": 715830,
+        "reallocP1": 92200,
+        "reallocP2": 47300
       }
     },
     {
@@ -673,55 +675,54 @@
       "status": "solved",
       "elapsedMs": 141560,
       "workerMs": {
-        "reallocP3": 422883,
-        "reallocP1": 260070
+        "reallocP3": 432210,
+        "reallocP1": 295530,
+        "reallocP2": 27770
       }
     },
     {
       "seed": 73,
       "status": "solved",
-      "elapsedMs": 107960,
+      "elapsedMs": 107990,
       "workerMs": {
-        "reallocP3": 430750,
-        "reallocP1": 43210
+        "reallocP3": 418740,
+        "reallocP1": 66720
       }
     },
     {
       "seed": 74,
       "status": "solved",
-      "elapsedMs": 164420,
+      "elapsedMs": 117580,
       "workerMs": {
-        "reallocP3": 618310,
-        "reallocP1": 16020
+        "reallocP3": 567830
       }
     },
     {
       "seed": 75,
       "status": "solved",
-      "elapsedMs": 99410,
+      "elapsedMs": 97770,
       "workerMs": {
-        "reallocP3": 446560,
-        "reallocP1": 88670
+        "reallocP3": 432110,
+        "reallocP1": 40510
       }
     },
     {
       "seed": 76,
       "status": "solved",
-      "elapsedMs": 219460,
+      "elapsedMs": 375640,
       "workerMs": {
-        "reallocP3": 664460,
-        "reallocP1": 732250,
-        "reallocP2": 3530
+        "reallocP3": 940160,
+        "reallocP1": 238940
       }
     },
     {
       "seed": 77,
       "status": "solved",
-      "elapsedMs": 154620,
+      "elapsedMs": 157240,
       "workerMs": {
-        "reallocP3": 566020,
-        "reallocP1": 134830,
-        "reallocP2": 95870
+        "reallocP3": 475250,
+        "reallocP1": 153470,
+        "reallocP2": 118390
       }
     },
     {
@@ -729,121 +730,120 @@
       "status": "solved",
       "elapsedMs": 221170,
       "workerMs": {
-        "reallocP3": 691006,
-        "reallocP1": 643460,
-        "reallocP2": 202840
+        "reallocP3": 759820,
+        "reallocP1": 881380,
+        "reallocP2": 164230
       }
     },
     {
       "seed": 79,
       "status": "solved",
-      "elapsedMs": 117680,
+      "elapsedMs": 109380,
       "workerMs": {
-        "reallocP3": 868996
+        "reallocP3": 805720
       }
     },
     {
       "seed": 80,
       "status": "solved",
-      "elapsedMs": 142240,
+      "elapsedMs": 147980,
       "workerMs": {
-        "reallocP3": 735644,
-        "reallocP1": 209860
+        "reallocP3": 743440,
+        "reallocP1": 225590,
+        "reallocP2": 17280
       }
     },
     {
       "seed": 81,
       "status": "solved",
-      "elapsedMs": 150780,
+      "elapsedMs": 143950,
       "workerMs": {
-        "reallocP3": 558120,
-        "reallocP1": 299860,
-        "reallocP2": 68780
+        "reallocP3": 533000,
+        "reallocP1": 343700,
+        "reallocP2": 57820
       }
     },
     {
       "seed": 82,
       "status": "solved",
-      "elapsedMs": 194000,
+      "elapsedMs": 193270,
       "workerMs": {
-        "reallocP3": 603310,
-        "reallocP1": 142350,
-        "reallocP2": 42510
+        "reallocP3": 573450,
+        "reallocP1": 207720,
+        "reallocP2": 40150
       }
     },
     {
       "seed": 83,
       "status": "solved",
-      "elapsedMs": 187800,
+      "elapsedMs": 119060,
       "workerMs": {
-        "reallocP3": 570330,
-        "reallocP1": 344780,
-        "reallocP2": 31860
+        "reallocP3": 484000
       }
     },
     {
       "seed": 84,
       "status": "solved",
-      "elapsedMs": 170110,
+      "elapsedMs": 163310,
       "workerMs": {
-        "reallocP3": 750610,
-        "reallocP1": 196340,
-        "reallocP2": 79990
+        "reallocP3": 733510,
+        "reallocP1": 118900,
+        "reallocP2": 82780
       }
     },
     {
       "seed": 85,
       "status": "solved",
-      "elapsedMs": 152960,
+      "elapsedMs": 152970,
       "workerMs": {
-        "reallocP3": 487330,
-        "reallocP1": 49790,
-        "reallocP2": 26670
+        "reallocP3": 530270,
+        "reallocP1": 125980,
+        "reallocP2": 32510
       }
     },
     {
       "seed": 86,
       "status": "solved",
-      "elapsedMs": 202000,
+      "elapsedMs": 127240,
       "workerMs": {
-        "reallocP3": 500258,
-        "reallocP1": 514620,
-        "reallocP2": 87830
+        "reallocP3": 406850,
+        "reallocP1": 470900,
+        "reallocP2": 109230
       }
     },
     {
       "seed": 87,
       "status": "solved",
-      "elapsedMs": 237320,
+      "elapsedMs": 151670,
       "workerMs": {
-        "reallocP3": 652650
+        "reallocP3": 551910
       }
     },
     {
       "seed": 88,
       "status": "solved",
-      "elapsedMs": 182020,
+      "elapsedMs": 143650,
       "workerMs": {
-        "reallocP3": 601580,
-        "reallocP1": 104100,
-        "reallocP2": 66160
+        "reallocP3": 473570,
+        "reallocP1": 44000,
+        "reallocP2": 60700
       }
     },
     {
       "seed": 89,
       "status": "solved",
-      "elapsedMs": 98530,
+      "elapsedMs": 99310,
       "workerMs": {
-        "reallocP3": 586680
+        "reallocP3": 600880
       }
     },
     {
       "seed": 90,
       "status": "solved",
-      "elapsedMs": 127140,
+      "elapsedMs": 128360,
       "workerMs": {
-        "reallocP3": 584270,
-        "reallocP1": 63660
+        "reallocP3": 580500,
+        "reallocP1": 76840
       }
     },
     {
@@ -851,87 +851,88 @@
       "status": "solved",
       "elapsedMs": 127010,
       "workerMs": {
-        "reallocP3": 554622
+        "reallocP3": 555050
       }
     },
     {
       "seed": 92,
       "status": "solved",
-      "elapsedMs": 139200,
+      "elapsedMs": 136810,
       "workerMs": {
-        "reallocP3": 584380,
-        "reallocP1": 120240
+        "reallocP3": 575930,
+        "reallocP1": 115440
       }
     },
     {
       "seed": 93,
       "status": "solved",
-      "elapsedMs": 103300,
+      "elapsedMs": 105570,
       "workerMs": {
-        "reallocP3": 453990,
-        "reallocP2": 6400
+        "reallocP3": 444240,
+        "reallocP2": 10380
       }
     },
     {
       "seed": 94,
       "status": "solved",
-      "elapsedMs": 105990,
+      "elapsedMs": 80240,
       "workerMs": {
-        "reallocP3": 681638,
-        "reallocP1": 74580
+        "reallocP3": 633420,
+        "reallocP1": 44000,
+        "reallocP2": 4170
       }
     },
     {
       "seed": 95,
       "status": "solved",
-      "elapsedMs": 124620,
+      "elapsedMs": 126250,
       "workerMs": {
-        "reallocP3": 506157,
-        "reallocP1": 116100
+        "reallocP3": 538400,
+        "reallocP1": 133700
       }
     },
     {
       "seed": 96,
       "status": "solved",
-      "elapsedMs": 122370,
+      "elapsedMs": 108620,
       "workerMs": {
-        "reallocP3": 481361
+        "reallocP3": 486420
       }
     },
     {
       "seed": 97,
       "status": "solved",
-      "elapsedMs": 98980,
+      "elapsedMs": 99580,
       "workerMs": {
-        "reallocP3": 398021,
-        "reallocP1": 250900
+        "reallocP3": 398140,
+        "reallocP1": 274320
       }
     },
     {
       "seed": 98,
       "status": "solved",
-      "elapsedMs": 195260,
+      "elapsedMs": 193270,
       "workerMs": {
-        "reallocP3": 593960,
-        "reallocP1": 353010,
-        "reallocP2": 282320
+        "reallocP3": 573790,
+        "reallocP1": 354010,
+        "reallocP2": 297330
       }
     },
     {
       "seed": 99,
       "status": "solved",
-      "elapsedMs": 132620,
+      "elapsedMs": 138430,
       "workerMs": {
-        "reallocP3": 409475
+        "reallocP3": 404430
       }
     },
     {
       "seed": 100,
       "status": "solved",
-      "elapsedMs": 198430,
+      "elapsedMs": 190800,
       "workerMs": {
-        "reallocP3": 699690,
-        "reallocP2": 7080
+        "reallocP3": 690610,
+        "reallocP2": 129220
       }
     }
   ]

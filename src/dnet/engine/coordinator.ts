@@ -204,7 +204,8 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
   await killAllWorkers(ns, dnet, registry)
   clearDnetGlobalPorts(ns)
   ensureMutationWatcher(ns)
-  ns.port.write(CONTROL_PORT, JSON.stringify({ sessionId, lorePort: LORE_PORT }))
+  const control = JSON.stringify({ sessionId, lorePort: LORE_PORT })
+  ns.port.write(CONTROL_PORT, control)
   masterLog.append("startup", "ports cleared, mutation watcher started")
 
   syncRegistryPasswords(dnet, registry, passwords, targets, tryConnect)
@@ -247,7 +248,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
     const loopAt = Date.now()
     const mutationPort = mutationSync.peekPort(ns)
 
-    ns.port.write(CONTROL_PORT, JSON.stringify({ sessionId, lorePort: LORE_PORT }))
+    ns.port.write(CONTROL_PORT, control)
 
     const dispatchCtx: WorkerDispatchCtx = {
       workerPool,
@@ -285,21 +286,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
     pollLorePort(ns, LORE_PORT, loreStore, DARKNET_LORE_FILE)
     syncRegistryPasswords(dnet, registry, passwords, targets, tryConnect)
     syncAllTargetAuthState(targets, dnet, passwords, sessionArchive, (host) => registryStore.clearPassword(host))
-    checkCommandDeadlines(
-      workerPool,
-      targets,
-      spawnPlans,
-      pendingSpawns,
-      portPool,
-      ns,
-      masterLog,
-      dnet,
-      passwords,
-      sessionArchive,
-      idleMaintenanceGate,
-      deadlineArchive,
-      sessionRestoreQueue
-    )
+    checkCommandDeadlines(workerPool, masterLog, deadlineArchive)
     pruneWorkers(ns, masterLog, dispatchCtx)
     mutationSync.tick(ns, workerPool, targets, (ts) => {
       masterLog.append("sync", `mutation ${ts} (background probes)`)
@@ -580,15 +567,25 @@ async function drainReplies(
         applyWorkerFileMessage(ns, raw, fileIntelCtx)
         continue
       }
+      if (msg.type !== "available" && msg.type !== "ready") {
+        if (wi.commandId === undefined || JSON.parse(String(raw)).commandId !== wi.commandId) continue
+        if (msg.type !== "deadline") {
+          wi.commandId = undefined
+          wi.commandDeadlineAt = 0
+        }
+      }
       wi.lastActivityAt = Date.now()
       wi.lastReply = msg.type
 
       switch (msg.type) {
         case "ready":
+          if (msg.workerHost !== wi.host || (wi.pid > 0 && wi.pid !== msg.pid)) break
           wi.pid = msg.pid
+          break
+        case "available":
+          if (msg.workerHost !== wi.host || msg.pid !== wi.pid || wi.commandId !== undefined) break
           wi.idle = true
-          wi.commandDeadlineAt = 0
-          sendCommand(ns, wi, { type: "probe" }, masterLog, dispatchCtx)
+          if (wi.lastCommand === null) sendCommand(ns, wi, { type: "probe" }, masterLog, dispatchCtx)
           break
         case "deadline":
           wi.idle = false
@@ -597,8 +594,6 @@ async function drainReplies(
           break
         case "probeResult":
           completeTrackedCommand(dispatchCtx, msg.workerHost)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           wi.neighbors = msg.neighbors
           wi.freeRam = msg.freeRam
           wi.blockedRam = msg.blockedRam
@@ -633,8 +628,6 @@ async function drainReplies(
           break
         case "spawnResult":
           completeTrackedCommand(dispatchCtx, msg.workerHost)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           pendingSpawns.delete(msg.target)
           spawnPlans.delete(msg.target)
           if (!msg.success) {
@@ -679,8 +672,6 @@ async function drainReplies(
           break
         case "authResult":
           completeTrackedCommand(dispatchCtx, msg.workerHost)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           await onAuthResult(
             msg,
             targets,
@@ -697,14 +688,10 @@ async function drainReplies(
           break
         case "heartbleedResult":
           completeTrackedCommand(dispatchCtx, wi.host)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           await onHeartbleedResult(msg, targets, attemptLog, dnet, solverBridge)
           break
         case "reallocResult":
           completeTrackedCommand(dispatchCtx, wi.host)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           if (msg.host === wi.host) {
             wi.freeRam = msg.freeRam
             wi.blockedRam = msg.blockedRam
@@ -721,8 +708,6 @@ async function drainReplies(
           break
         case "migrateResult":
           completeTrackedCommand(dispatchCtx, msg.workerHost)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           attemptLog.append({
             host: msg.target || wi.host,
             session: 0,
@@ -747,8 +732,6 @@ async function drainReplies(
           break
         case "stasisResult":
           completeTrackedCommand(dispatchCtx, msg.workerHost)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           attemptLog.append({
             host: msg.workerHost,
             session: 0,
@@ -763,20 +746,14 @@ async function drainReplies(
           break
         case "labreportResult":
           completeTrackedCommand(dispatchCtx, msg.workerHost)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           onLabreportResult(msg, targets, attemptLog)
           break
         case "labradarResult":
           completeTrackedCommand(dispatchCtx, msg.workerHost)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           onLabradarResult(msg, targets, attemptLog)
           break
         case "restoreSessionResult":
           completeTrackedCommand(dispatchCtx, msg.workerHost)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           dispatchCtx.sessionRestoreQueue.clearInFlight(msg.workerHost, msg.target)
           attemptLog.append({
             host: msg.target,
@@ -1141,16 +1118,6 @@ function onLabradarResult(
   })
 
   target.status = "active"
-}
-
-function clearWorkerLabyrinthPending(targets: Map<string, AuthTarget>, workerHost: string): void {
-  for (const target of targets.values()) {
-    if (target.modelId !== LABYRINTH_MODEL) continue
-    if (target.solverState == null || typeof target.solverState !== "object") continue
-    const lab = target.solverState as LabyrinthState
-    if (lab.type !== "labyrinth") continue
-    clearLabyrinthPending(lab, workerHost)
-  }
 }
 
 async function onAuthResult(
@@ -2052,7 +2019,8 @@ function sendCommand(
     wi.commandDeadlineAt = now + WORKER_TIMEOUT_MS
   }
 
-  ns.port.write(wi.commandPort, JSON.stringify(payload))
+  wi.commandId = ctx.workerPool.nextCommandId()
+  ns.port.write(wi.commandPort, JSON.stringify({ ...payload, commandId: wi.commandId }))
   masterLog.append(payload.type, commandDetail(wi.host, payload))
   ctx.deadlineArchive.begin(
     wi.host,
@@ -2191,97 +2159,34 @@ function isTransientAuthFailure(msg: { message?: string; code?: number }): boole
   return text.includes("Service Unavail")
 }
 
-function failWorkerCommand(
-  wi: ManagedWorker,
-  targets: Map<string, AuthTarget>,
-  spawnPlans: Map<string, SpawnPlan>,
-  pendingSpawns: Set<string>,
-  workerPool: WorkerPool,
-  portPool: PortPool,
-  ns: NS,
-  masterLog: MasterActionLog,
-  dnet: DnetApi,
-  passwords: Map<string, string>,
-  sessionArchive: SessionArchive,
-  idleMaintenanceGate?: IdleMaintenanceGate,
-  deadlineArchive?: DeadlineArchive,
-  sessionRestoreQueue?: SessionRestoreQueue
-): void {
+function onOverdueCommand(wi: ManagedWorker, masterLog: MasterActionLog, deadlineArchive: DeadlineArchive): void {
   if (isLongRunningWorkerCommand(wi)) {
     const extendedAt = Date.now()
     const newDeadlineAt = extendedAt + WORKER_TIMEOUT_MS
     masterLog.append("timeout_extend", `${wi.host} command ${wi.lastCommand ?? "?"} (still running)`)
     wi.commandDeadlineAt = newDeadlineAt
-    deadlineArchive?.onTimeoutExtend(wi.host, extendedAt, newDeadlineAt)
+    deadlineArchive.onTimeoutExtend(wi.host, extendedAt, newDeadlineAt)
     return
   }
 
   const failedAt = Date.now()
-  wi.idle = true
+  // Keep ownership until the matching result or worker loss. An overdue timer isn't a work request.
   wi.commandDeadlineAt = 0
-  clearWorkerLabyrinthPending(targets, wi.host)
-  masterLog.append("timeout", `${wi.host} command ${wi.lastCommand ?? "?"}`)
-  deadlineArchive?.onTimedOut(wi.host, failedAt, masterLog.all)
-  if (wi.lastCommand === "probe") {
-    idleMaintenanceGate?.markProbed(wi.host)
-  }
-  if (wi.lastCommand?.startsWith("restoreSession:") && sessionRestoreQueue) {
-    sessionRestoreQueue.clearInFlight(wi.host, wi.lastCommand.slice("restoreSession:".length))
-  }
-  for (const t of targets.values()) {
-    if (t.workerHost !== wi.host) continue
-    t.workerHost = null
-    t.pendingGuess = null
-    t.pendingDetail = null
-    if (isTargetAuthed(t, dnet, passwords)) {
-      markTargetAuthed(t, dnet, { passwords, sessionArchive })
-    } else {
-      t.status = "active"
-    }
-  }
-  for (const [targetHost, plan] of spawnPlans) {
-    if (plan.parentHost === wi.host) {
-      abortSpawnPlan(targetHost, spawnPlans, pendingSpawns, workerPool, portPool, ns)
-    }
-  }
+  masterLog.append("timeout", `${wi.host} overdue ${wi.lastCommand}; awaiting worker`)
+  deadlineArchive.onTimedOut(wi.host, failedAt, masterLog.all)
 }
 
 function checkCommandDeadlines(
   workerPool: WorkerPool,
-  targets: Map<string, AuthTarget>,
-  spawnPlans: Map<string, SpawnPlan>,
-  pendingSpawns: Set<string>,
-  portPool: PortPool,
-  ns: NS,
   masterLog: MasterActionLog,
-  dnet: DnetApi,
-  passwords: Map<string, string>,
-  sessionArchive: SessionArchive,
-  idleMaintenanceGate: IdleMaintenanceGate,
-  deadlineArchive: DeadlineArchive,
-  sessionRestoreQueue: SessionRestoreQueue
+  deadlineArchive: DeadlineArchive
 ): void {
   const now = Date.now()
   for (const wi of workerPool.workers.values()) {
     if (wi.idle) continue
     if (wi.commandDeadlineAt <= 0) continue
     if (now <= wi.commandDeadlineAt + DEADLINE_GRACE_MS) continue
-    failWorkerCommand(
-      wi,
-      targets,
-      spawnPlans,
-      pendingSpawns,
-      workerPool,
-      portPool,
-      ns,
-      masterLog,
-      dnet,
-      passwords,
-      sessionArchive,
-      idleMaintenanceGate,
-      deadlineArchive,
-      sessionRestoreQueue
-    )
+    onOverdueCommand(wi, masterLog, deadlineArchive)
   }
 }
 

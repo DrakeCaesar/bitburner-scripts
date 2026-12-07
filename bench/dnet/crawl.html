@@ -45,7 +45,7 @@
       <form id="controls">
         <label>First seed <input id="seed" required type="number" min="0" max="4294967295" step="1" value="1" /></label>
         <label
-          >Benchmark seeds <input id="count" required type="number" min="1" max="4294967296" step="1" value="100"
+          >Benchmark seeds <input id="count" required type="number" min="1" max="4294967296" step="1" value="25"
         /></label>
         <label
           >Starting charisma <input id="cha" required type="number" min="1" max="975" step="1" value="500"
@@ -81,7 +81,7 @@
         <span data-trace="position"></span>
         <div data-trace="events"></div>
       </details>
-      <section id="comparison" aria-label="Baseline comparison"></section>
+      <section id="comparison" aria-label="Frozen baseline comparison"></section>
       <section id="analysis" hidden>
         <h2>Where did the time go?</h2>
         <label
@@ -89,6 +89,7 @@
           <select aria-label="Analysis runs"></select
         ></label>
         <p data-part="summary"></p>
+        <p data-part="sync"></p>
         <h3>Command deadline extensions</h3>
         <p data-part="deadlineSummary"></p>
         <table data-part="timeoutTable" hidden>
@@ -229,6 +230,7 @@
       const pool = new Set()
       let report
       const makeWorker = () => new Worker(new URL("./crawlWorker.mjs", import.meta.url), { type: "module" })
+      const newBatchId = () => `${Date.now()}-${crypto.getRandomValues(new Uint32Array(2)).join("-")}`
       function stop() {
         for (const w of pool) w.terminate()
         pool.clear()
@@ -256,10 +258,10 @@
         setTimeout(() => URL.revokeObjectURL(url), 1000)
       }
       function batch(firstSeed, count, charisma) {
-        const batchId = Date.now()
+        const batchId = newBatchId()
         const threads = Math.min(count, navigator.hardwareConcurrency || 1)
         const results = []
-        report = { firstSeed, count, charisma, threads, results }
+        report = { batchId, firstSeed, count, charisma, threads, results }
         let next = firstSeed
         let solved = 0,
           timeout = 0,
@@ -278,6 +280,7 @@
           w.onerror = (event) => {
             if (!pool.has(w)) return
             stop()
+            refreshJournals()
             el("status").textContent = `Benchmark stopped after ${results.length}/${count} seeds: ${event.message}`
           }
           w.onmessage = ({ data }) => {
@@ -298,11 +301,11 @@
             if (results.length !== count) return
             stop()
             refreshJournals()
-            const times = results
-              .filter((r) => r.status === "solved")
-              .map((r) => r.elapsedMs)
-              .sort((a, b) => a - b)
             if (solved) {
+              const times = results
+                .filter((r) => r.status === "solved")
+                .map((r) => r.elapsedMs)
+                .sort((a, b) => a - b)
               const sec = (ms) => (ms / 1000).toFixed(3)
               const median = (times[Math.floor((solved - 1) / 2)] + times[Math.floor(solved / 2)]) / 2
               el("status").textContent +=
@@ -382,7 +385,7 @@
             refreshJournals()
           }
         }
-        worker.postMessage({ seed: el("seed").valueAsNumber, charisma: el("cha").valueAsNumber, batchId: Date.now() })
+        worker.postMessage({ seed: first, charisma, batchId: newBatchId() })
       }
     </script>
   </body>

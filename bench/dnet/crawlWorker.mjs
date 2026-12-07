@@ -19,15 +19,24 @@ onmessage = async ({ data: { seed, charisma, batch, batchId } }) => {
       journal
     )
   } catch (error) {
-    result = { seed, scenario, revision, startingCharisma: charisma, status: "error", message: String(error) }
+    result = {
+      seed,
+      policy: "pull",
+      scenario,
+      revision,
+      startingCharisma: charisma,
+      status: "error",
+      message: String(error),
+    }
   }
-  const key = [batchId, seed]
+  const key = [batchId, seed, "pull"]
   try {
     await saveJournal(
       key,
       {
         batchId,
         seed,
+        policy: "pull",
         scenario,
         revision,
         startingCharisma: charisma,

@@ -83,7 +83,7 @@ export function setupJournal(panel) {
       for (const type of [...new Set(record.events.map((e) => e.event))].sort()) filter.add(new Option(type, type))
       const m = record.metadata
       el("meta").textContent =
-        `Seed ${m.seed} · ${m.scenario} · game ${m.revision} · charisma ${m.startingCharisma} · ${m.status} · ${record.events.length} events${m.message ? `: ${m.message}` : ""}`
+        `Seed ${m.seed} · ${m.policy ?? "legacy (unlabeled)"} · ${m.scenario} · game ${m.revision} · charisma ${m.startingCharisma} · ${m.status} · ${record.events.length} events${m.message ? `: ${m.message}` : ""}`
       draw()
     } catch (error) {
       if (gen === generation) el("meta").textContent = `Cannot load trace: ${error}`
@@ -106,8 +106,16 @@ export function setupJournal(panel) {
       const keys = await journalKeys(),
         prev = picker.value
       picker.replaceChildren(new Option("Choose a recorded seed", ""))
-      for (const key of keys.sort((a, b) => b[0] - a[0] || a[1] - b[1]))
-        picker.add(new Option(`${new Date(key[0]).toLocaleString()} · seed ${key[1]}`, JSON.stringify(key)))
+      const time = (key) => Number.parseInt(key[0], 10)
+      for (const key of keys.sort(
+        (a, b) => time(b) - time(a) || a[1] - b[1] || String(a[2]).localeCompare(String(b[2]))
+      ))
+        picker.add(
+          new Option(
+            `${new Date(time(key)).toLocaleString()} · seed ${key[1]} · ${key[2] ?? "legacy"}`,
+            JSON.stringify(key)
+          )
+        )
       picker.value = prev
       el("count").textContent = `${keys.length} runs in this browser`
     } catch (error) {

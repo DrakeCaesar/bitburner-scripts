@@ -49,6 +49,8 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
   const workerDetails = []
   const deadlines = trackDeadlines()
   const timeoutRecords = []
+  const sync = { staleReads: 0, staleReplies: 0, availabilityMs: 0, availabilityCount: 0 }
+  const current = new Map()
   const queues = new Map(),
     executing = new Map()
   let lastWrite
@@ -254,6 +256,7 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
       const child = ++nextPid
       const job = { host: target, file, args, port: args[1], waiting: false }
       jobs.set(child, job)
+      if (file === STASIS_SCRIPT) executing.set(child, executing.get(pid))
       if (journal) record("process.start", { pid: child, host: target, file, port: job.port })
       if (file === WORKER_SCRIPT) {
         job.metrics = { pid: child, host: target, liveMs: 0, waitMs: 0, betweenMs: 0, actions: {} }
@@ -287,26 +290,31 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
         },
         read(p) {
           const raw = port.read(p)
-          if (journal && commandPort(p) && raw !== "NULL PORT DATA") {
+          if (commandPort(p) && raw !== "NULL PORT DATA") {
             const id = queues.get(p)?.shift()?.id
             executing.set(pid, id)
-            record("command.read", { id, pid, host, port: p, payload: JSON.parse(raw) })
+            if (id && current.get(host) !== id) sync.staleReads++
+            if (journal) record("command.read", { id, pid, host, port: p, payload: JSON.parse(raw) })
           }
           return raw
         },
         write(p, raw) {
           const evicted = port.write(p, raw)
-          if (journal && p >= PORT_POOL_START) {
+          if (p >= PORT_POOL_START) {
             const payload = JSON.parse(raw)
             if (commandPort(p)) {
               const q = queues.get(p) ?? []
-              if (evicted !== null && evicted !== undefined && q.length)
-                record("queue.evict", { port: p, id: q.shift().id })
-              lastWrite = record("command.write", { pid, host, port: p, payload })
+              if (evicted !== null && evicted !== undefined && q.length) {
+                const lost = q.shift()
+                if (journal) record("queue.evict", { port: p, id: lost.id })
+              }
+              lastWrite = journal ? record("command.write", { pid, host, port: p, payload }) : {}
               q.push(lastWrite)
               queues.set(p, q)
             } else {
-              record("worker.reply", { id: executing.get(pid), pid, host, port: p, payload })
+              const id = executing.get(pid)
+              if (id && payload.type.endsWith("Result") && current.get(host) !== id) sync.staleReplies++
+              if (journal) record("worker.reply", { id, pid, host, port: p, payload })
               if (payload.type.endsWith("Result")) executing.delete(pid)
             }
           }
@@ -316,6 +324,7 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
           const job = jobs.get(pid)
           if (job?.metrics && p === job.port) {
             job.waiting = true
+            job.waitSince = now
             if (journal) record("worker.wait", { pid, host, port: p })
           }
           return new Promise((resolve) =>
@@ -368,6 +377,7 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
     for (const { kind, start } of busy.values()) times[kind] = (times[kind] ?? 0) + now - start
     return {
       scenario,
+      policy: "pull",
       revision: game.revision,
       startingCharisma: charisma,
       charisma: game.Player.skills.charisma,
@@ -376,6 +386,7 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
       status,
       elapsedMs: now,
       analysis: {
+        sync: { ...sync },
         deadlines: deadlines.snapshot(Date.now()),
         timeoutRecords: [...timeoutRecords],
         solverFailures: failedSessions.map(({ host, session, solverId, reason }) => ({
@@ -423,7 +434,15 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
     profile = game.startGame({ alive, sleep, stopHost }, charisma)
     LAB = profile.lab
     if (journal) {
-      record("run.start", { seed, scenario, revision: game.revision, startingCharisma: charisma, limitMs, lab: LAB })
+      record("run.start", {
+        seed,
+        scenario,
+        policy: "pull",
+        revision: game.revision,
+        startingCharisma: charisma,
+        limitMs,
+        lab: LAB,
+      })
       recordNetwork()
     }
     for (const f of [...WORKER_SCP_FILES, STASIS_SCRIPT]) hostFiles("home").set(f, "")
@@ -433,6 +452,22 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
     runCoordinator(ns, {
       onDeadlineEvent(id, commandType, event, at, track) {
         deadlines.observe(id, commandType, event, at)
+        if (event === "dispatched") {
+          current.set(track.workerHost, id)
+          if (lastWrite) {
+            lastWrite.id = id
+            lastWrite.recipient = track.workerHost
+            lastWrite = undefined
+          }
+          const job = hostJobs(track.workerHost).find((j) => j.file === WORKER_SCRIPT)
+          if (job?.waiting && job.waitSince !== undefined) {
+            sync.availabilityMs += now - job.waitSince
+            sync.availabilityCount++
+            job.waitSince = undefined
+          }
+        } else if (event === "completed" || event === "abandoned") {
+          if (current.get(track.workerHost) === id) current.delete(track.workerHost)
+        }
         if (!journal && event !== "timed_out") return
         const info = {
           id,
@@ -442,11 +477,6 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
           target: track.targetHost,
           dispatchMs: now + (track.dispatchedAt - at),
           deadlineMs: now + (track.currentDeadlineAt - at),
-        }
-        if (journal && event === "dispatched" && lastWrite) {
-          lastWrite.id = id
-          lastWrite.recipient = track.workerHost
-          lastWrite = undefined
         }
         if (event === "timed_out") {
           const job = hostJobs(track.workerHost).find((j) => j.file === WORKER_SCRIPT)

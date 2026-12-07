@@ -23,15 +23,15 @@
     "startingCharisma": 500,
     "seed": 1,
     "labDiscoveredMs": 48410,
-    "elapsedMs": 162540
+    "elapsedMs": 137820
   },
   {
     "scenario": "normal-v2",
     "revision": "1da7316ffd9d",
     "startingCharisma": 500,
     "seed": 2,
-    "labDiscoveredMs": 31040,
-    "elapsedMs": 116840
+    "labDiscoveredMs": 24290,
+    "elapsedMs": 90590
   },
   {
     "scenario": "normal-v2",
@@ -39,6 +39,6 @@
     "startingCharisma": 500,
     "seed": 3,
     "labDiscoveredMs": 30810,
-    "elapsedMs": 130400
+    "elapsedMs": 123500
   }
 ]

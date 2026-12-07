@@ -25,6 +25,7 @@ export interface ManagedWorker {
   commandPort: number
   replyPort: number
   idle: boolean
+  commandId?: number
   neighbors: string[]
   lastCommand: string | null
   lastReply: string | null
@@ -41,6 +42,11 @@ export interface ManagedWorker {
 
 export class WorkerPool {
   readonly workers = new Map<string, ManagedWorker>()
+  private sequence = 0
+
+  nextCommandId(): number {
+    return ++this.sequence
+  }
 
   register(host: string, pid: number, commandPort: number): ManagedWorker {
     const wi: ManagedWorker = {
@@ -48,7 +54,7 @@ export class WorkerPool {
       pid,
       commandPort,
       replyPort: commandPort + 1,
-      idle: true,
+      idle: false,
       neighbors: [],
       lastCommand: null,
       lastReply: null,
