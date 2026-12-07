@@ -548,7 +548,7 @@ function formatMinigameSection(state: InfiltrationDomState, extras?: Infiltratio
   return lines
 }
 
-function formatStateText(state: InfiltrationDomState, extras?: InfiltrationDomViewExtras): string {
+export function formatStateText(state: InfiltrationDomState, extras?: InfiltrationDomViewExtras): string {
   const lines: string[] = []
 
   if (extras?.trainingViewLines?.length) {

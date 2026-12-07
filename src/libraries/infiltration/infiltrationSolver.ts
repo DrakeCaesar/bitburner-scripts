@@ -3,6 +3,7 @@ import type { CombatGymSkill } from "../gymWorkout.js"
 import {
   canSolveInfiltrationTask,
   createInfiltrationDomWindow,
+  formatStateText,
   getMinigamePhaseKey,
   readInfiltrationDomState,
   updateInfiltrationDomView,
@@ -146,6 +147,14 @@ export function refreshInfiltrationDomWindow(ns: NS, state: InfiltrationSolverSt
     state.dom.container,
     buildViewExtras(ns, domState, phaseKey, state.session, canSolveInfiltrationTask(domState), state)
   )
+}
+
+/** Same text the floating overlay shows, for the tail's Infiltration tab. */
+export function formatInfiltrationViewText(ns: NS, state: InfiltrationSolverState): string {
+  const domState = readInfiltrationDomState()
+  const phaseKey = getMinigamePhaseKey(domState)
+  const extras = buildViewExtras(ns, domState, phaseKey, state.session, canSolveInfiltrationTask(domState), state)
+  return formatStateText(domState, extras)
 }
 
 function getWindowPosition(element: HTMLElement | null): { x: number; y: number } | null {

@@ -18,7 +18,7 @@ import {
 } from "./megacorpWork.js"
 import { travelToInfiltrationCity } from "./infiltration/infiltrationTargets.js"
 import { areAllInfiltrationsDoable, canAffordInfiltrationTravel } from "./infiltration/infiltrationTargets.js"
-import { createTailLog } from "./scriptLogUiLayout.js"
+import { createTailLog, type ScriptLogBuilder } from "./scriptLogUiLayout.js"
 
 export type CombatSkillTrainingMode = "gym" | "megacorp"
 
@@ -69,15 +69,13 @@ export function getCombatSkillTrainingPlan(ns: NS, skill: CombatGymSkill): Comba
   }
 }
 
-/** Tail table of every megacorp position vs gym for one combat skill. */
-export async function renderCombatSkillTrainingTable(ns: NS, skill: CombatGymSkill): Promise<void> {
+/** Add the megacorp-vs-gym table for one combat skill to an existing log (e.g. one tail tab). */
+export function buildCombatSkillTrainingTable(ns: NS, log: ScriptLogBuilder, skill: CombatGymSkill): void {
   const plan = getCombatSkillTrainingPlan(ns, skill)
   const company = getActiveMegacorp(ns)
-  const log = createTailLog()
 
   if (!company) {
     log.text(`Combat ${skill}: no active megacorp (gym ${ns.format.number(plan.gymExpPerSecond)}/s)`)
-    await log.render(ns)
     return
   }
 
@@ -89,11 +87,16 @@ export async function renderCombatSkillTrainingTable(ns: NS, skill: CombatGymSki
 
   if (rows.length === 0) {
     log.text(`Combat ${skill} @ ${company}: no positions (gym ${ns.format.number(plan.gymExpPerSecond)}/s)`)
-    await log.render(ns)
     return
   }
 
   log.table(buildCombatSkillPositionTableConfig(ns, rows, skill, company, plan.gymExpPerSecond, plan.mode))
+}
+
+/** Tail table of every megacorp position vs gym for one combat skill. */
+export async function renderCombatSkillTrainingTable(ns: NS, skill: CombatGymSkill): Promise<void> {
+  const log = createTailLog()
+  buildCombatSkillTrainingTable(ns, log, skill)
   await log.render(ns)
 }
 

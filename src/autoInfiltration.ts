@@ -1,5 +1,5 @@
 import { NS } from "@ns"
-import { prepareCombatSkillTraining, renderCombatSkillTrainingTable } from "./libraries/combatSkillTraining.js"
+import { buildCombatSkillTrainingTable, prepareCombatSkillTraining } from "./libraries/combatSkillTraining.js"
 import { getPreferredFactionForInfiltrationRep } from "./libraries/factionWork.js"
 import { getSoonestLevelCombatGymSkill, type CombatGymSkill } from "./libraries/gymWorkout.js"
 import { syncTrustedKeyInjection } from "./libraries/infiltration/infiltrationKeyInput.js"
@@ -11,6 +11,7 @@ import {
   formatInfiltrationRunViewLines,
 } from "./libraries/infiltration/infiltrationRunStats.js"
 import {
+  formatInfiltrationViewText,
   refreshInfiltrationDomWindow,
   setupInfiltrationSolver,
   shutdownInfiltrationSolver,
@@ -31,16 +32,46 @@ import {
   collectInfiltrationVictoryReward,
   isInfiltrationVictoryScreen,
 } from "./libraries/infiltration/infiltrationVictory.js"
-import { openTailLog } from "./libraries/scriptLogUiLayout.js"
+import {
+  createTabbedTailLog,
+  openTailLog,
+  renderTabbedTailLog,
+  type TabbedScriptLogBuilder,
+} from "./libraries/scriptLogUiLayout.js"
 
-const SHOW_INFILTRATION_DOM_WINDOW = true
+/**
+ * Overlay window with the live infiltration state. Off: the same lines are shown in the tail's
+ * Infiltration tab, and the tail stays visible while an infiltration runs.
+ */
+const SHOW_INFILTRATION_DOM_WINDOW = false
 const SHOW_COMBAT_TRAINING_TABLE = true
 const SHOW_MINIGAME_INFO = false
 /** Set false to let minigames time out without sending keys (testing). */
 const SOLVE_MINIGAMES = true
 
+const TAIL_TAB_TRAINING = "training"
+const TAIL_TAB_INFILTRATION = "infiltration"
+
 const CHECK_INTERVAL_MS = 2000
 const WORKOUT_SCRIPT = "workout.js"
+
+/** Redraw both tail tabs: training plan table plus the live view the overlay used to show. */
+async function renderInfiltrationTail(
+  ns: NS,
+  tailLog: TabbedScriptLogBuilder,
+  solver: InfiltrationSolverState,
+  trainingStat: CombatGymSkill
+): Promise<void> {
+  tailLog.clearPanels()
+  const trainingTab = tailLog.tab(TAIL_TAB_TRAINING)
+  if (SHOW_COMBAT_TRAINING_TABLE) {
+    buildCombatSkillTrainingTable(ns, trainingTab, trainingStat)
+  } else {
+    trainingTab.text(`Combat training: ${trainingStat}`)
+  }
+  tailLog.tab(TAIL_TAB_INFILTRATION).text(formatInfiltrationViewText(ns, solver))
+  await renderTabbedTailLog(ns, tailLog)
+}
 
 function killConflictingScripts(ns: NS): void {
   const scriptName = ns.getScriptName()
@@ -83,10 +114,16 @@ export async function main(ns: NS): Promise<void> {
     formatTrainingLines: formatCombatSkillTrainingDomLines,
   })
   ns.atExit(() => shutdownInfiltrationSolver(solver))
-  // Restarting this script while an infiltration is running freezes the game with the window
-  // pinned visible, so this tail opts out until that is understood (see docs/AGENTS.md).
   const tailTitle = isInfiltrationMoneyMode(ns) ? "Auto Infiltration (money)" : "Auto Infiltration"
-  openTailLog(ns, tailTitle, { keepTailVisible: false })
+  openTailLog(ns, tailTitle)
+  const tailLog = createTabbedTailLog(
+    [
+      { id: TAIL_TAB_TRAINING, label: "Training" },
+      { id: TAIL_TAB_INFILTRATION, label: "Infiltration" },
+    ],
+    {},
+    { lazyInactivePanels: true }
+  )
   if (!SOLVE_MINIGAMES) {
     ns.print("Minigame solver disabled; waiting for minigames to fail")
   }
@@ -95,11 +132,13 @@ export async function main(ns: NS): Promise<void> {
   solver.formatRunViewLines = (viewNs) => formatInfiltrationRunViewLines(viewNs, runStats.getView(viewNs))
   let trainingStat = getSoonestLevelCombatGymSkill(ns)
   syncTrainingDom(ns, solver, trainingStat)
+  await renderInfiltrationTail(ns, tailLog, solver, trainingStat)
 
   try {
     while (true) {
       trainingStat = maybeSwitchGymTraining(ns, trainingStat)
       syncTrainingDom(ns, solver, trainingStat)
+      await renderInfiltrationTail(ns, tailLog, solver, trainingStat)
 
       const rewardGoal = getInfiltrationRewardGoal(ns)
       const grindFaction = rewardGoal === "reputation" ? getPreferredFactionForInfiltrationRep(ns) : null
@@ -148,14 +187,14 @@ export async function main(ns: NS): Promise<void> {
         ns.print("Infiltration already in progress; waiting for completion...")
       }
 
-      if (SHOW_COMBAT_TRAINING_TABLE) {
-        await renderCombatSkillTrainingTable(ns, trainingStat)
-      }
       await prepareCombatSkillTraining(ns, trainingStat)
       syncTrainingDom(ns, solver, trainingStat)
 
       runStats.beginCycle(ns, target, rewardGoal, grindFaction)
-      const outcome = await runInfiltrationForTarget(ns, target, { solver })
+      const outcome = await runInfiltrationForTarget(ns, target, {
+        solver,
+        onTick: (tickNs) => renderInfiltrationTail(tickNs, tailLog, solver, trainingStat),
+      })
 
       switch (outcome) {
         case "victory":
