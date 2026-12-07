@@ -140,9 +140,12 @@ export async function main(ns: NS): Promise<void> {
   if (isInfiltrationReputationMode(ns)) {
     const megacorp = getActiveMegacorp(ns)
     if (megacorp != null && isInfiltrationAugmentUnlockPhase(ns)) {
-      ns.print(`Rep mode: no joined faction has a rep gate left; working ${megacorp} to unlock its faction's augments.`)
+      ns.print(
+        `Rep mode: no joined faction has a rep gate left; working ${megacorp} for company rep.` +
+          " Infiltration rewards sell until a faction is joinable."
+      )
     } else if (getInfiltrationRewardGoal(ns) === "money") {
-      ns.print("Rep mode: no rep sink and no megacorp faction left to unlock; rewards are sold.")
+      ns.print("Rep mode: no joined faction has a rep gate left and no megacorp faction is pending; rewards are sold.")
     }
   }
   const runStats = new InfiltrationRunStatsTracker()

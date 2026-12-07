@@ -318,7 +318,7 @@ export function formatRewardModeLabel(ns: NS, view: InfiltrationRunView): string
     return view.faction != null ? `reputation → ${view.faction}` : "reputation (no faction)"
   }
   if (isInfiltrationMoneyMode(ns)) return "money (money arg)"
-  if (isInfiltrationReputationMode(ns)) return "money (rep arg: no rep sink and no megacorp faction left to unlock)"
+  if (isInfiltrationReputationMode(ns)) return "money (rep arg: no joined rep sink → megacorp company rep)"
   return "money (automatic plan)"
 }
 
@@ -360,6 +360,8 @@ export function formatInfiltrationRunViewLines(ns: NS, view: InfiltrationRunView
       } else {
         lines.push("Need: affordable now")
       }
+    } else if (isInfiltrationAugmentUnlockPhase(ns)) {
+      lines.push("Grinding: company rep (megacorp unlock)")
     } else {
       lines.push("Grinding: money (no augment target)")
     }

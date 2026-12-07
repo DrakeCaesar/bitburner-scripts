@@ -1,6 +1,6 @@
 import type { FactionName, NS } from "@ns"
 import { getPreferredFactionForInfiltrationRep, getPreferredFactionForRep } from "../factionWork.js"
-import { getActiveMegacorp, getFactionName } from "../megacorpWork.js"
+import { getActiveMegacorp } from "../megacorpWork.js"
 import {
   isInfiltrationMoneyMode,
   isInfiltrationReputationMode,
@@ -17,9 +17,11 @@ import {
  * When grinding rep and installed favor meets the donation threshold, sell then donate
  * may beat trading rep directly. Donation requires installed favor, not banked favor gain.
  *
- * The `rep` script arg spends reputation instead of taking cash: it trades to whatever faction still
- * has a rep gate to clear, and when none is left the run switches to megacorp company rep
- * (`isInfiltrationAugmentUnlockPhase`) so new factions — and their augments — become available.
+ * The `rep` script arg spends reputation instead of taking cash: it trades to a joined faction that
+ * still has a rep gate to clear, and when none is left the work moves to megacorp company rep
+ * (`isInfiltrationAugmentUnlockPhase`) so new factions — and their augments — become available. The
+ * run sells its reward during that phase rather than trading to a faction the victory screen cannot
+ * even list.
  */
 export function getInfiltrationRewardGoal(ns: NS): InfiltrationRewardGoal {
   if (isInfiltrationMoneyMode(ns)) return "money"
@@ -33,16 +35,13 @@ function getJoinedRepFaction(ns: NS): FactionName | null {
 }
 
 /**
- * Faction that receives infiltration rep. `rep` mode never sells: when no joined faction has a rep
- * gate left, the rep is banked in the faction the megacorp grind is unlocking (the game keeps rep
- * for factions you have not joined yet, so it is there the moment the invite lands). Null only when
- * even that is exhausted.
+ * Faction that receives infiltration rep: a joined faction with a rep gate left, else null. Rep mode
+ * never trades to a faction that is not in the victory screen's list — the trade control only offers
+ * joined factions, so an unjoined name would be a value the dropdown cannot show. Null means the run
+ * sells while `isInfiltrationAugmentUnlockPhase` puts the work on megacorp company rep instead.
  */
 export function getInfiltrationTradeFaction(ns: NS): FactionName | null {
-  const joined = getJoinedRepFaction(ns)
-  if (joined != null || !isInfiltrationReputationMode(ns)) return joined
-  const company = getActiveMegacorp(ns)
-  return company != null ? getFactionName(company) : null
+  return getJoinedRepFaction(ns)
 }
 
 /**

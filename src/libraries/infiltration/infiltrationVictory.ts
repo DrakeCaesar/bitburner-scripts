@@ -77,7 +77,7 @@ interface VictoryRewardPlan {
 function describeVictorySellReason(ns: NS, rewardGoal: InfiltrationRewardGoal): string {
   if (isInfiltrationMoneyMode(ns)) return "money mode script arg"
   if (rewardGoal === "reputation") return "no faction rep grind target"
-  if (isInfiltrationReputationMode(ns)) return "rep mode: no rep sink and no megacorp faction left to unlock"
+  if (isInfiltrationReputationMode(ns)) return "rep mode: no joined faction rep sink (company rep phase)"
   const moneyTier = getInfiltrationMoneyTier(ns, filterWorkableFactions(ns, getInfiltrationPurchaseFactions(ns)))
   if (moneyTier === "pre-favor-aug") return "saving for pre-favor augment"
   if (moneyTier === "post-favor-aug") return "saving for post-favor augment"
@@ -730,6 +730,18 @@ async function confirmVictoryReward(
       ns,
       audit.actualAction === "trade" ? (audit.actualFaction as FactionName | null) : null
     )
+    const repDelta =
+      audit.before.factionRep != null && after.factionRep != null ? after.factionRep - audit.before.factionRep : null
+    // The faction can be one the player has not joined (the victory Select only lists joined factions
+    // and the value is set through React), so confirm the rep landed instead of trusting the click.
+    if (audit.actualAction === "trade" && audit.actualFaction != null && repDelta != null) {
+      ns.print(
+        repDelta > 0
+          ? `Rep traded: ${audit.actualFaction} +${ns.format.number(repDelta)} (now ${ns.format.number(after.factionRep ?? 0)})`
+          : `Rep trade did not land: ${audit.actualFaction} still ${ns.format.number(after.factionRep ?? 0)}` +
+              ` (state "${audit.factionStateAtSubmit}", dropdown "${audit.dropdownAtSubmit}")`
+      )
+    }
     logVictoryRewardAudit(ns, {
       ...audit,
       after,
@@ -737,8 +749,6 @@ async function confirmVictoryReward(
     })
 
     if (VICTORY_TEST_CYCLE_FACTIONS && audit.actualAction === "trade") {
-      const repDelta =
-        audit.before.factionRep != null && after.factionRep != null ? after.factionRep - audit.before.factionRep : null
       logVictoryTestCycleFaction(audit.actualFaction, repDelta != null ? `rep +${repDelta}` : "rep delta unknown")
     }
   }
