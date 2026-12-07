@@ -9,6 +9,8 @@ import { STASIS_SCRIPT, WORKER_SCRIPT, MUTATION_WATCHER_SCRIPT, PORT_POOL_START 
 import * as game from "virtual:dnet-game"
 import { mulberry32 } from "./labyrinthBenchCore.ts"
 
+export const scenario = "normal-v2"
+
 // No wall-clock worker messaging in a virtual-time run. Solver inputs still have
 // structured-clone semantics, just as on the other side of the game worker port.
 class LocalSolvers extends SolverBridge {
@@ -227,7 +229,7 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
     const times = { ...workerMs }
     for (const { kind, start } of busy.values()) times[kind] = (times[kind] ?? 0) + now - start
     return {
-      scenario: "normal-v2",
+      scenario,
       revision: game.revision,
       startingCharisma: charisma,
       charisma: game.Player.skills.charisma,

@@ -5,6 +5,36 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Darknet exploration baseline</title>
     <link rel="stylesheet" href="../../webui/toolUi.css" />
+    <style>
+      .chart-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+        gap: 12px;
+      }
+      .chart-cards figure {
+        margin: 0;
+        padding: 12px;
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+      }
+      .chart-cards h3 {
+        margin: 0 0 8px;
+        font-size: 13px;
+      }
+      .chart-cards svg {
+        display: block;
+        width: 100%;
+      }
+      .chart-cards text {
+        fill: var(--text);
+        font: 12px monospace;
+      }
+      .chart-cards figcaption {
+        margin-top: 6px;
+        color: var(--text);
+        line-height: 1.5;
+      }
+    </style>
   </head>
   <body>
     <header>
@@ -27,6 +57,7 @@
       </form>
       <p>BitNode 15 · normal labyrinth · upstream game engine · 10 simulated minute limit. A timeout is not a solve.</p>
       <p id="status" role="status">Ready</p>
+      <section id="comparison" aria-label="Baseline comparison"></section>
       <section id="replay">
         <pre id="grid" aria-label="Network by depth"></pre>
         <p>W worker · S stasis worker · + solved node · . unexplored or unsolved node</p>
@@ -46,6 +77,7 @@
     </main>
     <script type="module">
       import baseline from "./crawlBaseline.json"
+      import { drawComparison } from "./crawlCharts.mjs"
       const el = (id) => document.getElementById(id)
       const pool = new Set()
       let report
@@ -84,6 +116,7 @@
           timeout = 0,
           errors = 0
         const update = () => {
+          drawComparison(el("comparison"), results)
           el("status").textContent =
             `${results.length}/${count} seeds finished · ${threads} workers · ${solved} solved · ${timeout} timed out · ${errors} errors`
         }
@@ -138,6 +171,7 @@
           return
         }
         report = undefined
+        el("comparison").replaceChildren()
         el("download").disabled = true
         el("replay").hidden = isBatch
         el("benchmark").disabled = el("run").disabled = true

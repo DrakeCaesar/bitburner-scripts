@@ -27,6 +27,7 @@ import {
   markTargetAuthed,
   markTargetSessionLost,
   syncAllTargetAuthState,
+  targetModelChanged,
 } from "./targetState.js"
 import { dispatchSessionRestore, enqueueSelfSessionRestoreFromProbe, SessionRestoreQueue } from "./sessionRestore.js"
 import { AttemptLog } from "../history/attemptLog.js"
@@ -282,7 +283,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
     )
     pollLorePort(ns, LORE_PORT, loreStore, DARKNET_LORE_FILE)
     syncRegistryPasswords(dnet, registry, passwords, targets, tryConnect)
-    syncAllTargetAuthState(targets, dnet, passwords, sessionArchive)
+    syncAllTargetAuthState(targets, dnet, passwords, sessionArchive, (host) => registryStore.clearPassword(host))
     checkCommandDeadlines(
       workerPool,
       targets,
@@ -1167,6 +1168,8 @@ async function onAuthResult(
   const target = targets.get(msg.target)
   if (!target) return
 
+  const details = getServerDetails(dnet, target.host)
+  if (targetModelChanged(target, details)) return
   const lab =
     target.modelId === LABYRINTH_MODEL && target.solverState != null && typeof target.solverState === "object"
       ? (target.solverState as LabyrinthState)
@@ -1264,8 +1267,7 @@ async function onAuthResult(
     return
   }
 
-  const details = getServerDetails(dnet, target.host)
-  const solver = lookupSolverForTarget(target, details)
+  const solver = lookupSolverForTarget(target, details?.isOnline ? details : null)
   if (!solver || target.solverState == null) {
     if (details == null || details.isOnline === false) {
       target.status = "offline"
@@ -1302,7 +1304,7 @@ async function onAuthResult(
     })
     return
   }
-  const workerKey = solverWorkerKeyForTarget(target, details)
+  const workerKey = solverWorkerKeyForTarget(target, details?.isOnline ? details : null)
   try {
     if (solverBridge.usesWorkerSolver(workerKey)) {
       target.solverState = await solverBridge.applyResult(
@@ -1374,7 +1376,8 @@ async function onHeartbleedResult(
   })
 
   const details = getServerDetails(dnet, target.host)
-  const solver = details ? lookupSolver(details) : null
+  if (!details?.isOnline || targetModelChanged(target, details)) return
+  const solver = lookupSolver(details)
   const workerKey = solverWorkerKeyForTarget(target, details)
   if (solver?.applyHeartbleed && target.solverState != null) {
     try {
@@ -1630,6 +1633,8 @@ async function dispatchGuesses(
     }
 
     if (details.modelId === LABYRINTH_MODEL) continue
+
+    if (targetModelChanged(target, details)) continue
 
     const solver = lookupSolver(details)
     if (!solver || target.solverState == null) continue

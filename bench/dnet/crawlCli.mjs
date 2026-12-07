@@ -28,6 +28,8 @@ if (args[0] === "--test") {
   assert.equal(cutoff.elapsedMs, result.elapsedMs - 1)
   assert.equal(cutoff.milestones.labDiscovered, result.milestones.labDiscovered)
   assert.notDeepEqual((await simulate(2)).milestones, result.milestones)
+  // The baseline crashed when this hostname returned with a different solver model.
+  assert.equal((await simulate(54)).status, "solved")
   console.log(
     "Passed: replay, seed variation, restarts, shutdowns, worker loss, expansion, maze exit, and unsolved time limit."
   )

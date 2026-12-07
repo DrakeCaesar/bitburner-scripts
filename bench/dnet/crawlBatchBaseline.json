@@ -1,0 +1,960 @@
+{
+  "crawler": "b4b1324",
+  "scenario": "normal-v2",
+  "revision": "1da7316ffd9d",
+  "startingCharisma": 500,
+  "results": [
+    {
+      "seed": 1,
+      "status": "solved",
+      "elapsedMs": 189930,
+      "workerMs": {
+        "reallocP2": 570595,
+        "reallocP3": 8000,
+        "reallocP1": 301720
+      }
+    },
+    {
+      "seed": 2,
+      "status": "solved",
+      "elapsedMs": 185530,
+      "workerMs": {
+        "reallocP2": 671952,
+        "reallocP1": 933470,
+        "reallocP3": 8000
+      }
+    },
+    {
+      "seed": 3,
+      "status": "solved",
+      "elapsedMs": 159950,
+      "workerMs": {
+        "reallocP2": 627890,
+        "reallocP3": 4000,
+        "reallocP1": 479330
+      }
+    },
+    {
+      "seed": 4,
+      "status": "solved",
+      "elapsedMs": 211760,
+      "workerMs": {
+        "reallocP2": 920601,
+        "reallocP1": 463970
+      }
+    },
+    {
+      "seed": 5,
+      "status": "solved",
+      "elapsedMs": 165210,
+      "workerMs": {
+        "reallocP2": 798957
+      }
+    },
+    {
+      "seed": 6,
+      "status": "solved",
+      "elapsedMs": 224400,
+      "workerMs": {
+        "reallocP2": 652662,
+        "reallocP3": 12000,
+        "reallocP1": 217550
+      }
+    },
+    {
+      "seed": 7,
+      "status": "solved",
+      "elapsedMs": 215780,
+      "workerMs": {
+        "reallocP2": 850461,
+        "reallocP1": 386070
+      }
+    },
+    {
+      "seed": 8,
+      "status": "solved",
+      "elapsedMs": 148020,
+      "workerMs": {
+        "reallocP2": 656343,
+        "reallocP3": 12000
+      }
+    },
+    {
+      "seed": 9,
+      "status": "solved",
+      "elapsedMs": 149000,
+      "workerMs": {
+        "reallocP1": 233030,
+        "reallocP2": 672502,
+        "reallocP3": 12000
+      }
+    },
+    {
+      "seed": 10,
+      "status": "solved",
+      "elapsedMs": 229970,
+      "workerMs": {
+        "reallocP2": 957989,
+        "reallocP3": 8000
+      }
+    },
+    {
+      "seed": 11,
+      "status": "solved",
+      "elapsedMs": 190830,
+      "workerMs": {
+        "reallocP2": 649050,
+        "reallocP3": 4000,
+        "reallocP1": 114490
+      }
+    },
+    {
+      "seed": 12,
+      "status": "solved",
+      "elapsedMs": 95110,
+      "workerMs": {
+        "reallocP2": 624478,
+        "reallocP3": 4532
+      }
+    },
+    {
+      "seed": 13,
+      "status": "solved",
+      "elapsedMs": 151530,
+      "workerMs": {
+        "reallocP2": 492486,
+        "reallocP3": 4000,
+        "reallocP1": 418000
+      }
+    },
+    {
+      "seed": 14,
+      "status": "solved",
+      "elapsedMs": 175960,
+      "workerMs": {
+        "reallocP2": 578393,
+        "reallocP1": 568230,
+        "reallocP3": 4000
+      }
+    },
+    {
+      "seed": 15,
+      "status": "solved",
+      "elapsedMs": 115450,
+      "workerMs": {
+        "reallocP2": 625694,
+        "reallocP1": 80700
+      }
+    },
+    {
+      "seed": 16,
+      "status": "solved",
+      "elapsedMs": 264310,
+      "workerMs": {
+        "reallocP2": 1098012,
+        "reallocP3": 4000,
+        "reallocP1": 533610
+      }
+    },
+    {
+      "seed": 17,
+      "status": "solved",
+      "elapsedMs": 311550,
+      "workerMs": {
+        "reallocP2": 734869,
+        "reallocP1": 680380,
+        "reallocP3": 8000
+      }
+    },
+    {
+      "seed": 18,
+      "status": "solved",
+      "elapsedMs": 185770,
+      "workerMs": {
+        "reallocP2": 834815,
+        "reallocP3": 8000,
+        "reallocP1": 68930
+      }
+    },
+    {
+      "seed": 19,
+      "status": "solved",
+      "elapsedMs": 214350,
+      "workerMs": {
+        "reallocP2": 629176,
+        "reallocP3": 8000,
+        "reallocP1": 184160
+      }
+    },
+    {
+      "seed": 20,
+      "status": "solved",
+      "elapsedMs": 168770,
+      "workerMs": {
+        "reallocP2": 746752,
+        "reallocP3": 4000
+      }
+    },
+    {
+      "seed": 21,
+      "status": "solved",
+      "elapsedMs": 353650,
+      "workerMs": {
+        "reallocP2": 1310314,
+        "reallocP3": 4000,
+        "reallocP1": 1445800
+      }
+    },
+    {
+      "seed": 22,
+      "status": "solved",
+      "elapsedMs": 454500,
+      "workerMs": {
+        "reallocP2": 1426049,
+        "reallocP1": 1226620,
+        "reallocP3": 4000
+      }
+    },
+    {
+      "seed": 23,
+      "status": "solved",
+      "elapsedMs": 134840,
+      "workerMs": {
+        "reallocP2": 486585,
+        "reallocP3": 4000,
+        "reallocP1": 108900
+      }
+    },
+    {
+      "seed": 24,
+      "status": "solved",
+      "elapsedMs": 342900,
+      "workerMs": {
+        "reallocP2": 910628,
+        "reallocP1": 118860,
+        "reallocP3": 4000
+      }
+    },
+    {
+      "seed": 25,
+      "status": "solved",
+      "elapsedMs": 317970,
+      "workerMs": {
+        "reallocP2": 1185268,
+        "reallocP3": 4000
+      }
+    },
+    {
+      "seed": 26,
+      "status": "solved",
+      "elapsedMs": 384600,
+      "workerMs": {
+        "reallocP2": 1233134,
+        "reallocP3": 16000,
+        "reallocP1": 833090
+      }
+    },
+    {
+      "seed": 27,
+      "status": "solved",
+      "elapsedMs": 177580,
+      "workerMs": {
+        "reallocP2": 597237,
+        "reallocP1": 112200,
+        "reallocP3": 8000
+      }
+    },
+    {
+      "seed": 28,
+      "status": "solved",
+      "elapsedMs": 322670,
+      "workerMs": {
+        "reallocP2": 752705,
+        "reallocP3": 12000,
+        "reallocP1": 227870
+      }
+    },
+    {
+      "seed": 29,
+      "status": "solved",
+      "elapsedMs": 252810,
+      "workerMs": {
+        "reallocP2": 1044562,
+        "reallocP3": 8000,
+        "reallocP1": 102350
+      }
+    },
+    {
+      "seed": 30,
+      "status": "solved",
+      "elapsedMs": 303770,
+      "workerMs": {
+        "reallocP2": 1099281,
+        "reallocP1": 381800
+      }
+    },
+    {
+      "seed": 31,
+      "status": "solved",
+      "elapsedMs": 173380,
+      "workerMs": {
+        "reallocP2": 592473,
+        "reallocP3": 8000,
+        "reallocP1": 59450
+      }
+    },
+    {
+      "seed": 32,
+      "status": "solved",
+      "elapsedMs": 162290,
+      "workerMs": {
+        "reallocP2": 647918,
+        "reallocP1": 98200
+      }
+    },
+    {
+      "seed": 33,
+      "status": "solved",
+      "elapsedMs": 200210,
+      "workerMs": {
+        "reallocP2": 548000,
+        "reallocP3": 4000,
+        "reallocP1": 151450
+      }
+    },
+    {
+      "seed": 34,
+      "status": "solved",
+      "elapsedMs": 110150,
+      "workerMs": {
+        "reallocP2": 629328,
+        "reallocP3": 4000
+      }
+    },
+    {
+      "seed": 35,
+      "status": "solved",
+      "elapsedMs": 223160,
+      "workerMs": {
+        "reallocP2": 918902,
+        "reallocP3": 20000,
+        "reallocP1": 129740
+      }
+    },
+    {
+      "seed": 36,
+      "status": "solved",
+      "elapsedMs": 328200,
+      "workerMs": {
+        "reallocP2": 1307248,
+        "reallocP1": 910760,
+        "reallocP3": 4000
+      }
+    },
+    {
+      "seed": 37,
+      "status": "solved",
+      "elapsedMs": 154980,
+      "workerMs": {
+        "reallocP2": 646982,
+        "reallocP3": 8000
+      }
+    },
+    {
+      "seed": 38,
+      "status": "solved",
+      "elapsedMs": 216770,
+      "workerMs": {
+        "reallocP2": 825654,
+        "reallocP3": 16980,
+        "reallocP1": 221820
+      }
+    },
+    {
+      "seed": 39,
+      "status": "solved",
+      "elapsedMs": 358460,
+      "workerMs": {
+        "reallocP2": 952940,
+        "reallocP3": 4000,
+        "reallocP1": 471940
+      }
+    },
+    {
+      "seed": 40,
+      "status": "solved",
+      "elapsedMs": 258060,
+      "workerMs": {
+        "reallocP2": 830511,
+        "reallocP3": 4000
+      }
+    },
+    {
+      "seed": 41,
+      "status": "solved",
+      "elapsedMs": 195580,
+      "workerMs": {
+        "reallocP2": 659380
+      }
+    },
+    {
+      "seed": 42,
+      "status": "solved",
+      "elapsedMs": 245300,
+      "workerMs": {
+        "reallocP2": 978258,
+        "reallocP3": 16000,
+        "reallocP1": 1171240
+      }
+    },
+    {
+      "seed": 43,
+      "status": "solved",
+      "elapsedMs": 176900,
+      "workerMs": {
+        "reallocP2": 664014,
+        "reallocP1": 266600,
+        "reallocP3": 16000
+      }
+    },
+    {
+      "seed": 44,
+      "status": "solved",
+      "elapsedMs": 239200,
+      "workerMs": {
+        "reallocP2": 688255,
+        "reallocP1": 150740
+      }
+    },
+    {
+      "seed": 45,
+      "status": "solved",
+      "elapsedMs": 172220,
+      "workerMs": {
+        "reallocP2": 639185
+      }
+    },
+    {
+      "seed": 46,
+      "status": "solved",
+      "elapsedMs": 183270,
+      "workerMs": {
+        "reallocP2": 690521,
+        "reallocP1": 296060
+      }
+    },
+    {
+      "seed": 47,
+      "status": "solved",
+      "elapsedMs": 390370,
+      "workerMs": {
+        "reallocP2": 1034795,
+        "reallocP3": 12000,
+        "reallocP1": 278000
+      }
+    },
+    {
+      "seed": 48,
+      "status": "solved",
+      "elapsedMs": 443580,
+      "workerMs": {
+        "reallocP2": 1078935,
+        "reallocP1": 1693620,
+        "reallocP3": 4000
+      }
+    },
+    {
+      "seed": 49,
+      "status": "solved",
+      "elapsedMs": 298590,
+      "workerMs": {
+        "reallocP2": 1120212,
+        "reallocP3": 12000,
+        "reallocP1": 622920
+      }
+    },
+    {
+      "seed": 50,
+      "status": "solved",
+      "elapsedMs": 464600,
+      "workerMs": {
+        "reallocP2": 1377468,
+        "reallocP3": 8000,
+        "reallocP1": 1476300
+      }
+    },
+    {
+      "seed": 51,
+      "status": "solved",
+      "elapsedMs": 271950,
+      "workerMs": {
+        "reallocP2": 734084,
+        "reallocP1": 394610
+      }
+    },
+    {
+      "seed": 52,
+      "status": "solved",
+      "elapsedMs": 173170,
+      "workerMs": {
+        "reallocP2": 731116,
+        "reallocP1": 170040,
+        "reallocP3": 4000
+      }
+    },
+    {
+      "seed": 53,
+      "status": "solved",
+      "elapsedMs": 171640,
+      "workerMs": {
+        "reallocP2": 536957,
+        "reallocP1": 243220,
+        "reallocP3": 4000
+      }
+    },
+    {
+      "seed": 54,
+      "status": "error",
+      "message": "TypeError: Cannot read properties of undefined (reading 'length')"
+    },
+    {
+      "seed": 55,
+      "status": "solved",
+      "elapsedMs": 128210,
+      "workerMs": {
+        "reallocP2": 675259
+      }
+    },
+    {
+      "seed": 56,
+      "status": "solved",
+      "elapsedMs": 173380,
+      "workerMs": {
+        "reallocP2": 628356,
+        "reallocP3": 8000,
+        "reallocP1": 342030
+      }
+    },
+    {
+      "seed": 57,
+      "status": "solved",
+      "elapsedMs": 196460,
+      "workerMs": {
+        "reallocP2": 650050,
+        "reallocP3": 12000
+      }
+    },
+    {
+      "seed": 58,
+      "status": "solved",
+      "elapsedMs": 406860,
+      "workerMs": {
+        "reallocP2": 1221328,
+        "reallocP3": 8000,
+        "reallocP1": 734250
+      }
+    },
+    {
+      "seed": 59,
+      "status": "solved",
+      "elapsedMs": 196850,
+      "workerMs": {
+        "reallocP2": 699444,
+        "reallocP1": 391730
+      }
+    },
+    {
+      "seed": 60,
+      "status": "solved",
+      "elapsedMs": 170800,
+      "workerMs": {
+        "reallocP2": 650186,
+        "reallocP3": 4000,
+        "reallocP1": 184280
+      }
+    },
+    {
+      "seed": 61,
+      "status": "solved",
+      "elapsedMs": 146220,
+      "workerMs": {
+        "reallocP2": 802543,
+        "reallocP3": 4000,
+        "reallocP1": 136600
+      }
+    },
+    {
+      "seed": 62,
+      "status": "solved",
+      "elapsedMs": 209950,
+      "workerMs": {
+        "reallocP2": 847583,
+        "reallocP3": 12000,
+        "reallocP1": 66070
+      }
+    },
+    {
+      "seed": 63,
+      "status": "solved",
+      "elapsedMs": 268790,
+      "workerMs": {
+        "reallocP2": 980350,
+        "reallocP3": 8000,
+        "reallocP1": 504870
+      }
+    },
+    {
+      "seed": 64,
+      "status": "solved",
+      "elapsedMs": 298990,
+      "workerMs": {
+        "reallocP2": 887791,
+        "reallocP3": 12000,
+        "reallocP1": 413150
+      }
+    },
+    {
+      "seed": 65,
+      "status": "solved",
+      "elapsedMs": 219210,
+      "workerMs": {
+        "reallocP2": 724306,
+        "reallocP1": 647690,
+        "reallocP3": 4000
+      }
+    },
+    {
+      "seed": 66,
+      "status": "solved",
+      "elapsedMs": 140590,
+      "workerMs": {
+        "reallocP2": 659325,
+        "reallocP1": 280820,
+        "reallocP3": 4000
+      }
+    },
+    {
+      "seed": 67,
+      "status": "solved",
+      "elapsedMs": 192790,
+      "workerMs": {
+        "reallocP2": 550228,
+        "reallocP3": 4000,
+        "reallocP1": 52600
+      }
+    },
+    {
+      "seed": 68,
+      "status": "solved",
+      "elapsedMs": 197020,
+      "workerMs": {
+        "reallocP2": 561223,
+        "reallocP3": 4000,
+        "reallocP1": 216100
+      }
+    },
+    {
+      "seed": 69,
+      "status": "solved",
+      "elapsedMs": 205440,
+      "workerMs": {
+        "reallocP2": 710280,
+        "reallocP3": 4000,
+        "reallocP1": 3020
+      }
+    },
+    {
+      "seed": 70,
+      "status": "solved",
+      "elapsedMs": 223070,
+      "workerMs": {
+        "reallocP2": 697797,
+        "reallocP1": 384720
+      }
+    },
+    {
+      "seed": 71,
+      "status": "solved",
+      "elapsedMs": 187560,
+      "workerMs": {
+        "reallocP2": 795403,
+        "reallocP3": 12000,
+        "reallocP1": 59000
+      }
+    },
+    {
+      "seed": 72,
+      "status": "solved",
+      "elapsedMs": 145990,
+      "workerMs": {
+        "reallocP2": 440645,
+        "reallocP1": 119630
+      }
+    },
+    {
+      "seed": 73,
+      "status": "solved",
+      "elapsedMs": 237170,
+      "workerMs": {
+        "reallocP2": 758196,
+        "reallocP3": 8000,
+        "reallocP1": 352260
+      }
+    },
+    {
+      "seed": 74,
+      "status": "solved",
+      "elapsedMs": 186810,
+      "workerMs": {
+        "reallocP2": 635656,
+        "reallocP3": 12000
+      }
+    },
+    {
+      "seed": 75,
+      "status": "solved",
+      "elapsedMs": 416330,
+      "workerMs": {
+        "reallocP2": 1856641,
+        "reallocP3": 16000,
+        "reallocP1": 307450
+      }
+    },
+    {
+      "seed": 76,
+      "status": "solved",
+      "elapsedMs": 269280,
+      "workerMs": {
+        "reallocP2": 733090,
+        "reallocP3": 8000,
+        "reallocP1": 813890
+      }
+    },
+    {
+      "seed": 77,
+      "status": "solved",
+      "elapsedMs": 251980,
+      "workerMs": {
+        "reallocP2": 720632,
+        "reallocP3": 8000,
+        "reallocP1": 293350
+      }
+    },
+    {
+      "seed": 78,
+      "status": "solved",
+      "elapsedMs": 177700,
+      "workerMs": {
+        "reallocP2": 843885,
+        "reallocP1": 573750,
+        "reallocP3": 4000
+      }
+    },
+    {
+      "seed": 79,
+      "status": "solved",
+      "elapsedMs": 110330,
+      "workerMs": {
+        "reallocP2": 747819,
+        "reallocP3": 20000,
+        "reallocP1": 5610
+      }
+    },
+    {
+      "seed": 80,
+      "status": "solved",
+      "elapsedMs": 201160,
+      "workerMs": {
+        "reallocP2": 1017237,
+        "reallocP3": 8000,
+        "reallocP1": 307230
+      }
+    },
+    {
+      "seed": 81,
+      "status": "solved",
+      "elapsedMs": 163460,
+      "workerMs": {
+        "reallocP3": 4000,
+        "reallocP2": 626983,
+        "reallocP1": 365810
+      }
+    },
+    {
+      "seed": 82,
+      "status": "solved",
+      "elapsedMs": 197480,
+      "workerMs": {
+        "reallocP2": 763773,
+        "reallocP3": 16000,
+        "reallocP1": 226720
+      }
+    },
+    {
+      "seed": 83,
+      "status": "solved",
+      "elapsedMs": 127130,
+      "workerMs": {
+        "reallocP2": 478105
+      }
+    },
+    {
+      "seed": 84,
+      "status": "solved",
+      "elapsedMs": 201410,
+      "workerMs": {
+        "reallocP2": 1019134,
+        "reallocP3": 8000,
+        "reallocP1": 91200
+      }
+    },
+    {
+      "seed": 85,
+      "status": "solved",
+      "elapsedMs": 152960,
+      "workerMs": {
+        "reallocP2": 524816,
+        "reallocP3": 4000,
+        "reallocP1": 45770
+      }
+    },
+    {
+      "seed": 86,
+      "status": "solved",
+      "elapsedMs": 441900,
+      "workerMs": {
+        "reallocP2": 1414335,
+        "reallocP1": 2332740,
+        "reallocP3": 8000
+      }
+    },
+    {
+      "seed": 87,
+      "status": "solved",
+      "elapsedMs": 237320,
+      "workerMs": {
+        "reallocP2": 656484
+      }
+    },
+    {
+      "seed": 88,
+      "status": "solved",
+      "elapsedMs": 540440,
+      "workerMs": {
+        "reallocP2": 1239116,
+        "reallocP1": 1170060,
+        "reallocP3": 4000
+      }
+    },
+    {
+      "seed": 89,
+      "status": "solved",
+      "elapsedMs": 96970,
+      "workerMs": {
+        "reallocP2": 547465,
+        "reallocP3": 8000
+      }
+    },
+    {
+      "seed": 90,
+      "status": "solved",
+      "elapsedMs": 127140,
+      "workerMs": {
+        "reallocP2": 576269,
+        "reallocP3": 4000,
+        "reallocP1": 10900
+      }
+    },
+    {
+      "seed": 91,
+      "status": "solved",
+      "elapsedMs": 144910,
+      "workerMs": {
+        "reallocP2": 565157,
+        "reallocP3": 2662
+      }
+    },
+    {
+      "seed": 92,
+      "status": "solved",
+      "elapsedMs": 288370,
+      "workerMs": {
+        "reallocP2": 602359,
+        "reallocP3": 8000,
+        "reallocP1": 42100
+      }
+    },
+    {
+      "seed": 93,
+      "status": "solved",
+      "elapsedMs": 228780,
+      "workerMs": {
+        "reallocP2": 672752
+      }
+    },
+    {
+      "seed": 94,
+      "status": "solved",
+      "elapsedMs": 254410,
+      "workerMs": {
+        "reallocP2": 1067625,
+        "reallocP3": 4000,
+        "reallocP1": 183100
+      }
+    },
+    {
+      "seed": 95,
+      "status": "solved",
+      "elapsedMs": 157660,
+      "workerMs": {
+        "reallocP2": 535461,
+        "reallocP1": 47000,
+        "reallocP3": 8000
+      }
+    },
+    {
+      "seed": 96,
+      "status": "solved",
+      "elapsedMs": 181640,
+      "workerMs": {
+        "reallocP2": 525395,
+        "reallocP3": 8000
+      }
+    },
+    {
+      "seed": 97,
+      "status": "solved",
+      "elapsedMs": 98980,
+      "workerMs": {
+        "reallocP2": 400993,
+        "reallocP1": 189700
+      }
+    },
+    {
+      "seed": 98,
+      "status": "solved",
+      "elapsedMs": 245550,
+      "workerMs": {
+        "reallocP2": 916196,
+        "reallocP3": 4000,
+        "reallocP1": 538020
+      }
+    },
+    {
+      "seed": 99,
+      "status": "solved",
+      "elapsedMs": 132620,
+      "workerMs": {
+        "reallocP2": 400232
+      }
+    },
+    {
+      "seed": 100,
+      "status": "solved",
+      "elapsedMs": 217630,
+      "workerMs": {
+        "reallocP2": 746142
+      }
+    }
+  ]
+}

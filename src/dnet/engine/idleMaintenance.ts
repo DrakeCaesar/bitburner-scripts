@@ -229,7 +229,7 @@ export function pickMigrateTarget(
   for (const host of neighbors) {
     const details = getServerDetails(dnet, host)
     if (!details?.isOnline) continue
-    if (!details.isConnectedToCurrentServer) continue
+    // neighbors is the dispatching worker's probe; details reports adjacency from the coordinator.
     if (details.isStationary) continue
     if (workerDepth != null && details.depth >= workerDepth) continue
     if (best == null || details.depth < best.depth) {

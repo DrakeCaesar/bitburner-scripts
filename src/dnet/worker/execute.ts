@@ -19,7 +19,7 @@ import {
 import { parseLabradarGoal } from "../solvers/labyrinth/parseGoal.js"
 import { WORKER_SCRIPT } from "./constants.js"
 import { copyWorkerFiles } from "./deploy.js"
-import { measureHostRam, priorityMet, runReallocOnce } from "./realloc.js"
+import { measureHostRam, priorityMet, runReallocOnce, runReallocUntil } from "./realloc.js"
 
 function normalizeFeedback(data: unknown): string | undefined {
   if (typeof data === "string") return data
@@ -445,28 +445,8 @@ export async function runReallocCommand(
     return
   }
 
-  while (true) {
-    if (priorityMet(ns, dnet, host, cmd.priority)) {
-      const ram = measureHostRam(ns, dnet, host)
-      writeResult(ram.freeRam, ram.blockedRam)
-      return
-    }
-    const { blockedRam } = measureHostRam(ns, dnet, host)
-    if (blockedRam <= 0) {
-      const ram = measureHostRam(ns, dnet, host)
-      writeResult(ram.freeRam, ram.blockedRam)
-      return
-    }
-
-    writeDeadline()
-    try {
-      await dnet.memoryReallocation(host)
-    } catch {
-      const ram = measureHostRam(ns, dnet, host)
-      writeResult(ram.freeRam, ram.blockedRam)
-      return
-    }
-  }
+  const ram = await runReallocUntil(ns, dnet, host, cmd.priority, writeDeadline)
+  writeResult(ram.freeRam, ram.blockedRam)
 }
 
 export async function runMigrateCommand(
