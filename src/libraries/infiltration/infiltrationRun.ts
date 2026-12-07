@@ -21,9 +21,9 @@ import {
   type InfiltrationSolverState,
 } from "./infiltrationSolver.js"
 
-const POLL_MS = 200
+const POLL_MS = 0
 const TICK_HOOK_MS = 500
-const MODAL_DISMISS_SETTLE_MS = 250
+const MODAL_DISMISS_SETTLE_MS = 0
 const DEFAULT_STEP_TIMEOUT_MS = 15000
 const DEFAULT_RUN_TIMEOUT_MS = 600000
 

@@ -16,7 +16,7 @@ import {
 } from "./infiltrationSolver.js"
 import { travelToInfiltrationCity } from "./infiltrationTargets.js"
 
-const MODAL_DISMISS_SETTLE_MS = 250
+const MODAL_DISMISS_SETTLE_MS = 0
 const DEFAULT_STEP_TIMEOUT_MS = 15000
 const DEFAULT_RUN_TIMEOUT_MS = 600000
 

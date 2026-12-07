@@ -41,8 +41,14 @@ export type InfiltrationRunViewLinesFn = (ns: NS) => string[] | undefined
 export type InfiltrationVictoryRewardFn = (ns: NS) => Promise<InfiltrationVictoryRewardResult>
 export type InfiltrationVictoryScreenFn = () => boolean
 
-/** Floor for the solver tick interval — one frame, so a key burst cannot starve rendering. */
-const MIN_SOLVER_POLL_MS = 16
+/**
+ * Floor for the solver tick interval. 0 = dispatch the next key as soon as the loop comes back
+ * around; the only cost of waking later is latency, so raise this if the page stalls (4/8/16 ms)
+ * — a sustained 0 ms `setTimeout` chain starves the game's render loop.
+ */
+const MIN_SOLVER_POLL_MS = 0
+/** A missing key path would spin forever at 0 ms, so back off while it is unusable. */
+const STALLED_POLL_MS = 100
 
 export type InfiltrationSolverTickResult = "continue" | "cancelled" | "failed" | "victory"
 
@@ -380,9 +386,8 @@ export async function tickInfiltrationSolver(
 }
 
 export function getInfiltrationSolverPollMs(state: InfiltrationSolverState): number {
-  if (!state.session) return 100
-  if (state.session.nextKeyIndex >= state.session.pendingKeys.length) return 100
-  // A 0 ms poll starves the game's frame loop; even between keys, leave the page a frame.
-  if (state.keyInputStalled) return 100
+  // The one non-zero case: without a working key path nothing advances, so a 0 ms retry loop
+  // would freeze the page instead of making progress.
+  if (state.keyInputStalled) return STALLED_POLL_MS
   return Math.max(MIN_SOLVER_POLL_MS, INFILTRATION_KEY_DELAY_MS)
 }

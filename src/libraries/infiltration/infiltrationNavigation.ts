@@ -4,7 +4,7 @@ import { domDocument } from "../domAccess.js"
 
 const SIDEBAR_CITY_PAGE = "City"
 const VICTORY_TITLE = "Infiltration successful!"
-const NAV_READY_POLL_MS = 200
+const NAV_READY_POLL_MS = 0
 const DEFAULT_NAV_READY_TIMEOUT_MS = 15000
 const INFILTRATE_BUTTON = "Infiltrate Company"
 const CANCEL_INTRO_BUTTON = "Cancel"
