@@ -59,7 +59,7 @@ export type WorkerCommandPayload =
       remote?: boolean
     }
   | { type: "realloc"; host: string; priority: 1 | 2 | 3 }
-  | { type: "migrate"; target: string }
+  | { type: "migrate"; target: string; fallback?: true }
   | { type: "stasis" }
   | { type: "labreport"; target: string; solverId: string }
   | { type: "labradar"; target: string; solverId: string; origin: [number, number] }

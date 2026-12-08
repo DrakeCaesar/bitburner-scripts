@@ -83,7 +83,7 @@ export function setupJournal(panel) {
       for (const type of [...new Set(record.events.map((e) => e.event))].sort()) filter.add(new Option(type, type))
       const m = record.metadata
       el("meta").textContent =
-        `Seed ${m.seed} · ${m.policy ?? "legacy (unlabeled)"} · ${m.scenario} · game ${m.revision} · charisma ${m.startingCharisma} · ${m.status} · ${record.events.length} events${m.message ? `: ${m.message}` : ""}`
+        `Seed ${m.seed} · ${m.policy ?? "legacy (unlabeled)"} · ${m.scenario} · ${m.mazePriority ?? "standard"} maze · ${m.targetRule ?? "depth"} · fallback ${m.fallbackDelayMs == null ? "off" : `${m.fallbackDelayMs / 1000} s`} · game ${m.revision} · charisma ${m.startingCharisma} · ${m.status} · ${record.events.length} events${m.message ? `: ${m.message}` : ""}`
       draw()
     } catch (error) {
       if (gen === generation) el("meta").textContent = `Cannot load trace: ${error}`

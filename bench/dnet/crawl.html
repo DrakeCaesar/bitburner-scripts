@@ -43,19 +43,50 @@
     </header>
     <main>
       <form id="controls">
+        <label
+          >Labyrinth topology
+          <select id="topology"></select
+        ></label>
         <label>First seed <input id="seed" required type="number" min="0" max="4294967295" step="1" value="1" /></label>
         <label
           >Benchmark seeds <input id="count" required type="number" min="1" max="4294967296" step="1" value="25"
         /></label>
         <label
-          >Starting charisma <input id="cha" required type="number" min="1" max="975" step="1" value="500"
+          >Starting charisma <input id="cha" required type="number" min="1" max="5000" step="1" value="500"
         /></label>
-        <button id="benchmark">Run benchmark</button>
+        <label
+          >Simulated limit
+          <select id="limit">
+            <option value="600000">10 minutes (baseline)</option>
+            <option value="1200000">20 minutes (deep networks)</option>
+          </select></label
+        >
+        <label
+          >Fallback target
+          <select id="targetRule">
+            <option value="depth">Depth (deepest worker, shallowest target)</option>
+            <option value="focus">Focus (reuse charged target)</option>
+            <option value="team">Team (focus with up to 3 extra workers)</option>
+          </select></label
+        >
+        <label
+          >Maze priority
+          <select id="mazePriority">
+            <option value="standard">Standard</option>
+            <option value="pinned">Maze first once an approach is stasis-linked</option>
+          </select></label
+        >
+        <label
+          >Fallback / inspection delay
+          <select id="delay"></select
+        ></label>
+        <button id="benchmark">Run benchmark at selected delay</button>
+        <button id="sweep">Run all delays</button>
         <button id="run">Replay first seed</button>
         <button id="stop" type="button" disabled>Stop</button>
         <button id="download" type="button" disabled>Download results</button>
       </form>
-      <p>BitNode 15 · normal labyrinth · upstream game engine · 10 simulated minute limit. A timeout is not a solve.</p>
+      <p>BitNode 15 · upstream game engine. A timeout is not a solve.</p>
       <p id="status" role="status">Ready</p>
       <p id="traceError" role="alert"></p>
       <details id="tracePanel">
@@ -81,6 +112,32 @@
         <span data-trace="position"></span>
         <div data-trace="events"></div>
       </details>
+      <section id="sweepResults" hidden>
+        <h2>Fallback delay sweep</h2>
+        <p>
+          Mean change compares simulated seconds on seeds solved by both arms. Negative is faster. Fallback counts are
+          totals across measured runs.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Delay</th>
+              <th>Finished</th>
+              <th>Solved</th>
+              <th>Errors</th>
+              <th>Timeouts</th>
+              <th>Shared solves</th>
+              <th>Mean change vs off (s)</th>
+              <th>Fallbacks sent</th>
+              <th>Contributions</th>
+              <th>Moves</th>
+            </tr>
+          </thead>
+          <tbody id="sweepRows"></tbody>
+        </table>
+        <div id="sweepCharts" class="chart-cards"></div>
+        <p>The frozen baseline comparison and seed analysis below use the selected inspection delay.</p>
+      </section>
       <section id="comparison" aria-label="Frozen baseline comparison"></section>
       <section id="analysis" hidden>
         <h2>Where did the time go?</h2>
@@ -89,7 +146,27 @@
           <select aria-label="Analysis runs"></select
         ></label>
         <p data-part="summary"></p>
+        <p data-part="migration"></p>
         <p data-part="sync"></p>
+        <h3>Idle neighbors during ordinary puzzle commands</h3>
+        <p>
+          Overlap is time from command read to result, worker loss, or run end with at least one other worker waiting on
+          its port next to the target. Excludes labyrinth moves. Simultaneous commands count separately; overlap is not
+          time saved.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Puzzle model</th>
+              <th>Commands</th>
+              <th>With overlap</th>
+              <th>Active (s)</th>
+              <th>Overlap (s)</th>
+              <th>Share of active time</th>
+            </tr>
+          </thead>
+          <tbody data-part="authOverlap"></tbody>
+        </table>
         <h3>Command deadline extensions</h3>
         <p data-part="deadlineSummary"></p>
         <table data-part="timeoutTable" hidden>
@@ -221,12 +298,35 @@
     </main>
     <script type="module">
       import baseline from "./crawlBaseline.json"
-      import { drawComparison } from "./crawlCharts.mjs"
+      import { delays, delayLabel, drawComparison, drawSweep } from "./crawlCharts.mjs"
       import { createAnalysis } from "./crawlAnalysis.mjs"
       import { setupJournal } from "./crawlTraceView.mjs"
       const el = (id) => document.getElementById(id)
       const refreshJournals = setupJournal(el("tracePanel"))
       const updateAnalysis = createAnalysis(el("analysis"))
+      const startingCharisma = {
+        normal: 500,
+        cruel: 750,
+        merciless: 1600,
+        uber: 2600,
+        eternal: 3100,
+        endless: 3600,
+        final: 4100,
+        bonus: 4100,
+      }
+      for (const tier of Object.keys(startingCharisma)) el("topology").add(new Option(tier, tier))
+      el("topology").onchange = () => {
+        el("cha").value = startingCharisma[el("topology").value]
+      }
+      for (const ms of delays) el("delay").add(new Option(delayLabel(ms), ms ?? "off"))
+      const selectedDelay = () => (el("delay").value === "off" ? null : Number(el("delay").value))
+      const updateArm = () => {
+        if (!report) return
+        const arm = report.sweep ? report.results.filter((r) => r.fallbackDelayMs === selectedDelay()) : report.results
+        drawComparison(el("comparison"), arm)
+        updateAnalysis(arm)
+      }
+      el("delay").onchange = updateArm
       const pool = new Set()
       let report
       const makeWorker = () => new Worker(new URL("./crawlWorker.mjs", import.meta.url), { type: "module" })
@@ -234,46 +334,86 @@
       function stop() {
         for (const w of pool) w.terminate()
         pool.clear()
-        el("benchmark").disabled = el("run").disabled = false
+        el("benchmark").disabled = el("sweep").disabled = el("run").disabled = false
         el("stop").disabled = true
       }
       el("stop").onclick = () => {
         stop()
         refreshJournals()
         el("status").textContent = report
-          ? `Stopped: ${report.results.length}/${report.count} seeds finished`
+          ? `Stopped: ${report.results.length}/${report.totalRuns} runs finished`
           : "Stopped (not a solve)"
       }
       el("download").onclick = () => {
         const url = URL.createObjectURL(
           new Blob(
-            [JSON.stringify({ ...report, results: report.results.toSorted((a, b) => a.seed - b.seed) }, null, 2)],
+            [
+              JSON.stringify(
+                {
+                  ...report,
+                  results: report.results.toSorted(
+                    (a, b) => a.seed - b.seed || delays.indexOf(a.fallbackDelayMs) - delays.indexOf(b.fallbackDelayMs)
+                  ),
+                },
+                null,
+                2
+              ),
+            ],
             { type: "application/json" }
           )
         )
         const link = document.createElement("a")
         link.href = url
-        link.download = `dnet-${report.firstSeed}-${report.count}.json`
+        link.download = `dnet-${report.topology}-${report.targetRule}-${report.mazePriority}-${report.limitMs / 60000}min-${report.sweep ? "sweep" : (report.arms[0] ?? "off")}-${report.firstSeed}-${report.count}.json`
         link.click()
         setTimeout(() => URL.revokeObjectURL(url), 1000)
       }
-      function batch(firstSeed, count, charisma) {
+      function batch(firstSeed, count, charisma, sweep, topology, targetRule, limitMs, mazePriority) {
         const batchId = newBatchId()
-        const threads = Math.min(count, navigator.hardwareConcurrency || 1)
+        const arms = sweep ? delays : [selectedDelay()]
+        const totalRuns = count * arms.length
+        const threads = Math.min(totalRuns, navigator.hardwareConcurrency || 1)
         const results = []
-        report = { batchId, firstSeed, count, charisma, threads, results }
-        let next = firstSeed
+        report = {
+          batchId,
+          firstSeed,
+          count,
+          totalRuns,
+          charisma,
+          threads,
+          topology,
+          targetRule,
+          limitMs,
+          mazePriority,
+          arms,
+          sweep,
+          results,
+        }
+        let next = 0
         let solved = 0,
           timeout = 0,
           errors = 0
         const update = () => {
-          drawComparison(el("comparison"), results)
-          updateAnalysis(results)
+          if (sweep) drawSweep(el("sweepRows"), el("sweepCharts"), results, limitMs)
+          updateArm()
           el("status").textContent =
-            `${results.length}/${count} seeds finished · ${threads} workers · ${solved} solved · ${timeout} timed out · ${errors} errors`
+            `${topology} · ${targetRule} · ${mazePriority} maze · ${sweep ? "all delays" : `fallback ${delayLabel(arms[0])}`} · ${results.length}/${totalRuns} ${sweep ? "runs" : "seeds"} finished · ${threads} workers · ${solved} solved · ${timeout} timed out · ${errors} errors`
         }
         update()
-        const dispatch = (w) => w.postMessage({ seed: next++, charisma, batch: true, batchId })
+        const dispatch = (w) => {
+          const index = next++
+          w.postMessage({
+            seed: firstSeed + Math.floor(index / arms.length),
+            fallbackDelayMs: arms[index % arms.length],
+            charisma,
+            topology,
+            targetRule,
+            limitMs,
+            mazePriority,
+            batch: true,
+            batchId,
+          })
+        }
         for (let i = 0; i < threads; i++) {
           const w = makeWorker()
           pool.add(w)
@@ -281,10 +421,11 @@
             if (!pool.has(w)) return
             stop()
             refreshJournals()
-            el("status").textContent = `Benchmark stopped after ${results.length}/${count} seeds: ${event.message}`
+            el("status").textContent = `Benchmark stopped after ${results.length}/${totalRuns} runs: ${event.message}`
           }
           w.onmessage = ({ data }) => {
             if (!pool.has(w)) return
+            report.scenario = data.scenario
             results.push(data)
             if (data.traceError)
               el("traceError").textContent = `Trace not saved for seed ${data.seed}: ${data.traceError}`
@@ -293,15 +434,15 @@
             else errors++
             el("download").disabled = false
             update()
-            if (next < firstSeed + count) dispatch(w)
+            if (next < totalRuns) dispatch(w)
             else {
               w.terminate()
               pool.delete(w)
             }
-            if (results.length !== count) return
+            if (results.length !== totalRuns) return
             stop()
             refreshJournals()
-            if (solved) {
+            if (solved && !sweep) {
               const times = results
                 .filter((r) => r.status === "solved")
                 .map((r) => r.elapsedMs)
@@ -320,8 +461,13 @@
         stop()
         const first = el("seed").valueAsNumber,
           count = el("count").valueAsNumber,
-          charisma = el("cha").valueAsNumber
+          charisma = el("cha").valueAsNumber,
+          topology = el("topology").value,
+          limitMs = Number(el("limit").value),
+          mazePriority = el("mazePriority").value,
+          targetRule = el("targetRule").value
         const isBatch = event.submitter !== el("run")
+        const sweep = event.submitter === el("sweep")
         if (isBatch && first + count > 0x100000000) {
           el("status").textContent = "Seed range exceeds 4294967295."
           return
@@ -332,12 +478,13 @@
         el("comparison").replaceChildren()
         el("download").disabled = true
         el("replay").hidden = isBatch
-        el("benchmark").disabled = el("run").disabled = true
+        el("sweepResults").hidden = !sweep
+        el("benchmark").disabled = el("sweep").disabled = el("run").disabled = true
         el("stop").disabled = false
         el("grid").textContent = el("actions").textContent = el("coverage").textContent = el("world").textContent = ""
         el("status").textContent = "Starting..."
         if (isBatch) {
-          batch(first, count, charisma)
+          batch(first, count, charisma, sweep, topology, targetRule, limitMs, mazePriority)
           return
         }
         const worker = makeWorker()
@@ -351,13 +498,14 @@
           el("status").textContent =
             data.status === "error"
               ? data.message
-              : `${data.status}: ${(data.elapsedMs / 1000).toFixed(3)} simulated seconds`
+              : `${data.scenario} · ${targetRule} · ${mazePriority} maze · fallback ${delayLabel(data.fallbackDelayMs)} · ${data.status}: ${(data.elapsedMs / 1000).toFixed(3)} simulated seconds`
           if (data.status !== "error") {
             updateAnalysis([data])
             const ref = baseline.find(
               (r) =>
                 r.seed === data.seed &&
                 r.scenario === data.scenario &&
+                limitMs === 600000 &&
                 r.revision === data.revision &&
                 !data.revision.endsWith("+dirty") &&
                 r.startingCharisma === data.startingCharisma
@@ -385,7 +533,16 @@
             refreshJournals()
           }
         }
-        worker.postMessage({ seed: first, charisma, batchId: newBatchId() })
+        worker.postMessage({
+          seed: first,
+          limitMs,
+          mazePriority,
+          charisma,
+          topology,
+          targetRule,
+          batchId: newBatchId(),
+          fallbackDelayMs: selectedDelay(),
+        })
       }
     </script>
   </body>

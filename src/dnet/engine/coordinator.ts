@@ -73,7 +73,12 @@ import { copyWorkerFiles, describeWorkerExecFailure } from "../worker/deploy.js"
 import { ensureMutationWatcher, MutationSync } from "./mutationSync.js"
 import { bootstrapStasisLinkedWorkers } from "./stasisBootstrap.js"
 import { dispatchLabyrinthStasis } from "./labyrinthStasis.js"
-import { dispatchIdleMaintenance, IdleMaintenanceGate } from "./idleMaintenance.js"
+import {
+  dispatchIdleMaintenance,
+  IdleMaintenanceGate,
+  pickMigrateTarget,
+  pickFocusedMigration,
+} from "./idleMaintenance.js"
 import { handleStaleTopologyFailure } from "./topologyFailure.js"
 import { dispatchLabyrinth, snapshotLabyrinths } from "./labyrinthDispatch.js"
 import {
@@ -160,6 +165,9 @@ interface SpawnPlan {
 }
 
 export interface CoordinatorOptions {
+  fallbackDelayMs?: number
+  fallbackTargetRule?: "depth" | "focus" | "team"
+  mazeFirstWhenLinked?: boolean
   onProgress: ProgressHandler
   onError?: (message: string) => void | Promise<void>
   solverBridge?: SolverBridge
@@ -180,6 +188,11 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
   const masterLog = new MasterActionLog()
   const portPool = new PortPool()
   const workerPool = new WorkerPool()
+  const fallbackAssignments = new Map<ManagedWorker, { id: number; target: string }>()
+  const migrationContributions =
+    options.fallbackTargetRule && options.fallbackTargetRule !== "depth" && options.fallbackDelayMs != null
+      ? new Map<string, number>()
+      : undefined
   const targets = new Map<string, AuthTarget>()
   const passwords = new Map<string, string>()
   const pendingSpawns = new Set<string>()
@@ -251,6 +264,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
     ns.port.write(CONTROL_PORT, control)
 
     const dispatchCtx: WorkerDispatchCtx = {
+      migrationContributions,
       workerPool,
       portPool,
       pendingSpawns,
@@ -294,6 +308,25 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
 
     await processQueuedTargets(targets, attemptLog, sessionArchive, dnet, passwords, solverBridge)
     scheduleRetries(targets, attemptLog)
+    const dispatchMaze = (stasisLinked: ReadonlySet<string>) =>
+      dispatchLabyrinth({
+        ns,
+        dnet,
+        workerPool,
+        targets,
+        attemptLog,
+        cloneState,
+        stasisLinked,
+        sendCommand: (wi, payload) => sendCommand(ns, wi, payload, masterLog, dispatchCtx),
+      })
+    const links = options.mazeFirstWhenLinked ? stasisLinkedHosts(dnet) : undefined
+    // Churn cannot move the linked approach. Use that window for the maze before assigning unrelated work.
+    const pinnedMaze =
+      links &&
+      [...links].some((host) =>
+        workerPool.workers.get(host)?.neighbors.some((n) => targets.get(n)?.modelId === LABYRINTH_MODEL)
+      )
+    if (pinnedMaze) dispatchMaze(links)
     // Dispatch priority: ... -> labyrinth -> idle probe sweep -> migrate -> P3
     dispatchUrgentProbes(ns, workerPool, urgentProbeHosts, masterLog, dispatchCtx)
     dispatchBackgroundProbes(ns, workerPool, mutationSync, urgentProbeHosts, masterLog, dispatchCtx)
@@ -351,16 +384,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
       dispatchCtx
     )
     dispatchP2Reallocs(ns, dnet, workerPool, masterLog, dispatchCtx)
-    dispatchLabyrinth({
-      ns,
-      dnet,
-      workerPool,
-      targets,
-      attemptLog,
-      cloneState,
-      stasisLinked: stasisLinkedHosts(dnet),
-      sendCommand: (wi, payload) => sendCommand(ns, wi, payload, masterLog, dispatchCtx),
-    })
+    if (!pinnedMaze) dispatchMaze(links ?? stasisLinkedHosts(dnet))
     const idleCtx = {
       ns,
       dnet,
@@ -378,6 +402,38 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
       mutationSync
     )
     dispatchP3Reallocs(ns, dnet, workerPool, masterLog, dispatchCtx)
+    if (options.fallbackDelayMs != null)
+      for (const [worker, assignment] of fallbackAssignments) {
+        if (workerPool.workers.get(worker.host) !== worker || worker.commandId !== assignment.id)
+          fallbackAssignments.delete(worker)
+      }
+    if (
+      options.fallbackDelayMs != null &&
+      typeof dnet.induceServerMigration === "function" &&
+      fallbackAssignments.size < (options.fallbackTargetRule === "team" ? 3 : 1)
+    ) {
+      const now = Date.now()
+      const candidates = workerPool
+        .idleWorkers()
+        .filter(
+          (wi) =>
+            wi.depth != null &&
+            wi.probeOnlySince != null &&
+            now - wi.probeOnlySince >= options.fallbackDelayMs! &&
+            !mutationSync.workerNeedsProbe(wi, ns)
+        )
+      candidates.sort((a, b) => b.depth! - a.depth! || a.host.localeCompare(b.host))
+      const activeTarget = fallbackAssignments.values().next().value?.target
+      const focused =
+        migrationContributions && pickFocusedMigration(dnet, candidates, migrationContributions, activeTarget)
+      for (const wi of migrationContributions ? (focused ? [focused.worker] : []) : candidates) {
+        const target = focused?.target ?? pickMigrateTarget(dnet, wi.neighbors, wi.depth)
+        if (target && sendCommand(ns, wi, { type: "migrate", target, fallback: true }, masterLog, dispatchCtx)) {
+          fallbackAssignments.set(wi, { id: wi.commandId!, target })
+          break
+        }
+      }
+    }
 
     await options.onProgress(
       buildSnapshot(
@@ -585,6 +641,7 @@ async function drainReplies(
         case "available":
           if (msg.workerHost !== wi.host || msg.pid !== wi.pid || wi.commandId !== undefined) break
           wi.idle = true
+          wi.probeOnlySince ??= Date.now()
           if (wi.lastCommand === null) sendCommand(ns, wi, { type: "probe" }, masterLog, dispatchCtx)
           break
         case "deadline":
@@ -707,6 +764,11 @@ async function drainReplies(
           })
           break
         case "migrateResult":
+          if (msg.success && dispatchCtx.migrationContributions)
+            dispatchCtx.migrationContributions.set(
+              msg.target,
+              (dispatchCtx.migrationContributions.get(msg.target) ?? 0) + 1
+            )
           completeTrackedCommand(dispatchCtx, msg.workerHost)
           attemptLog.append({
             host: msg.target || wi.host,
@@ -1904,6 +1966,7 @@ function commandDetail(host: string, payload: WorkerCommandPayload): string {
 }
 
 interface WorkerDispatchCtx {
+  migrationContributions?: Map<string, number>
   workerPool: WorkerPool
   portPool: PortPool
   pendingSpawns: Set<string>
@@ -2009,6 +2072,7 @@ function sendCommand(
 
   const now = Date.now()
   wi.lastCommand = formatCommand(payload)
+  if (payload.type !== "probe") wi.probeOnlySince = undefined
   wi.idle = false
 
   if (usesWorkerDeadlines(payload)) {

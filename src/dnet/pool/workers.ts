@@ -26,6 +26,7 @@ export interface ManagedWorker {
   replyPort: number
   idle: boolean
   commandId?: number
+  probeOnlySince?: number
   neighbors: string[]
   lastCommand: string | null
   lastReply: string | null

@@ -64,6 +64,36 @@ export function createAnalysis(panel) {
       }
     }
     const count = selected.length
+    const migration = selected.map((r) => r.analysis.migration).filter(Boolean)
+    if (migration.length) {
+      const total = (key) => sum(migration.map((m) => m[key]))
+      const { scenario, targetRule = "depth", fallbackDelayMs } = selected[0]
+      el("migration").textContent =
+        `Migration (${scenario}, ${targetRule}, fallback ${fallbackDelayMs == null ? "off" : `${fallbackDelayMs / 1000} s`}): ${total("contributions")} contributions · ${total("moves")} moves · ${total("assistedMoves")} assisted moves · highest peak charge ${(100 * migration.reduce((max, m) => Math.max(max, m.peakCharge), 0)).toFixed(1)}% across ${migration.length} measured runs.`
+    } else el("migration").textContent = ""
+    const models = new Map()
+    for (const run of selected)
+      for (const [model, stats] of Object.entries(run.analysis.authOverlap)) {
+        const totals = models.get(model) ?? { commands: 0, withOverlap: 0, overlapMs: 0, activeMs: 0 }
+        for (const key of Object.keys(totals)) totals[key] += stats[key]
+        models.set(model, totals)
+      }
+    const overlapBody = el("authOverlap")
+    overlapBody.replaceChildren()
+    const overlapRow = (model, s) =>
+      row(overlapBody, [
+        model,
+        s.commands,
+        s.withOverlap,
+        seconds(s.activeMs),
+        seconds(s.overlapMs),
+        s.activeMs ? `${((100 * s.overlapMs) / s.activeMs).toFixed(1)}%` : "—",
+      ])
+    if (models.size) {
+      const all = [...models.values()]
+      overlapRow("All models", Object.fromEntries(Object.keys(all[0]).map((k) => [k, sum(all.map((s) => s[k]))])))
+      for (const [model, stats] of [...models].sort((a, b) => b[1].overlapMs - a[1].overlapMs)) overlapRow(model, stats)
+    }
     const sync = selected.map((r) => r.analysis.sync).filter(Boolean)
     const observations = sum(sync.map((s) => s.availabilityCount))
     el("sync").textContent = sync.length

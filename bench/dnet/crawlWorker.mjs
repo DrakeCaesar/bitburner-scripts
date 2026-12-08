@@ -1,22 +1,39 @@
-import { simulate, scenario } from "./crawlSim.mjs"
+import { simulate, scenarioFor } from "./crawlSim.mjs"
 import { revision } from "virtual:dnet-game"
 import { saveJournal } from "./crawlTraceStore.mjs"
 
-onmessage = async ({ data: { seed, charisma, batch, batchId } }) => {
+onmessage = async ({
+  data: {
+    seed,
+    charisma,
+    batch,
+    batchId,
+    fallbackDelayMs = null,
+    topology = "normal",
+    targetRule = "depth",
+    limitMs = 600000,
+    mazePriority = "standard",
+  },
+}) => {
+  const scenario = scenarioFor(topology)
   const journal = []
   let result, grid
   try {
     result = await simulate(
       seed,
-      undefined,
+      limitMs,
       batch
         ? undefined
         : (r, g) => {
-            if (r.status === "running") postMessage({ ...r, grid: g })
+            if (r.status === "running") postMessage({ ...r, topology, targetRule, fallbackDelayMs, grid: g })
             else grid = g
           },
       charisma,
-      journal
+      journal,
+      fallbackDelayMs,
+      topology,
+      targetRule,
+      mazePriority
     )
   } catch (error) {
     result = {
@@ -29,14 +46,24 @@ onmessage = async ({ data: { seed, charisma, batch, batchId } }) => {
       message: String(error),
     }
   }
-  const key = [batchId, seed, "pull"]
+  Object.assign(result, { topology, targetRule, fallbackDelayMs, limitMs, mazePriority })
+  const key = [
+    batchId,
+    seed,
+    `${scenario} · ${limitMs / 60000} min · pull · ${mazePriority} maze · ${targetRule} · fallback ${fallbackDelayMs === null ? "off" : `${fallbackDelayMs / 1000} s`}`,
+  ]
   try {
     await saveJournal(
       key,
       {
         batchId,
+        limitMs,
+        mazePriority,
         seed,
         policy: "pull",
+        fallbackDelayMs,
+        topology,
+        targetRule,
         scenario,
         revision,
         startingCharisma: charisma,

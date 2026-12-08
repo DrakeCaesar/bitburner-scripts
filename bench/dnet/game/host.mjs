@@ -1,4 +1,5 @@
 import { calculateExp, calculateSkill } from "@game/PersonObjects/formulas/skill"
+import { AugmentationName } from "@game/Augmentation/Enums"
 
 export let runtime
 export function bindRuntime(value) {
@@ -32,6 +33,11 @@ export class BaseServer {
 export class Server extends BaseServer {}
 export class HacknetServer extends BaseServer {}
 export const constructorsForReviver = {}
+// Upstream registers save types at module load; the headless crawl never serializes a save.
+export function makeSerializable(tag, ctor) {
+  constructorsForReviver[tag] = ctor
+  return null
+}
 
 export const Player = {
   skills: { charisma: 0, intelligence: 0 },
@@ -39,7 +45,7 @@ export const Player = {
   augmentations: [],
   bitNodeN: 15,
   activeSourceFileLvl: () => 0,
-  hasAugmentation: () => false,
+  hasAugmentation: (name) => Player.augmentations.some((a) => a.name === name),
   hasTorRouter: () => true,
   getHomeComputer: () => runtime.server("home"),
   getCurrentServer: () => runtime.server("home"),
@@ -48,7 +54,17 @@ export const Player = {
     this.skills.charisma = calculateSkill(this.exp)
   },
 }
-export function startPlayer(charisma) {
+const labUnlocks = [
+  AugmentationName.TheBrokenWings,
+  AugmentationName.TheBoots,
+  AugmentationName.TheHammer,
+  AugmentationName.TheStaff,
+  AugmentationName.TheRedPill,
+  AugmentationName.TheLaw,
+  AugmentationName.TheSword,
+]
+export function startPlayer(charisma, tier = 0) {
+  Player.augmentations = labUnlocks.slice(0, tier).map((name) => ({ name, level: 1 }))
   Player.exp = calculateExp(charisma)
   Player.skills.charisma = charisma
 }
@@ -117,4 +133,5 @@ export const handleStormSeed = unsupported,
   getStockFromSymbol = unsupported,
   Terminal = { print: unsupported, connectToServer: unsupported },
   Reviver = unsupported,
+  Replacer = unsupported,
   assertObject = unsupported

@@ -239,6 +239,27 @@ export function pickMigrateTarget(
   return best?.host ?? null
 }
 
+/** Prefer a reachable target with previous successful contributions, breaking ties toward the frontier. */
+export function pickFocusedMigration(
+  dnet: DnetApi,
+  candidates: readonly ManagedWorker[],
+  contributions: ReadonlyMap<string, number>,
+  activeTarget?: string
+): { worker: ManagedWorker; target: string } | undefined {
+  const linked = stasisLinkedHosts(dnet)
+  let best: { worker: ManagedWorker; target: string; score: number; depth: number } | undefined
+  for (const worker of candidates)
+    for (const target of worker.neighbors) {
+      if ((activeTarget && target !== activeTarget) || linked.has(target) || target === worker.host) continue
+      const info = getServerDetails(dnet, target)
+      if (!info?.isOnline || info.isStationary) continue
+      const score = contributions.get(target) ?? 0
+      if (!best || score > best.score || (score === best.score && info.depth > best.depth))
+        best = { worker, target, score, depth: info.depth }
+    }
+  return best
+}
+
 /** True when worker has a connected non-stationary neighbor shallower than itself. */
 function workerCanMigrateShallowerNeighbor(dnet: DnetApi, wi: ManagedWorker): boolean {
   if (wi.depth == null || wi.neighbors.length === 0) return false

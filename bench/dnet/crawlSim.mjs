@@ -10,7 +10,12 @@ import * as game from "virtual:dnet-game"
 import { mulberry32 } from "./labyrinthBenchCore.ts"
 import { trackDeadlines } from "./crawlDeadlines.mjs"
 
-export const scenario = "normal-v2"
+const topologies = ["normal", "cruel", "merciless", "uber", "eternal", "endless", "final", "bonus"]
+export function scenarioFor(topology) {
+  if (!topologies.includes(topology)) throw Error(`Unknown DNet topology: ${topology}`)
+  return `${topology}-v2`
+}
+export const scenario = scenarioFor("normal")
 
 // No wall-clock worker messaging in a virtual-time run. Solver inputs still have
 // structured-clone semantics, just as on the other side of the game worker port.
@@ -31,13 +36,34 @@ class LocalSolvers extends SolverBridge {
 }
 
 // Only run in a disposable browser worker or standalone CLI process, never the UI realm.
-export async function simulate(seed = 1, limitMs = 600_000, progress, charisma = 500, journal) {
+export async function simulate(
+  seed = 1,
+  limitMs = 600_000,
+  progress,
+  charisma = 500,
+  journal,
+  fallbackDelayMs = null,
+  topology = "normal",
+  targetRule = "depth",
+  mazePriority = "standard"
+) {
+  const scenario = scenarioFor(topology)
+  if (!["depth", "focus", "team"].includes(targetRule)) throw Error(`Unknown migration target rule: ${targetRule}`)
+  if (!["standard", "pinned"].includes(mazePriority)) throw Error(`Unknown maze priority: ${mazePriority}`)
+  if (
+    fallbackDelayMs !== null &&
+    (!Number.isInteger(fallbackDelayMs) ||
+      fallbackDelayMs < 0 ||
+      fallbackDelayMs > 6000 ||
+      fallbackDelayMs % 1000 !== 0)
+  )
+    throw new RangeError("Fallback delay must be off or 0–6 whole seconds")
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff)
     throw new RangeError("Seed must be an unsigned 32-bit integer")
   if (!Number.isSafeInteger(limitMs) || limitMs <= 0)
     throw new RangeError("Time limit must be a positive integer in ms")
-  if (!Number.isInteger(charisma) || charisma < 1 || charisma > 975)
-    throw new RangeError("Starting charisma must be 1..975")
+  if (!Number.isInteger(charisma) || charisma < 1 || charisma > 5000)
+    throw new RangeError("Starting charisma must be 1..5000")
   let profile,
     LAB,
     active = true
@@ -49,6 +75,10 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
   const workerDetails = []
   const deadlines = trackDeadlines()
   const timeoutRecords = []
+  const fallback = { sent: 0, contributions: 0, moves: 0 }
+  const migration = { contributions: 0, moves: 0, assistedMoves: 0, peakCharge: 0 }
+  const assisted = new WeakSet()
+  const authOverlap = new Map()
   const sync = { staleReads: 0, staleReplies: 0, availabilityMs: 0, availabilityCount: 0 }
   const current = new Map()
   const queues = new Map(),
@@ -84,7 +114,15 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
   const sleep = (pid, ms) =>
     new Promise((resolve) =>
       later(ms, () => {
-        if (alive(pid)) resolve()
+        if (alive(pid)) {
+          const task = busy.get(jobs.get(pid)?.port)
+          if (task?.migrationTarget) {
+            // Upstream charges and may move the neighbor in the continuation of this worker's sleep.
+            const server = game.server(task.migrationTarget)
+            task.beforeWake = server && { server, depth: server.depth, column: server.leftOffset, at: now }
+          }
+          resolve()
+        }
       })
     )
   const ambient = mulberry32(seed ^ 0x1420fbda)
@@ -151,6 +189,8 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
   // Charge [now, next) to the observed state before executing the event at next.
   function account(dt) {
     if (!dt) return
+    const waitingHosts = new Set()
+    for (const job of jobs.values()) if (job.metrics && job.waiting && !busy.has(job.port)) waitingHosts.add(job.host)
     let activeMaze = false,
       adjacent = false,
       waiting = false,
@@ -159,6 +199,21 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
       if (!job.metrics) continue
       const m = job.metrics
       const task = busy.get(job.port)
+      if (task?.authStats) {
+        const stats = task.authStats
+        stats.activeMs += dt
+        if (
+          task.server &&
+          game.server(task.target) === task.server &&
+          task.server.serversOnNetwork.some((host) => waitingHosts.has(host))
+        ) {
+          stats.overlapMs += dt
+          if (!task.hadOverlap) {
+            task.hadOverlap = true
+            stats.withOverlap++
+          }
+        }
+      }
       m.liveMs += dt
       if (task) m.actions[task.kind] = (m.actions[task.kind] ?? 0) + dt
       else if (job.waiting) m.waitMs += dt
@@ -203,7 +258,20 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
         const cmd = JSON.parse(raw)
         const lab = cmd.target === LAB && ["auth", "labreport", "labradar"].includes(cmd.type)
         if (lab) milestones.firstLabCommand ??= now
-        busy.set(p, { kind: action(cmd), start: now, lab })
+        const task = { kind: action(cmd), start: now, lab }
+        if (cmd.type === "migrate") {
+          task.migrationTarget = cmd.target
+          task.fallback = cmd.fallback
+        }
+        if (task.kind === "auth") {
+          task.target = cmd.target
+          task.server = game.server(cmd.target)
+          const model = task.server?.modelId ?? "(unavailable)"
+          task.authStats = authOverlap.get(model) ?? { commands: 0, withOverlap: 0, activeMs: 0, overlapMs: 0 }
+          task.authStats.commands++
+          authOverlap.set(model, task.authStats)
+        }
+        busy.set(p, task)
       }
       return raw
     },
@@ -211,10 +279,39 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
     write(p, raw) {
       const evicted = new game.PortHandle(p).write(raw)
       if (commandPort(p)) {
-        const k = action(JSON.parse(raw))
+        const cmd = JSON.parse(raw)
+        const k = action(cmd)
+        if (cmd.fallback) fallback.sent++
         counts[k] = (counts[k] ?? 0) + 1
       } else if (p > PORT_POOL_START && busy.has(p - 1) && JSON.parse(raw).type.endsWith("Result")) {
-        const { kind, start } = busy.get(p - 1)
+        const { kind, start, migrationTarget, fallback: isFallback, beforeWake } = busy.get(p - 1)
+        if (migrationTarget && JSON.parse(raw).success) {
+          migration.contributions++
+          if (isFallback) fallback.contributions++
+          const server = game.server(migrationTarget)
+          const charge = game.migrationCharge(migrationTarget)
+          migration.peakCharge = Math.max(migration.peakCharge, charge === 0 ? 1 : charge)
+          if (beforeWake?.at === now && server === beforeWake.server && server) {
+            if (server.depth !== beforeWake.depth || server.leftOffset !== beforeWake.column) {
+              migration.moves++
+              if (isFallback) fallback.moves++
+              else if (assisted.has(server)) migration.assistedMoves++
+              if (journal)
+                record("migration.move", {
+                  target: migrationTarget,
+                  fromDepth: beforeWake.depth,
+                  toDepth: server.depth,
+                  fromColumn: beforeWake.column,
+                  toColumn: server.leftOffset,
+                  workerPresent: hostJobs(migrationTarget).some((j) => j.file === WORKER_SCRIPT),
+                  finisher: isFallback ? "fallback" : "ordinary",
+                  priorFallback: assisted.has(server),
+                })
+            }
+            if (!charge) assisted.delete(server)
+            else if (isFallback) assisted.add(server)
+          }
+        }
         workerMs[kind] = (workerMs[kind] ?? 0) + now - start
         busy.delete(p - 1)
       }
@@ -378,6 +475,12 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
     return {
       scenario,
       policy: "pull",
+      mazePriority,
+      limitMs,
+      topology,
+      networkDepth: profile.rows,
+      targetRule,
+      fallbackDelayMs,
       revision: game.revision,
       startingCharisma: charisma,
       charisma: game.Player.skills.charisma,
@@ -386,6 +489,9 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
       status,
       elapsedMs: now,
       analysis: {
+        migration: { ...migration },
+        fallback: { ...fallback },
+        authOverlap: Object.fromEntries([...authOverlap].map(([model, stats]) => [model, { ...stats }])),
         sync: { ...sync },
         deadlines: deadlines.snapshot(Date.now()),
         timeoutRecords: [...timeoutRecords],
@@ -431,13 +537,18 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
       }
     }
     Math.random = mulberry32(seed)
-    profile = game.startGame({ alive, sleep, stopHost }, charisma)
+    profile = game.startGame({ alive, sleep, stopHost }, charisma, topologies.indexOf(topology))
     LAB = profile.lab
     if (journal) {
       record("run.start", {
         seed,
         scenario,
         policy: "pull",
+        mazePriority,
+        topology,
+        networkDepth: profile.rows,
+        targetRule,
+        fallbackDelayMs,
         revision: game.revision,
         startingCharisma: charisma,
         limitMs,
@@ -450,6 +561,9 @@ export async function simulate(seed = 1, limitMs = 600_000, progress, charisma =
     later(game.cycleMs, mutation)
     const ns = nsFor("home", 1, [])
     runCoordinator(ns, {
+      fallbackDelayMs: fallbackDelayMs ?? undefined,
+      fallbackTargetRule: targetRule,
+      mazeFirstWhenLinked: mazePriority === "pinned",
       onDeadlineEvent(id, commandType, event, at, track) {
         deadlines.observe(id, commandType, event, at)
         if (event === "dispatched") {

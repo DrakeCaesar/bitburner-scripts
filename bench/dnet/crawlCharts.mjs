@@ -38,12 +38,68 @@ function label(chart, x, text) {
   chart.append(svg("text", { x, y: 157, "text-anchor": "middle" }, text))
 }
 
+export const delays = [null, 0, 1000, 2000, 3000, 4000, 5000, 6000]
+export const delayLabel = (ms) => (ms === null ? "Off" : `${ms / 1000} s`)
+const colors = [baseColor, runColor, "#ffab77", "#de92ff", "#ff8ba4", "#e7d574", "#74d7ee", "#bccd95"]
+
+export function drawSweep(rows, charts, results, limitMs) {
+  rows.replaceChildren()
+  charts.replaceChildren()
+  const control = new Map(results.filter((r) => r.fallbackDelayMs === null).map((r) => [r.seed, r]))
+  const cdf = plot(
+    charts,
+    "Time to labyrinth exit by delay",
+    "Share of finished runs solved by each time. Errors and timeouts remain in the denominator. Line colors match the delay labels; off is dashed."
+  )
+  for (const pct of [0, 50, 100]) gridLine(cdf, 133 - pct * 1.14, `${pct}%`)
+  for (const f of [0, 0.5, 1]) label(cdf, left + (right - left) * f, `${(limitMs * f) / 1000} s`)
+  delays.forEach((delay, i) => {
+    const arm = results.filter((r) => r.fallbackDelayMs === delay)
+    const solved = arm.filter((r) => r.status === "solved").sort((a, b) => a.elapsedMs - b.elapsedMs)
+    const paired = solved.filter((r) => control.get(r.seed)?.status === "solved")
+    const delta = paired.reduce((sum, r) => sum + r.elapsedMs - control.get(r.seed).elapsedMs, 0)
+    const metrics = arm.map((r) => r.analysis?.fallback).filter(Boolean)
+    const total = (key) => (metrics.length ? metrics.reduce((sum, f) => sum + f[key], 0) : "—")
+    const row = rows.insertRow()
+    row.dataset.delay = delay ?? "off"
+    for (const value of [
+      delayLabel(delay),
+      arm.length,
+      solved.length,
+      arm.filter((r) => r.status === "error").length,
+      arm.filter((r) => r.status === "timeout").length,
+      paired.length,
+      paired.length ? (delta / paired.length / 1000).toFixed(3) : "—",
+      total("sent"),
+      total("contributions"),
+      total("moves"),
+    ])
+      row.insertCell().textContent = value
+    row.cells[0].style.color = colors[i]
+    if (!arm.length) return
+    let path = `M${left},133`
+    solved.forEach((r, k) => {
+      path += ` H${left + ((right - left) * r.elapsedMs) / limitMs} V${133 - (114 * (k + 1)) / arm.length}`
+    })
+    const line = svg("path", {
+      d: path + ` H${right}`,
+      stroke: colors[i],
+      fill: "none",
+      "stroke-width": i ? 2 : 4,
+      "stroke-dasharray": i ? "none" : "6 4",
+    })
+    line.append(svg("title", {}, `Fallback ${delayLabel(delay)}`))
+    cdf.append(line)
+  })
+}
+
 export function drawComparison(container, results) {
   container.replaceChildren()
   const pairs = results
     .filter(
       (r) =>
         r.scenario === baseline.scenario &&
+        (r.limitMs ?? 600000) === 600000 &&
         r.revision === baseline.revision &&
         r.startingCharisma === baseline.startingCharisma &&
         bySeed.has(r.seed)
