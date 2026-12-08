@@ -1,0 +1,44 @@
+[
+  {
+    "scenario": "normal-v1",
+    "seed": 1,
+    "labDiscoveredMs": 46090,
+    "elapsedMs": 90583
+  },
+  {
+    "scenario": "normal-v1",
+    "seed": 2,
+    "labDiscoveredMs": 50190,
+    "elapsedMs": 131073
+  },
+  {
+    "scenario": "normal-v1",
+    "seed": 3,
+    "labDiscoveredMs": 40360,
+    "elapsedMs": 77113
+  },
+  {
+    "scenario": "normal-v2",
+    "revision": "1da7316ffd9d",
+    "startingCharisma": 500,
+    "seed": 1,
+    "labDiscoveredMs": 48410,
+    "elapsedMs": 137820
+  },
+  {
+    "scenario": "normal-v2",
+    "revision": "1da7316ffd9d",
+    "startingCharisma": 500,
+    "seed": 2,
+    "labDiscoveredMs": 24290,
+    "elapsedMs": 90590
+  },
+  {
+    "scenario": "normal-v2",
+    "revision": "1da7316ffd9d",
+    "startingCharisma": 500,
+    "seed": 3,
+    "labDiscoveredMs": 30810,
+    "elapsedMs": 123500
+  }
+]

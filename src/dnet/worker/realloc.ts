@@ -2,7 +2,7 @@ import { NS } from "@ns"
 import { STASIS_RAM_GB, WORKER_SCRIPT } from "./constants.js"
 import type { WorkerDnetApi } from "./dnetApi.js"
 
-/** 1 = worker RAM, 2 = worker + stasis RAM, 3 = one opportunistic blocked-RAM clear step. */
+/** 1 = worker RAM, 2 = additional stasis RAM, 3 = one opportunistic clear step. */
 export type ReallocPriority = 1 | 2 | 3
 
 export interface HostRamSnapshot {
@@ -17,9 +17,8 @@ function scriptRam(ns: NS, script: string, host: string): number {
 }
 
 function ramTargetGb(ns: NS, host: string, priority: ReallocPriority): number {
-  const workerRam = scriptRam(ns, WORKER_SCRIPT, host)
-  if (priority === 1) return workerRam
-  if (priority === 2) return workerRam + STASIS_RAM_GB
+  if (priority === 1) return scriptRam(ns, WORKER_SCRIPT, host)
+  if (priority === 2) return STASIS_RAM_GB
   return 0
 }
 
@@ -55,7 +54,8 @@ export async function runReallocUntil(
   ns: NS,
   dnet: WorkerDnetApi,
   host: string,
-  priority: ReallocPriority
+  priority: ReallocPriority,
+  beforeStep?: () => void
 ): Promise<HostRamSnapshot> {
   if (!dnet.memoryReallocation) return measureHostRam(ns, dnet, host)
 
@@ -64,7 +64,9 @@ export async function runReallocUntil(
     const { blockedRam } = measureHostRam(ns, dnet, host)
     if (blockedRam <= 0) break
     try {
-      await dnet.memoryReallocation(host)
+      beforeStep?.()
+      const result = await dnet.memoryReallocation(host)
+      if (!result.success || measureHostRam(ns, dnet, host).blockedRam >= blockedRam) break
     } catch {
       break
     }

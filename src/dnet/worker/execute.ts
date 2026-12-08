@@ -19,7 +19,7 @@ import {
 import { parseLabradarGoal } from "../solvers/labyrinth/parseGoal.js"
 import { WORKER_SCRIPT } from "./constants.js"
 import { copyWorkerFiles } from "./deploy.js"
-import { measureHostRam, priorityMet, runReallocOnce } from "./realloc.js"
+import { measureHostRam, priorityMet, runReallocOnce, runReallocUntil } from "./realloc.js"
 
 function normalizeFeedback(data: unknown): string | undefined {
   if (typeof data === "string") return data
@@ -86,6 +86,7 @@ export async function runAuthCommand(ns: NS, dnet: WorkerDnetApi, cmd: AuthComma
       replyPort,
       JSON.stringify({
         type: "deadline",
+        commandId: cmd.commandId,
         workerHost,
         commandType: "auth",
         deadlineAt,
@@ -98,6 +99,7 @@ export async function runAuthCommand(ns: NS, dnet: WorkerDnetApi, cmd: AuthComma
       replyPort,
       JSON.stringify({
         type: "authResult",
+        commandId: cmd.commandId,
         target: cmd.target,
         solverId: cmd.solverId,
         workerHost,
@@ -207,6 +209,7 @@ export async function runLabreportCommand(
       replyPort,
       JSON.stringify({
         type: "labreportResult",
+        commandId: cmd.commandId,
         target: cmd.target,
         solverId: cmd.solverId,
         workerHost,
@@ -227,6 +230,7 @@ export async function runLabreportCommand(
       replyPort,
       JSON.stringify({
         type: "labreportResult",
+        commandId: cmd.commandId,
         target: cmd.target,
         solverId: cmd.solverId,
         workerHost,
@@ -252,6 +256,7 @@ export async function runLabreportCommand(
       replyPort,
       JSON.stringify({
         type: "deadline",
+        commandId: cmd.commandId,
         workerHost,
         commandType: "labreport",
         deadlineAt: Date.now() + estimateLabreportMs(ns, details),
@@ -301,6 +306,7 @@ export async function runLabradarCommand(
       replyPort,
       JSON.stringify({
         type: "labradarResult",
+        commandId: cmd.commandId,
         target: cmd.target,
         solverId: cmd.solverId,
         workerHost,
@@ -326,6 +332,7 @@ export async function runLabradarCommand(
       replyPort,
       JSON.stringify({
         type: "deadline",
+        commandId: cmd.commandId,
         workerHost,
         commandType: "labradar",
         deadlineAt: Date.now() + estimateLabradarMs(ns, details),
@@ -359,6 +366,7 @@ export async function runHeartbleedCommand(
       replyPort,
       JSON.stringify({
         type: "heartbleedResult",
+        commandId: cmd.commandId,
         target: cmd.target,
         solverId: cmd.solverId,
         logEntries,
@@ -377,6 +385,7 @@ export async function runHeartbleedCommand(
       replyPort,
       JSON.stringify({
         type: "deadline",
+        commandId: cmd.commandId,
         workerHost,
         commandType: "heartbleed",
         deadlineAt: Date.now() + estimateHeartbleedMs(ns, details),
@@ -406,6 +415,7 @@ export async function runReallocCommand(
       replyPort,
       JSON.stringify({
         type: "deadline",
+        commandId: cmd.commandId,
         workerHost,
         commandType: "realloc",
         deadlineAt: Date.now() + estimateReallocMs(ns),
@@ -418,6 +428,7 @@ export async function runReallocCommand(
       replyPort,
       JSON.stringify({
         type: "reallocResult",
+        commandId: cmd.commandId,
         workerHost,
         host,
         priority: cmd.priority,
@@ -445,28 +456,8 @@ export async function runReallocCommand(
     return
   }
 
-  while (true) {
-    if (priorityMet(ns, dnet, host, cmd.priority)) {
-      const ram = measureHostRam(ns, dnet, host)
-      writeResult(ram.freeRam, ram.blockedRam)
-      return
-    }
-    const { blockedRam } = measureHostRam(ns, dnet, host)
-    if (blockedRam <= 0) {
-      const ram = measureHostRam(ns, dnet, host)
-      writeResult(ram.freeRam, ram.blockedRam)
-      return
-    }
-
-    writeDeadline()
-    try {
-      await dnet.memoryReallocation(host)
-    } catch {
-      const ram = measureHostRam(ns, dnet, host)
-      writeResult(ram.freeRam, ram.blockedRam)
-      return
-    }
-  }
+  const ram = await runReallocUntil(ns, dnet, host, cmd.priority, writeDeadline)
+  writeResult(ram.freeRam, ram.blockedRam)
 }
 
 export async function runMigrateCommand(
@@ -483,6 +474,7 @@ export async function runMigrateCommand(
       replyPort,
       JSON.stringify({
         type: "deadline",
+        commandId: cmd.commandId,
         workerHost,
         commandType: "migrate",
         deadlineAt: Date.now() + estimateMigrateMs(ns),
@@ -495,6 +487,7 @@ export async function runMigrateCommand(
       replyPort,
       JSON.stringify({
         type: "migrateResult",
+        commandId: cmd.commandId,
         workerHost,
         target,
         success,
@@ -595,6 +588,7 @@ export async function runSpawnCommand(
     replyPort,
     JSON.stringify({
       type: "spawnResult",
+      commandId: cmd.commandId,
       workerHost,
       target: cmd.target,
       success,
@@ -681,6 +675,7 @@ export async function runRestoreSessionCommand(
       replyPort,
       JSON.stringify({
         type: "restoreSessionResult",
+        commandId: cmd.commandId,
         workerHost,
         target: cmd.target,
         success,
@@ -729,7 +724,7 @@ export async function ensureTargetAuth(
   }
 }
 
-export async function runProbe(ns: NS, dnet: WorkerDnetApi, replyPort: number): Promise<void> {
+export async function runProbe(ns: NS, dnet: WorkerDnetApi, replyPort: number, commandId: number): Promise<void> {
   const workerHost = ns.getHostname()
   let neighbors: string[] = []
   try {
@@ -752,6 +747,7 @@ export async function runProbe(ns: NS, dnet: WorkerDnetApi, replyPort: number): 
     replyPort,
     JSON.stringify({
       type: "probeResult",
+      commandId,
       workerHost,
       neighbors,
       neighborStatus,

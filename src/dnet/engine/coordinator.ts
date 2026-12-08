@@ -27,10 +27,11 @@ import {
   markTargetAuthed,
   markTargetSessionLost,
   syncAllTargetAuthState,
+  targetModelChanged,
 } from "./targetState.js"
 import { dispatchSessionRestore, enqueueSelfSessionRestoreFromProbe, SessionRestoreQueue } from "./sessionRestore.js"
 import { AttemptLog } from "../history/attemptLog.js"
-import { DeadlineArchive } from "../history/deadlineArchive.js"
+import { DeadlineArchive, type DeadlineObserver } from "../history/deadlineArchive.js"
 import { MasterActionLog } from "../history/masterActionLog.js"
 import { SessionArchive } from "../history/sessionArchive.js"
 import { PortPool, WorkerPool, type ManagedWorker } from "../pool/workers.js"
@@ -72,7 +73,12 @@ import { copyWorkerFiles, describeWorkerExecFailure } from "../worker/deploy.js"
 import { ensureMutationWatcher, MutationSync } from "./mutationSync.js"
 import { bootstrapStasisLinkedWorkers } from "./stasisBootstrap.js"
 import { dispatchLabyrinthStasis } from "./labyrinthStasis.js"
-import { dispatchIdleMaintenance, IdleMaintenanceGate } from "./idleMaintenance.js"
+import {
+  dispatchIdleMaintenance,
+  IdleMaintenanceGate,
+  pickMigrateTarget,
+  pickFocusedMigration,
+} from "./idleMaintenance.js"
 import { handleStaleTopologyFailure } from "./topologyFailure.js"
 import { dispatchLabyrinth, snapshotLabyrinths } from "./labyrinthDispatch.js"
 import {
@@ -159,8 +165,13 @@ interface SpawnPlan {
 }
 
 export interface CoordinatorOptions {
+  fallbackDelayMs?: number
+  fallbackTargetRule?: "depth" | "focus" | "team"
+  mazeFirstWhenLinked?: boolean
   onProgress: ProgressHandler
   onError?: (message: string) => void | Promise<void>
+  solverBridge?: SolverBridge
+  onDeadlineEvent?: DeadlineObserver
 }
 
 export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promise<void> {
@@ -172,11 +183,16 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
 
   const sessionId = Date.now()
   const sessionArchive = new SessionArchive()
-  const deadlineArchive = new DeadlineArchive()
+  const deadlineArchive = new DeadlineArchive(options.onDeadlineEvent)
   const attemptLog = new AttemptLog((r) => sessionArchive.recordAttempt(r))
   const masterLog = new MasterActionLog()
   const portPool = new PortPool()
   const workerPool = new WorkerPool()
+  const fallbackAssignments = new Map<ManagedWorker, { id: number; target: string }>()
+  const migrationContributions =
+    options.fallbackTargetRule && options.fallbackTargetRule !== "depth" && options.fallbackDelayMs != null
+      ? new Map<string, number>()
+      : undefined
   const targets = new Map<string, AuthTarget>()
   const passwords = new Map<string, string>()
   const pendingSpawns = new Set<string>()
@@ -185,7 +201,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
   const urgentProbeHosts = new Set<string>()
   const idleMaintenanceGate = new IdleMaintenanceGate()
   const sessionRestoreQueue = new SessionRestoreQueue()
-  const solverBridge = createSolverBridge(ns)
+  const solverBridge = options.solverBridge ?? createSolverBridge(ns)
   const registryStore = new RegistryStore(loadDarknetRegistry(ns))
   registryStore.pruneInvalidHosts(dnet)
   const registry = registryStore.data
@@ -201,7 +217,8 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
   await killAllWorkers(ns, dnet, registry)
   clearDnetGlobalPorts(ns)
   ensureMutationWatcher(ns)
-  ns.port.write(CONTROL_PORT, JSON.stringify({ sessionId, lorePort: LORE_PORT }))
+  const control = JSON.stringify({ sessionId, lorePort: LORE_PORT })
+  ns.port.write(CONTROL_PORT, control)
   masterLog.append("startup", "ports cleared, mutation watcher started")
 
   syncRegistryPasswords(dnet, registry, passwords, targets, tryConnect)
@@ -244,9 +261,10 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
     const loopAt = Date.now()
     const mutationPort = mutationSync.peekPort(ns)
 
-    ns.port.write(CONTROL_PORT, JSON.stringify({ sessionId, lorePort: LORE_PORT }))
+    ns.port.write(CONTROL_PORT, control)
 
     const dispatchCtx: WorkerDispatchCtx = {
+      migrationContributions,
       workerPool,
       portPool,
       pendingSpawns,
@@ -281,22 +299,8 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
     )
     pollLorePort(ns, LORE_PORT, loreStore, DARKNET_LORE_FILE)
     syncRegistryPasswords(dnet, registry, passwords, targets, tryConnect)
-    syncAllTargetAuthState(targets, dnet, passwords, sessionArchive)
-    checkCommandDeadlines(
-      workerPool,
-      targets,
-      spawnPlans,
-      pendingSpawns,
-      portPool,
-      ns,
-      masterLog,
-      dnet,
-      passwords,
-      sessionArchive,
-      idleMaintenanceGate,
-      deadlineArchive,
-      sessionRestoreQueue
-    )
+    syncAllTargetAuthState(targets, dnet, passwords, sessionArchive, (host) => registryStore.clearPassword(host))
+    checkCommandDeadlines(workerPool, masterLog, deadlineArchive)
     pruneWorkers(ns, masterLog, dispatchCtx)
     mutationSync.tick(ns, workerPool, targets, (ts) => {
       masterLog.append("sync", `mutation ${ts} (background probes)`)
@@ -304,6 +308,25 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
 
     await processQueuedTargets(targets, attemptLog, sessionArchive, dnet, passwords, solverBridge)
     scheduleRetries(targets, attemptLog)
+    const dispatchMaze = (stasisLinked: ReadonlySet<string>) =>
+      dispatchLabyrinth({
+        ns,
+        dnet,
+        workerPool,
+        targets,
+        attemptLog,
+        cloneState,
+        stasisLinked,
+        sendCommand: (wi, payload) => sendCommand(ns, wi, payload, masterLog, dispatchCtx),
+      })
+    const links = options.mazeFirstWhenLinked ? stasisLinkedHosts(dnet) : undefined
+    // Churn cannot move the linked approach. Use that window for the maze before assigning unrelated work.
+    const pinnedMaze =
+      links &&
+      [...links].some((host) =>
+        workerPool.workers.get(host)?.neighbors.some((n) => targets.get(n)?.modelId === LABYRINTH_MODEL)
+      )
+    if (pinnedMaze) dispatchMaze(links)
     // Dispatch priority: ... -> labyrinth -> idle probe sweep -> migrate -> P3
     dispatchUrgentProbes(ns, workerPool, urgentProbeHosts, masterLog, dispatchCtx)
     dispatchBackgroundProbes(ns, workerPool, mutationSync, urgentProbeHosts, masterLog, dispatchCtx)
@@ -361,16 +384,7 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
       dispatchCtx
     )
     dispatchP2Reallocs(ns, dnet, workerPool, masterLog, dispatchCtx)
-    dispatchLabyrinth({
-      ns,
-      dnet,
-      workerPool,
-      targets,
-      attemptLog,
-      cloneState,
-      stasisLinked: stasisLinkedHosts(dnet),
-      sendCommand: (wi, payload) => sendCommand(ns, wi, payload, masterLog, dispatchCtx),
-    })
+    if (!pinnedMaze) dispatchMaze(links ?? stasisLinkedHosts(dnet))
     const idleCtx = {
       ns,
       dnet,
@@ -388,6 +402,38 @@ export async function runCoordinator(ns: NS, options: CoordinatorOptions): Promi
       mutationSync
     )
     dispatchP3Reallocs(ns, dnet, workerPool, masterLog, dispatchCtx)
+    if (options.fallbackDelayMs != null)
+      for (const [worker, assignment] of fallbackAssignments) {
+        if (workerPool.workers.get(worker.host) !== worker || worker.commandId !== assignment.id)
+          fallbackAssignments.delete(worker)
+      }
+    if (
+      options.fallbackDelayMs != null &&
+      typeof dnet.induceServerMigration === "function" &&
+      fallbackAssignments.size < (options.fallbackTargetRule === "team" ? 3 : 1)
+    ) {
+      const now = Date.now()
+      const candidates = workerPool
+        .idleWorkers()
+        .filter(
+          (wi) =>
+            wi.depth != null &&
+            wi.probeOnlySince != null &&
+            now - wi.probeOnlySince >= options.fallbackDelayMs! &&
+            !mutationSync.workerNeedsProbe(wi, ns)
+        )
+      candidates.sort((a, b) => b.depth! - a.depth! || a.host.localeCompare(b.host))
+      const activeTarget = fallbackAssignments.values().next().value?.target
+      const focused =
+        migrationContributions && pickFocusedMigration(dnet, candidates, migrationContributions, activeTarget)
+      for (const wi of migrationContributions ? (focused ? [focused.worker] : []) : candidates) {
+        const target = focused?.target ?? pickMigrateTarget(dnet, wi.neighbors, wi.depth)
+        if (target && sendCommand(ns, wi, { type: "migrate", target, fallback: true }, masterLog, dispatchCtx)) {
+          fallbackAssignments.set(wi, { id: wi.commandId!, target })
+          break
+        }
+      }
+    }
 
     await options.onProgress(
       buildSnapshot(
@@ -577,15 +623,26 @@ async function drainReplies(
         applyWorkerFileMessage(ns, raw, fileIntelCtx)
         continue
       }
+      if (msg.type !== "available" && msg.type !== "ready") {
+        if (wi.commandId === undefined || JSON.parse(String(raw)).commandId !== wi.commandId) continue
+        if (msg.type !== "deadline") {
+          wi.commandId = undefined
+          wi.commandDeadlineAt = 0
+        }
+      }
       wi.lastActivityAt = Date.now()
       wi.lastReply = msg.type
 
       switch (msg.type) {
         case "ready":
+          if (msg.workerHost !== wi.host || (wi.pid > 0 && wi.pid !== msg.pid)) break
           wi.pid = msg.pid
+          break
+        case "available":
+          if (msg.workerHost !== wi.host || msg.pid !== wi.pid || wi.commandId !== undefined) break
           wi.idle = true
-          wi.commandDeadlineAt = 0
-          sendCommand(ns, wi, { type: "probe" }, masterLog, dispatchCtx)
+          wi.probeOnlySince ??= Date.now()
+          if (wi.lastCommand === null) sendCommand(ns, wi, { type: "probe" }, masterLog, dispatchCtx)
           break
         case "deadline":
           wi.idle = false
@@ -594,8 +651,6 @@ async function drainReplies(
           break
         case "probeResult":
           completeTrackedCommand(dispatchCtx, msg.workerHost)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           wi.neighbors = msg.neighbors
           wi.freeRam = msg.freeRam
           wi.blockedRam = msg.blockedRam
@@ -630,8 +685,6 @@ async function drainReplies(
           break
         case "spawnResult":
           completeTrackedCommand(dispatchCtx, msg.workerHost)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           pendingSpawns.delete(msg.target)
           spawnPlans.delete(msg.target)
           if (!msg.success) {
@@ -676,8 +729,6 @@ async function drainReplies(
           break
         case "authResult":
           completeTrackedCommand(dispatchCtx, msg.workerHost)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           await onAuthResult(
             msg,
             targets,
@@ -694,14 +745,10 @@ async function drainReplies(
           break
         case "heartbleedResult":
           completeTrackedCommand(dispatchCtx, wi.host)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           await onHeartbleedResult(msg, targets, attemptLog, dnet, solverBridge)
           break
         case "reallocResult":
           completeTrackedCommand(dispatchCtx, wi.host)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           if (msg.host === wi.host) {
             wi.freeRam = msg.freeRam
             wi.blockedRam = msg.blockedRam
@@ -717,9 +764,12 @@ async function drainReplies(
           })
           break
         case "migrateResult":
+          if (msg.success && dispatchCtx.migrationContributions)
+            dispatchCtx.migrationContributions.set(
+              msg.target,
+              (dispatchCtx.migrationContributions.get(msg.target) ?? 0) + 1
+            )
           completeTrackedCommand(dispatchCtx, msg.workerHost)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           attemptLog.append({
             host: msg.target || wi.host,
             session: 0,
@@ -744,8 +794,6 @@ async function drainReplies(
           break
         case "stasisResult":
           completeTrackedCommand(dispatchCtx, msg.workerHost)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           attemptLog.append({
             host: msg.workerHost,
             session: 0,
@@ -760,20 +808,14 @@ async function drainReplies(
           break
         case "labreportResult":
           completeTrackedCommand(dispatchCtx, msg.workerHost)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           onLabreportResult(msg, targets, attemptLog)
           break
         case "labradarResult":
           completeTrackedCommand(dispatchCtx, msg.workerHost)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           onLabradarResult(msg, targets, attemptLog)
           break
         case "restoreSessionResult":
           completeTrackedCommand(dispatchCtx, msg.workerHost)
-          wi.idle = true
-          wi.commandDeadlineAt = 0
           dispatchCtx.sessionRestoreQueue.clearInFlight(msg.workerHost, msg.target)
           attemptLog.append({
             host: msg.target,
@@ -1140,16 +1182,6 @@ function onLabradarResult(
   target.status = "active"
 }
 
-function clearWorkerLabyrinthPending(targets: Map<string, AuthTarget>, workerHost: string): void {
-  for (const target of targets.values()) {
-    if (target.modelId !== LABYRINTH_MODEL) continue
-    if (target.solverState == null || typeof target.solverState !== "object") continue
-    const lab = target.solverState as LabyrinthState
-    if (lab.type !== "labyrinth") continue
-    clearLabyrinthPending(lab, workerHost)
-  }
-}
-
 async function onAuthResult(
   msg: Extract<WorkerResponse, { type: "authResult" }>,
   targets: Map<string, AuthTarget>,
@@ -1166,6 +1198,8 @@ async function onAuthResult(
   const target = targets.get(msg.target)
   if (!target) return
 
+  const details = getServerDetails(dnet, target.host)
+  if (targetModelChanged(target, details)) return
   const lab =
     target.modelId === LABYRINTH_MODEL && target.solverState != null && typeof target.solverState === "object"
       ? (target.solverState as LabyrinthState)
@@ -1263,8 +1297,7 @@ async function onAuthResult(
     return
   }
 
-  const details = getServerDetails(dnet, target.host)
-  const solver = lookupSolverForTarget(target, details)
+  const solver = lookupSolverForTarget(target, details?.isOnline ? details : null)
   if (!solver || target.solverState == null) {
     if (details == null || details.isOnline === false) {
       target.status = "offline"
@@ -1301,7 +1334,7 @@ async function onAuthResult(
     })
     return
   }
-  const workerKey = solverWorkerKeyForTarget(target, details)
+  const workerKey = solverWorkerKeyForTarget(target, details?.isOnline ? details : null)
   try {
     if (solverBridge.usesWorkerSolver(workerKey)) {
       target.solverState = await solverBridge.applyResult(
@@ -1373,7 +1406,8 @@ async function onHeartbleedResult(
   })
 
   const details = getServerDetails(dnet, target.host)
-  const solver = details ? lookupSolver(details) : null
+  if (!details?.isOnline || targetModelChanged(target, details)) return
+  const solver = lookupSolver(details)
   const workerKey = solverWorkerKeyForTarget(target, details)
   if (solver?.applyHeartbleed && target.solverState != null) {
     try {
@@ -1629,6 +1663,8 @@ async function dispatchGuesses(
     }
 
     if (details.modelId === LABYRINTH_MODEL) continue
+
+    if (targetModelChanged(target, details)) continue
 
     const solver = lookupSolver(details)
     if (!solver || target.solverState == null) continue
@@ -1887,6 +1923,7 @@ function commandTarget(payload: WorkerCommandPayload): string | undefined {
     case "labradar":
     case "spawn":
     case "migrate":
+    case "restoreSession":
       return payload.target
     case "realloc":
       return payload.host
@@ -1929,6 +1966,7 @@ function commandDetail(host: string, payload: WorkerCommandPayload): string {
 }
 
 interface WorkerDispatchCtx {
+  migrationContributions?: Map<string, number>
   workerPool: WorkerPool
   portPool: PortPool
   pendingSpawns: Set<string>
@@ -2034,6 +2072,7 @@ function sendCommand(
 
   const now = Date.now()
   wi.lastCommand = formatCommand(payload)
+  if (payload.type !== "probe") wi.probeOnlySince = undefined
   wi.idle = false
 
   if (usesWorkerDeadlines(payload)) {
@@ -2044,7 +2083,8 @@ function sendCommand(
     wi.commandDeadlineAt = now + WORKER_TIMEOUT_MS
   }
 
-  ns.port.write(wi.commandPort, JSON.stringify(payload))
+  wi.commandId = ctx.workerPool.nextCommandId()
+  ns.port.write(wi.commandPort, JSON.stringify({ ...payload, commandId: wi.commandId }))
   masterLog.append(payload.type, commandDetail(wi.host, payload))
   ctx.deadlineArchive.begin(
     wi.host,
@@ -2183,97 +2223,34 @@ function isTransientAuthFailure(msg: { message?: string; code?: number }): boole
   return text.includes("Service Unavail")
 }
 
-function failWorkerCommand(
-  wi: ManagedWorker,
-  targets: Map<string, AuthTarget>,
-  spawnPlans: Map<string, SpawnPlan>,
-  pendingSpawns: Set<string>,
-  workerPool: WorkerPool,
-  portPool: PortPool,
-  ns: NS,
-  masterLog: MasterActionLog,
-  dnet: DnetApi,
-  passwords: Map<string, string>,
-  sessionArchive: SessionArchive,
-  idleMaintenanceGate?: IdleMaintenanceGate,
-  deadlineArchive?: DeadlineArchive,
-  sessionRestoreQueue?: SessionRestoreQueue
-): void {
+function onOverdueCommand(wi: ManagedWorker, masterLog: MasterActionLog, deadlineArchive: DeadlineArchive): void {
   if (isLongRunningWorkerCommand(wi)) {
     const extendedAt = Date.now()
     const newDeadlineAt = extendedAt + WORKER_TIMEOUT_MS
     masterLog.append("timeout_extend", `${wi.host} command ${wi.lastCommand ?? "?"} (still running)`)
     wi.commandDeadlineAt = newDeadlineAt
-    deadlineArchive?.onTimeoutExtend(wi.host, extendedAt, newDeadlineAt)
+    deadlineArchive.onTimeoutExtend(wi.host, extendedAt, newDeadlineAt)
     return
   }
 
   const failedAt = Date.now()
-  wi.idle = true
+  // Keep ownership until the matching result or worker loss. An overdue timer isn't a work request.
   wi.commandDeadlineAt = 0
-  clearWorkerLabyrinthPending(targets, wi.host)
-  masterLog.append("timeout", `${wi.host} command ${wi.lastCommand ?? "?"}`)
-  deadlineArchive?.onTimedOut(wi.host, failedAt, masterLog.all)
-  if (wi.lastCommand === "probe") {
-    idleMaintenanceGate?.markProbed(wi.host)
-  }
-  if (wi.lastCommand?.startsWith("restoreSession:") && sessionRestoreQueue) {
-    sessionRestoreQueue.clearInFlight(wi.host, wi.lastCommand.slice("restoreSession:".length))
-  }
-  for (const t of targets.values()) {
-    if (t.workerHost !== wi.host) continue
-    t.workerHost = null
-    t.pendingGuess = null
-    t.pendingDetail = null
-    if (isTargetAuthed(t, dnet, passwords)) {
-      markTargetAuthed(t, dnet, { passwords, sessionArchive })
-    } else {
-      t.status = "active"
-    }
-  }
-  for (const [targetHost, plan] of spawnPlans) {
-    if (plan.parentHost === wi.host) {
-      abortSpawnPlan(targetHost, spawnPlans, pendingSpawns, workerPool, portPool, ns)
-    }
-  }
+  masterLog.append("timeout", `${wi.host} overdue ${wi.lastCommand}; awaiting worker`)
+  deadlineArchive.onTimedOut(wi.host, failedAt, masterLog.all)
 }
 
 function checkCommandDeadlines(
   workerPool: WorkerPool,
-  targets: Map<string, AuthTarget>,
-  spawnPlans: Map<string, SpawnPlan>,
-  pendingSpawns: Set<string>,
-  portPool: PortPool,
-  ns: NS,
   masterLog: MasterActionLog,
-  dnet: DnetApi,
-  passwords: Map<string, string>,
-  sessionArchive: SessionArchive,
-  idleMaintenanceGate: IdleMaintenanceGate,
-  deadlineArchive: DeadlineArchive,
-  sessionRestoreQueue: SessionRestoreQueue
+  deadlineArchive: DeadlineArchive
 ): void {
   const now = Date.now()
   for (const wi of workerPool.workers.values()) {
     if (wi.idle) continue
     if (wi.commandDeadlineAt <= 0) continue
     if (now <= wi.commandDeadlineAt + DEADLINE_GRACE_MS) continue
-    failWorkerCommand(
-      wi,
-      targets,
-      spawnPlans,
-      pendingSpawns,
-      workerPool,
-      portPool,
-      ns,
-      masterLog,
-      dnet,
-      passwords,
-      sessionArchive,
-      idleMaintenanceGate,
-      deadlineArchive,
-      sessionRestoreQueue
-    )
+    onOverdueCommand(wi, masterLog, deadlineArchive)
   }
 }
 

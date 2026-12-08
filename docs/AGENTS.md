@@ -233,6 +233,7 @@ one command that serves them all** — it starts the Vite dev server (`http://lo
 | ---------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Stock trader benchmark | `bench/stock/stockTraderViz.html`             | imports `stockBenchCore.ts`, module workers                                                                               |
 | Darknet solver benches | `bench/koth/kingOfTheHillViz.html`            | two tabs: KingOfTheHill profiles (`kingOfTheHillCore.ts`) and All solvers (`bench/dnet/allSolversTab.ts`); module workers |
+| Darknet exploration baseline | `bench/dnet/crawl.html` | seeded cold start through the first labyrinth exit; real coordinator and workers, virtual clock |
 | Batch simulator        | `bench/batch/batchSimViz.html`                | imports `batchSimCore.ts`, module workers, A/B of both batch shapes x both thread placements                              |
 | IPvGO engine bench     | `ipvgo-engine/web/bench.html` (also `/bench`) | `/api` + `/health` proxied to the backend it starts                                                                       |
 
@@ -430,6 +431,86 @@ Gene ranges are part of the contract: loading a JSON clamps every value to its `
 The game itself runs `src/dnet/solvers/solverWorker.js`, a gitignored bundle that `pnpm run dev` builds at start-up (`pnpm run bundle:solver-worker` rebuilds it alone), so a solver edit reaches the game only after one of those.
 
 #### Darknet solver benchmark
+
+**Command deadline extensions.** The GUI counts coordinator-granted `timeout_extend` events, not worker estimates. Repeated grants increment the event count but remain one command. Time after the first grant ends when the coordinator completes, abandons, replaces or times out the command, or is clipped at the observation cutoff. Concurrent waits add worker-seconds; they are not necessarily lost crawl time. Hard command timeouts are counted separately from solver exhaustion and whole-run timeouts.
+
+**Worker synchronization.** Both the game and benchmark consume one explicit worker request per assignment. Replies and deadline estimates must match the outstanding command ID. Neither a result nor an overdue timer grants permission to dispatch. A live overdue worker retains its assignment until a matching result or worker loss; there is no automatic restart of a hung live worker.
+
+**Post-P3 migration experiment.** The delay sweep runs the same seeds with the extra fallback off and at 0–6 simulated seconds. Neither production nor the quick benchmark enables it by default. Extra migrations run after all ordinary assignments including P3. Eligible workers have requested work and do not need a fresh probe. The timer starts on availability, survives probes, and resets on any other assignment, including migration. Ordinary migrations are unchanged. Compare three opt-in rules:
+
+- `depth`: deepest eligible worker, shallowest movable shallower neighbor; one extra assignment at a time.
+- `focus`: one extra assignment, preferring the reachable, non-stationary, non-stasis-linked target with the most previously successful contributions, then the deepest target. The count is a per-run hostname heuristic, not the game's exact charge.
+- `team`: same target selection, but up to three extra workers may contribute concurrently to the same target. This cap is a scheduler choice, not a game rule.
+
+The sweep distinguishes extra commands sent, successful charge contributions, and actual target position changes during a successful contribution. Ambient moves during the six-second wait do not count. In the first 25-seed sweep all 200 crawls solved; no extra contribution directly moved a target at any delay. Paired exit times can still change because workers are busy and successful contributions award charisma XP.
+
+**Idle neighbors during ordinary puzzles.** The GUI groups non-labyrinth auth commands by the target's model at command read. Overlap is measured only while the same target still exists and at least one other neighboring worker is blocked on its command port. Multiple neighbors count once; simultaneous commands accrue time separately. The metric includes waiting for puzzle feedback, not just the game's authentication delay. It measures worker availability, not independent guesses, spare capacity guaranteed to remain available, or recoverable crawl time.
+
+Stale reads and replies count actual port operations associated with an assignment the coordinator no longer tracks, whether or not a reply is subsequently rejected. They are not just commands with a recorded timeout. Availability delay measures command-port wait to dispatch, for waits followed by a dispatch; already-queued work and waits still open at exit are not observations. Compare solve counts before timings and use the same seeds across policies.
+
+Retired synchronization experiment, seeds 1–100, charisma 500, `normal-v2`, game `1da7316ffd9d` (100 solves per arm):
+
+| Arm | Mean exit (s) | Median (s) | p95 (s) | Hard command timeouts | Stale reads / results | Faster / slower / tied vs control |
+|---|---:|---:|---:|---:|---:|---:|
+| Control | 163.926 | 149.975 | 263.210 | 922 | 3994 / 5972 | 0 / 0 / 100 |
+| Ready before P3 | 163.900 | 142.965 | 346.300 | 6 | 4147 / 5162 | 51 / 36 / 13 |
+| Command IDs | 164.866 | 148.725 | 267.790 | 920 | 1786 / 3168 | 22 / 45 / 33 |
+| Worker requests + IDs | 159.014 | 144.190 | 302.450 | 0 | 0 / 0 | 56 / 36 / 8 |
+
+The 500-seed holdout (101–600) confirmed the promotion: pull solved every seed with zero stale reads, stale results or command timeouts, mean 159.131 s and p95 259.170 s versus the old control's 172.270 s and 278.370 s. Historical journals remain inspectable; the alternative policies are no longer runnable.
+
+**Recorded run timelines.** Browser workers store each finished seed's actual observed journal (gzip in local IndexedDB); selecting a run does not re-simulate it. Filter to `timed_out`, expand the object, then search its command ID to follow its dispatch, port read, replies and coordinator outcome, or use “Show in timeline” for surrounding events. Sequence is the row number; `ms`, `dispatchMs` and `deadlineMs` are relative to simulation start. Raw port payloads retain game timestamps (origin 1,000,000 ms). Process IDs distinguish worker incarnations. The trace includes command-port waits, worker and host loss, initial network positions and sampled position changes after ambient ticks. It is an event history, not a save-state or instruction-level recording. A run ends at first exit, cutoff or error: outstanding work has no inferred outcome. Stopping a batch retains finished journals, not interrupted workers. Storage is local to the browser origin and subject to browser quota/eviction; a storage failure is reported separately from the simulation result.
+
+**Solver exhaustion and retries.** The crawl analysis counts archived authentication sessions whose recorded reason is `solver exhausted` (the solver returned no next guess), once per host/session per run. It shows other failure reasons separately and counts targets still in `retry_wait` at or beyond their deadline at the last coordinator observation. Neither is the ten-minute whole-crawl timeout. Counts stop at labyrinth exit or cutoff and follow the current run selection.
+
+**Where did the time go?** The crawl GUI measures event-to-event virtual intervals, not CPU samples. Inspect all measured runs (including timeouts), the ten slowest solves, or one seed with its per-PID worker breakdown. Elapsed-time rows partition the run once: before first observation of the labyrinth, then maze command in flight, or the observed state of directly adjacent workers when no maze command is running. An available link does not imply a session, sufficient charisma or a legal move. Worker-time rows instead sum concurrent crawl-worker lifetimes from launch to exit, loss or cutoff. Awaiting means a worker actually waited on its command port; startup and other between-command time are counted separately. Commands use read-to-result time; zero-duration commands may have dispatch counts without worker-time. The instrumentation does not issue game actions or change the frozen baseline.
+
+**Browser benchmark.** Start `pnpm run tools` and open the [crawl page](../bench/dnet/crawl.html). **Run benchmark** defaults to seeds 1–25 for quick iteration, running each once. Use 1–100 for a full frozen comparison and larger fresh cohorts for promotion decisions. It uses one Web Worker per browser-reported logical core (or fewer if there are fewer seeds), reusing each worker for one seed at a time. Compare solve counts first: mean, median and p95 are simulated times for solved seeds only. **Download results** exports per-seed timings, action counts, worker-ms and any errors in seed order, including finished seeds if you stop early. Use **Replay first seed** to inspect an individual crawl.
+
+The graphs compare completed seeds to the [pull-v1 frozen batch](../bench/dnet/crawlBatchBaseline.json): 100/100 solved, mean 159.014 s, median 144.190 s, p95 302.450 s. The exit curve counts **all matched seeds**, including failures. The per-seed timing deltas and mean RAM-clearing worker-seconds use **only seeds solved by both versions**. A negative timing delta means faster; newly solved or lost seeds are counted separately. A different game revision, charisma or scenario is not a comparable run.
+
+**End-to-end crawl.** `node bench/dnet/crawlCli.mjs 1 600000 750 0 cruel team` runs seed 1 for at most 600000 simulated ms, starting at charisma 750, with zero fallback delay on Cruel using the team rule. Omit trailing arguments for the defaults: 600000 ms, charisma 500 (range 1–5000), `off`, `normal`, `depth`. The [browser simulator](../bench/dnet/crawl.html) runs the same crawl in a disposable worker. Both build from `../bitburner-src` or the checkout specified by `BITBURNER_SRC`; restart the tools server or rebuild after changing game revisions. For frozen comparisons point `BITBURNER_SRC` at `1da7316ffd9d` and hold seed, tier, cutoff and charisma constant. The [reference runs](../bench/dnet/crawlBaseline.json) measure cold start to the **first labyrinth exit**, not discovery. A timeout is unsolved and returns a nonzero CLI exit status. Worker time is additive across concurrent workers.
+
+**Topology presets.** The benchmark installs the tier's progression unlocks before the game generates the network. Normal, Cruel, Merciless, Uber, Eternal, Endless, Final and Bonus have 7, 12, 19, 23, 29, 31, 36 and 36 layers respectively; Final and Bonus have distinct labyrinths. Tier differences include the maze, charisma requirements and direct augmentation checks, not just depth. Starting charisma is the effective skill; the shim does not reconstruct a full player's augmentation multipliers or economy.
+
+**Migration pilot** (`1da7316ffd9d`, seeds 1–5, 600 s cutoff, zero delay when enabled). Each cell is **labyrinths discovered / exits reached / actual induced moves** across five runs. Moves count all successful migrations that changed the target's position, not ambient churn or charge contributions.
+
+| Tier (charisma) | Off | Depth | Focus | Team |
+|---|---|---|---|---|
+| Normal (500) | 5 / 5 / 0 | 5 / 5 / 0 | 5 / 5 / 0 | 5 / 5 / 0 |
+| Cruel (750) | 5 / 3 / 0 | 5 / 4 / 0 | 5 / 3 / 0 | 5 / 3 / 4 |
+| Merciless (1600) | 2 / 0 / 0 | 2 / 0 / 0 | 2 / 0 / 1 | 4 / 0 / 9 |
+
+Three of the four Cruel team moves occurred after labyrinth discovery; all four moved an occupied host deeper but none extended the deepest previously observed layer. On Merciless, ordinary migration finished one of the team's nine moves after fallback charge. The team newly discovered seeds 1 and 5 but discovered seeds 2 and 3 later than control. Normal off reproduced all five frozen exit times. These small paired samples establish that coordinated charge works, not that it improves exits. Filter a journal for `migration.move` to inspect worker presence, timing and position changes.
+
+Extending **only** the two newly discovered Merciless seeds to 1200 s let both rules finish: seed 1 exited at 1113.102 s off versus 1074.002 s team, seed 5 at 939.522 s versus 899.392 s. These were selected based on the 600 s results, not a holdout.
+
+**Use a protected maze approach before assigning other work.** Run `run dnet.js --pinned-maze` in-game, or choose **Maze first once an approach is stasis-linked** in the simulator. The coordinator keeps its normal exploration order until a resident worker on a stasis-linked host reports the labyrinth as a neighbor. While that condition holds, it offers maze work to available adjacent workers first. It doesn't acquire extra links, cancel in-flight commands, change puzzle solvers, or require extra migrations. The default game order and frozen baseline are unchanged.
+
+**Merciless follow-up:** charisma 1600, 1200 simulated seconds, fallback off for both standard and pinned maze priority. Comparing policy changes within identical seeds and game revisions:
+
+| Game revision and cohort | Standard exits | Pinned exits | Mean seconds to exit or cutoff, standard → pinned |
+|---|---:|---:|---:|
+| `1da7316ffd9d`, development 6–17 | 11/12 | 12/12 | 940.32 → 718.25 |
+| `1da7316ffd9d`, fresh confirmation 18–23 | 4/6 | 6/6 | 1023.99 → 944.17 |
+| `e3460572ddd5`, separate check 24–26 | 3/3 | 3/3 | 859.99 → 693.95 |
+
+Discovery times matched within every pair. On the six confirmation seeds, mean wall time with maze neighbors all busy at other tasks fell from 98.767 to 11.540 s. First exits (simulated seconds):
+
+| Seed | Discovery (both) | Standard exit | Pinned exit |
+|---:|---:|---:|---:|
+| 18 | 585.610 | 880.422 | 855.162 |
+| 19 | 840.500 | 1173.002 | 1116.752 |
+| 20 | 746.550 | timeout | 1042.892 |
+| 21 | 481.690 | 867.332 | 818.232 |
+| 22 | 540.990 | 823.192 | 790.432 |
+| 23 | 684.880 | timeout | 1041.522 |
+
+For example, `node bench/dnet/crawlCli.mjs 23 1200000 1600 off merciless depth pinned`; repeat with `standard` for its control. Use **20 minutes** in the GUI to reproduce the cutoff. The one frozen Merciless regression was seed 6 (+12.420 s). Normal seeds 18–20 still solved with either policy (two faster, one tied); Cruel improved from 0/3 to 1/3 at the shorter ten-minute cutoff.
+
+Rejected alternatives: on seeds 6–9, unrestricted team charging induced 19 moves but lost two of four exits; anchoring an idle worker beyond the first air gap with a spare stasis link also lost two. On seeds 6–17 a three-worker team restricted to occupied targets whose nominal move range extended past the furthest observed worker, after a six-second stall and only before discovery, made **zero** moves and solved 11/12 (like control). Turning off ordinary idle migrations entirely solved 10/12. Neither the frontier rule, early anchoring, nor wholesale suppression was retained.
+
+`normal-v2` runs the shipped coordinator, worker and solvers against the game's network generation, 200 ms cycles, server movement/restarts/shutdowns, password models, sessions, packet noise, RAM clearing, stasis and labyrinth. The benchmark supplies a seeded clock and random streams so that replay does not depend on host CPU speed. It models a single BitNode 15 player without augmentations or source files, not a loaded save. The outer Netscript process/file host is adapted, worker/stasis RAM is fixed at 14.10/13.65 GB, and cache rewards, unrelated scripts, manual actions and solver CPU latency are not simulated in full. Historical `normal-v1` results used a synthetic network and must not be compared to v2. Record new references when the workload changes; preserve them when changing only the scheduler.
 
 `pnpm run test:dnet-solvers` (`bench/dnet/`) runs every other password solver in `src/dnet/solvers` against a port of the game's generators and feedback (`ServerGenerator.ts`, `checkPassword` in `authentication.ts`, `capturePackets`), seeded, and prints mean / worst guesses per model and difficulty; unsolved servers are listed with a password to reproduce and make the run exit non-zero. `--count`, `--difficulties 10,30,60`, `--models "PHP 5.4,NIL"` narrow it. `--loss 0.2` makes 20% of the guesses time out before they reach the server, which every solver has to survive. KingOfTheHill has its own bench above, the labyrinth its own below. DeepGreen and RateMyPix.Auth take seconds per solve at high difficulty, so give those a small `--count`.
 

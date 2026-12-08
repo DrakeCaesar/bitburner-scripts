@@ -29,7 +29,7 @@ function refreshSessionId(ns: NS, sessionId: number): number {
   return sessionId
 }
 
-async function waitForControlConfig(ns: NS, sessionId: number): Promise<{ lorePort: number }> {
+async function waitForControlConfig(ns: NS, sessionId: number): Promise<ControlMessage> {
   while (true) {
     const raw = ns.port.peek(CONTROL_PORT)
     if (raw === "NULL PORT DATA") {
@@ -42,7 +42,7 @@ async function waitForControlConfig(ns: NS, sessionId: number): Promise<{ lorePo
         ns.exit()
       }
       if (typeof msg.lorePort === "number" && msg.lorePort > 0) {
-        return { lorePort: msg.lorePort }
+        return msg
       }
     } catch {
       /* ignore */
@@ -87,6 +87,7 @@ export async function main(ns: NS): Promise<void> {
     await ensureSelfAuth(dnet, hostname, selfPassword)
     await scanLocalServerFiles(ns, dnet, replyPort, lorePort, fileScanState)
 
+    ns.port.write(replyPort, JSON.stringify({ type: "available", workerHost: hostname, pid: ns.pid }))
     const raw = await readCommandPayload(ns, commandPort)
     if (!raw) continue
 
@@ -98,10 +99,11 @@ export async function main(ns: NS): Promise<void> {
     }
 
     if (cmd.type === "exit") break
+    if (!Number.isSafeInteger(cmd.commandId)) throw Error(`Missing or invalid command ID on ${hostname}`)
 
     if (cmd.type === "probe") {
       await ensureSelfAuth(dnet, hostname, selfPassword)
-      await runProbe(ns, dnet, replyPort)
+      await runProbe(ns, dnet, replyPort, cmd.commandId)
     } else if (cmd.type === "auth") {
       await runAuthCommand(ns, dnet, cmd, replyPort)
     } else if (cmd.type === "spawn") {
@@ -116,7 +118,7 @@ export async function main(ns: NS): Promise<void> {
       await runMigrateCommand(ns, dnet, cmd, replyPort)
     } else if (cmd.type === "stasis") {
       await ensureSelfAuth(dnet, hostname, selfPassword)
-      await runStasisCommand(ns, dnet, replyPort)
+      await runStasisCommand(ns, dnet, replyPort, cmd.commandId)
     } else if (cmd.type === "labreport") {
       await runLabreportCommand(ns, dnet, cmd, replyPort)
     } else if (cmd.type === "labradar") {

@@ -34,6 +34,8 @@
     "test:batch": "node build/bundleBatchBench.cjs && node bench/batch/batchSim.mjs",
     "test:batch:bundle": "node build/bundleBatchBench.cjs",
     "test:dnet-solvers": "node build/bundleDnetSolverBench.cjs && node bench/dnet/dnetSolverBench.mjs",
+    "bench:dnet-crawl": "node bench/dnet/crawlCli.mjs",
+    "test:dnet-crawl": "node bench/dnet/crawlCli.mjs --test",
     "test:koth": "node build/bundleKingOfTheHillCore.cjs && node bench/koth/kingOfTheHillSim.mjs",
     "test:koth:bench": "node build/bundleKingOfTheHillCore.cjs && node build/bundleKingOfTheHillBench.cjs && node bench/koth/kingOfTheHillBench.mjs",
     "test:koth:bench:cpp": "node build/runKothBenchCpp.cjs",

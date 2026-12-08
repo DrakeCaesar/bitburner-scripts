@@ -2,7 +2,7 @@ import { NS } from "@ns"
 import { STASIS_SCRIPT, WORKER_SCRIPT } from "../constants.js"
 import type { DnetApi } from "../types.js"
 
-/** 1 = worker RAM, 2 = worker + stasis RAM, 3 = one opportunistic blocked-RAM clear step when idle. */
+/** Free RAM needed: P1 starts a worker; P2 adds stasis beside a resident worker. */
 export type ReallocPriority = 1 | 2 | 3
 
 export interface HostRamSnapshot {
@@ -56,9 +56,8 @@ export function canExecStasis(ns: NS, dnet: DnetApi, host: string, cached?: Host
 }
 
 export function ramTargetGb(ns: NS, host: string, priority: ReallocPriority): number {
-  const workerRam = scriptRam(ns, WORKER_SCRIPT, host)
-  if (priority === 1) return workerRam
-  if (priority === 2) return workerRam + scriptRam(ns, STASIS_SCRIPT, host)
+  if (priority === 1) return workerScriptRamGb(ns, host)
+  if (priority === 2) return stasisScriptRamGb(ns, host)
   return 0
 }
 
@@ -83,7 +82,8 @@ export function needsRealloc(
   const { freeRam, blockedRam } = cached ?? readHostRam(ns, dnet, host)
   if (blockedRam <= 0) return false
   if (priority === 3) return true
-  return freeRam < ramTargetGb(ns, host, priority)
+  const required = ramTargetGb(ns, host, priority)
+  return freeRam < required && freeRam + blockedRam >= required
 }
 
 /** True when a worker script fits on host without further P1 realloc. */

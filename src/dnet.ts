@@ -23,6 +23,7 @@ export async function main(ns: NS): Promise<void> {
 
   try {
     await runCoordinator(ns, {
+      mazeFirstWhenLinked: ns.args.includes("--pinned-maze"),
       onProgress: async (snap) => {
         const now = Date.now()
         const tabRefresh = dashboard.log.hasPendingLayoutRefresh()
@@ -37,6 +38,6 @@ export async function main(ns: NS): Promise<void> {
   }
 }
 
-export function autocomplete(_data: unknown, _args: unknown): string[] {
-  return []
+export function autocomplete(_data: unknown, args: unknown[]): string[] {
+  return args.includes("--pinned-maze") ? [] : ["--pinned-maze"]
 }

@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Darknet exploration baseline</title>
+    <link rel="stylesheet" href="../../webui/toolUi.css" />
+    <style>
+      .chart-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+        gap: 12px;
+      }
+      .chart-cards figure {
+        margin: 0;
+        padding: 12px;
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+      }
+      .chart-cards h3 {
+        margin: 0 0 8px;
+        font-size: 13px;
+      }
+      .chart-cards svg {
+        display: block;
+        width: 100%;
+      }
+      .chart-cards text {
+        fill: var(--text);
+        font: 12px monospace;
+      }
+      .chart-cards figcaption {
+        margin-top: 6px;
+        color: var(--text);
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Darknet exploration baseline</h1>
+      <span class="sub">Cold start on darkweb to the first labyrinth exit, in virtual time.</span>
+    </header>
+    <main>
+      <form id="controls">
+        <label
+          >Labyrinth topology
+          <select id="topology"></select
+        ></label>
+        <label>First seed <input id="seed" required type="number" min="0" max="4294967295" step="1" value="1" /></label>
+        <label
+          >Benchmark seeds <input id="count" required type="number" min="1" max="4294967296" step="1" value="25"
+        /></label>
+        <label
+          >Starting charisma <input id="cha" required type="number" min="1" max="5000" step="1" value="500"
+        /></label>
+        <label
+          >Simulated limit
+          <select id="limit">
+            <option value="600000">10 minutes (baseline)</option>
+            <option value="1200000">20 minutes (deep networks)</option>
+          </select></label
+        >
+        <label
+          >Fallback target
+          <select id="targetRule">
+            <option value="depth">Depth (deepest worker, shallowest target)</option>
+            <option value="focus">Focus (reuse charged target)</option>
+            <option value="team">Team (focus with up to 3 extra workers)</option>
+          </select></label
+        >
+        <label
+          >Maze priority
+          <select id="mazePriority">
+            <option value="standard">Standard</option>
+            <option value="pinned">Maze first once an approach is stasis-linked</option>
+          </select></label
+        >
+        <label
+          >Fallback / inspection delay
+          <select id="delay"></select
+        ></label>
+        <button id="benchmark">Run benchmark at selected delay</button>
+        <button id="sweep">Run all delays</button>
+        <button id="run">Replay first seed</button>
+        <button id="stop" type="button" disabled>Stop</button>
+        <button id="download" type="button" disabled>Download results</button>
+      </form>
+      <p>BitNode 15 · upstream game engine. A timeout is not a solve.</p>
+      <p id="status" role="status">Ready</p>
+      <p id="traceError" role="alert"></p>
+      <details id="tracePanel">
+        <summary>Recorded run timelines (stored in this browser)</summary>
+        <p>
+          Each finished seed has an ordered journal. Choose a run, filter to <code>timed_out</code>, then expand an
+          event or show it in context. Times are simulated. Rows at the same time are in capture order.
+        </p>
+        <label
+          >Recorded run
+          <select data-trace="run"></select
+        ></label>
+        <button data-trace="refresh">Refresh list</button> <span data-trace="count"></span>
+        <p data-trace="meta"></p>
+        <label
+          >Event
+          <select data-trace="filter">
+            <option value="">All events</option>
+          </select></label
+        >
+        <label>Host, command or ID <input data-trace="search" type="search" /></label>
+        <button data-trace="prev">Previous</button> <button data-trace="next">Next</button>
+        <span data-trace="position"></span>
+        <div data-trace="events"></div>
+      </details>
+      <section id="sweepResults" hidden>
+        <h2>Fallback delay sweep</h2>
+        <p>
+          Mean change compares simulated seconds on seeds solved by both arms. Negative is faster. Fallback counts are
+          totals across measured runs.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Delay</th>
+              <th>Finished</th>
+              <th>Solved</th>
+              <th>Errors</th>
+              <th>Timeouts</th>
+              <th>Shared solves</th>
+              <th>Mean change vs off (s)</th>
+              <th>Fallbacks sent</th>
+              <th>Contributions</th>
+              <th>Moves</th>
+            </tr>
+          </thead>
+          <tbody id="sweepRows"></tbody>
+        </table>
+        <div id="sweepCharts" class="chart-cards"></div>
+        <p>The frozen baseline comparison and seed analysis below use the selected inspection delay.</p>
+      </section>
+      <section id="comparison" aria-label="Frozen baseline comparison"></section>
+      <section id="analysis" hidden>
+        <h2>Where did the time go?</h2>
+        <label
+          >Inspect
+          <select aria-label="Analysis runs"></select
+        ></label>
+        <p data-part="summary"></p>
+        <p data-part="migration"></p>
+        <p data-part="sync"></p>
+        <h3>Idle neighbors during ordinary puzzle commands</h3>
+        <p>
+          Overlap is time from command read to result, worker loss, or run end with at least one other worker waiting on
+          its port next to the target. Excludes labyrinth moves. Simultaneous commands count separately; overlap is not
+          time saved.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Puzzle model</th>
+              <th>Commands</th>
+              <th>With overlap</th>
+              <th>Active (s)</th>
+              <th>Overlap (s)</th>
+              <th>Share of active time</th>
+            </tr>
+          </thead>
+          <tbody data-part="authOverlap"></tbody>
+        </table>
+        <h3>Command deadline extensions</h3>
+        <p data-part="deadlineSummary"></p>
+        <table data-part="timeoutTable" hidden>
+          <thead>
+            <tr>
+              <th>Timed-out command</th>
+              <th>Count</th>
+              <th>Affected seeds</th>
+              <th>Worker estimate received</th>
+              <th>Worker present at expiry</th>
+              <th>Mean dispatch → timeout (s)</th>
+            </tr>
+          </thead>
+          <tbody data-part="timeoutRows"></tbody>
+        </table>
+        <table data-part="deadlineTable" hidden>
+          <thead>
+            <tr>
+              <th>Command type</th>
+              <th>Distinct commands</th>
+              <th>Extensions</th>
+              <th>Most on one command</th>
+              <th>Completed</th>
+              <th>Abandoned</th>
+              <th>Timed out</th>
+              <th>Still pending</th>
+              <th>Worker-s after first extension</th>
+            </tr>
+          </thead>
+          <tbody data-part="deadlines"></tbody>
+        </table>
+        <h3>Solver exhaustion and retries</h3>
+        <p data-part="exhausted"></p>
+        <table data-part="failureTable" hidden>
+          <thead>
+            <tr>
+              <th>Solver</th>
+              <th>Recorded failure reason</th>
+              <th>Sessions</th>
+            </tr>
+          </thead>
+          <tbody data-part="failures"></tbody>
+        </table>
+        <div class="chart-cards">
+          <div>
+            <h3>Elapsed time</h3>
+            <p>
+              Each instant counts once. After discovery, a maze move, report or radar in flight takes precedence.
+              Adjacency is the actual game link, not proof of a session or a legal move.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Observed state</th>
+                  <th>s/run</th>
+                  <th colspan="2">Share</th>
+                </tr>
+              </thead>
+              <tbody data-part="clock"></tbody>
+            </table>
+          </div>
+          <div>
+            <h3>Worker time</h3>
+            <p>
+              Each live crawl worker counts separately. Awaiting means blocked on its command port. Startup and time
+              outside a command or port wait are separate.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Activity</th>
+                  <th>Worker-s/run</th>
+                  <th colspan="2">Share</th>
+                </tr>
+              </thead>
+              <tbody data-part="work"></tbody>
+            </table>
+          </div>
+        </div>
+        <div data-part="blockerSection" hidden>
+          <h3>What occupied the labyrinth neighbors?</h3>
+          <p>
+            Only intervals after discovery with no maze command in flight and every adjacent worker on another command.
+            Concurrent workers count separately; these are not seconds that a different policy would necessarily save.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Activity</th>
+                <th>Adjacent worker-s/run</th>
+                <th colspan="2">Share</th>
+              </tr>
+            </thead>
+            <tbody data-part="blockers"></tbody>
+          </table>
+        </div>
+        <div data-part="detail" hidden>
+          <h3>Workers on this seed</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Host (PID)</th>
+                <th>Live s</th>
+                <th>Awaiting s</th>
+                <th>Between s</th>
+                <th>Time on commands</th>
+              </tr>
+            </thead>
+            <tbody data-part="workers"></tbody>
+          </table>
+        </div>
+      </section>
+      <section id="replay">
+        <pre id="grid" aria-label="Network by depth"></pre>
+        <p>W worker · S stasis worker · + solved node · . unexplored or unsolved node</p>
+        <p id="coverage"></p>
+        <p id="world"></p>
+        <table>
+          <thead>
+            <tr>
+              <th>Dispatched action</th>
+              <th>Count</th>
+              <th>Worker-seconds</th>
+            </tr>
+          </thead>
+          <tbody id="actions"></tbody>
+        </table>
+      </section>
+    </main>
+    <script type="module">
+      import baseline from "./crawlBaseline.json"
+      import { delays, delayLabel, drawComparison, drawSweep } from "./crawlCharts.mjs"
+      import { createAnalysis } from "./crawlAnalysis.mjs"
+      import { setupJournal } from "./crawlTraceView.mjs"
+      const el = (id) => document.getElementById(id)
+      const refreshJournals = setupJournal(el("tracePanel"))
+      const updateAnalysis = createAnalysis(el("analysis"))
+      const startingCharisma = {
+        normal: 500,
+        cruel: 750,
+        merciless: 1600,
+        uber: 2600,
+        eternal: 3100,
+        endless: 3600,
+        final: 4100,
+        bonus: 4100,
+      }
+      for (const tier of Object.keys(startingCharisma)) el("topology").add(new Option(tier, tier))
+      el("topology").onchange = () => {
+        el("cha").value = startingCharisma[el("topology").value]
+      }
+      for (const ms of delays) el("delay").add(new Option(delayLabel(ms), ms ?? "off"))
+      const selectedDelay = () => (el("delay").value === "off" ? null : Number(el("delay").value))
+      const updateArm = () => {
+        if (!report) return
+        const arm = report.sweep ? report.results.filter((r) => r.fallbackDelayMs === selectedDelay()) : report.results
+        drawComparison(el("comparison"), arm)
+        updateAnalysis(arm)
+      }
+      el("delay").onchange = updateArm
+      const pool = new Set()
+      let report
+      const makeWorker = () => new Worker(new URL("./crawlWorker.mjs", import.meta.url), { type: "module" })
+      const newBatchId = () => `${Date.now()}-${crypto.getRandomValues(new Uint32Array(2)).join("-")}`
+      function stop() {
+        for (const w of pool) w.terminate()
+        pool.clear()
+        el("benchmark").disabled = el("sweep").disabled = el("run").disabled = false
+        el("stop").disabled = true
+      }
+      el("stop").onclick = () => {
+        stop()
+        refreshJournals()
+        el("status").textContent = report
+          ? `Stopped: ${report.results.length}/${report.totalRuns} runs finished`
+          : "Stopped (not a solve)"
+      }
+      el("download").onclick = () => {
+        const url = URL.createObjectURL(
+          new Blob(
+            [
+              JSON.stringify(
+                {
+                  ...report,
+                  results: report.results.toSorted(
+                    (a, b) => a.seed - b.seed || delays.indexOf(a.fallbackDelayMs) - delays.indexOf(b.fallbackDelayMs)
+                  ),
+                },
+                null,
+                2
+              ),
+            ],
+            { type: "application/json" }
+          )
+        )
+        const link = document.createElement("a")
+        link.href = url
+        link.download = `dnet-${report.topology}-${report.targetRule}-${report.mazePriority}-${report.limitMs / 60000}min-${report.sweep ? "sweep" : (report.arms[0] ?? "off")}-${report.firstSeed}-${report.count}.json`
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+      }
+      function batch(firstSeed, count, charisma, sweep, topology, targetRule, limitMs, mazePriority) {
+        const batchId = newBatchId()
+        const arms = sweep ? delays : [selectedDelay()]
+        const totalRuns = count * arms.length
+        const threads = Math.min(totalRuns, navigator.hardwareConcurrency || 1)
+        const results = []
+        report = {
+          batchId,
+          firstSeed,
+          count,
+          totalRuns,
+          charisma,
+          threads,
+          topology,
+          targetRule,
+          limitMs,
+          mazePriority,
+          arms,
+          sweep,
+          results,
+        }
+        let next = 0
+        let solved = 0,
+          timeout = 0,
+          errors = 0
+        const update = () => {
+          if (sweep) drawSweep(el("sweepRows"), el("sweepCharts"), results, limitMs)
+          updateArm()
+          el("status").textContent =
+            `${topology} · ${targetRule} · ${mazePriority} maze · ${sweep ? "all delays" : `fallback ${delayLabel(arms[0])}`} · ${results.length}/${totalRuns} ${sweep ? "runs" : "seeds"} finished · ${threads} workers · ${solved} solved · ${timeout} timed out · ${errors} errors`
+        }
+        update()
+        const dispatch = (w) => {
+          const index = next++
+          w.postMessage({
+            seed: firstSeed + Math.floor(index / arms.length),
+            fallbackDelayMs: arms[index % arms.length],
+            charisma,
+            topology,
+            targetRule,
+            limitMs,
+            mazePriority,
+            batch: true,
+            batchId,
+          })
+        }
+        for (let i = 0; i < threads; i++) {
+          const w = makeWorker()
+          pool.add(w)
+          w.onerror = (event) => {
+            if (!pool.has(w)) return
+            stop()
+            refreshJournals()
+            el("status").textContent = `Benchmark stopped after ${results.length}/${totalRuns} runs: ${event.message}`
+          }
+          w.onmessage = ({ data }) => {
+            if (!pool.has(w)) return
+            report.scenario = data.scenario
+            results.push(data)
+            if (data.traceError)
+              el("traceError").textContent = `Trace not saved for seed ${data.seed}: ${data.traceError}`
+            if (data.status === "solved") solved++
+            else if (data.status === "timeout") timeout++
+            else errors++
+            el("download").disabled = false
+            update()
+            if (next < totalRuns) dispatch(w)
+            else {
+              w.terminate()
+              pool.delete(w)
+            }
+            if (results.length !== totalRuns) return
+            stop()
+            refreshJournals()
+            if (solved && !sweep) {
+              const times = results
+                .filter((r) => r.status === "solved")
+                .map((r) => r.elapsedMs)
+                .sort((a, b) => a - b)
+              const sec = (ms) => (ms / 1000).toFixed(3)
+              const median = (times[Math.floor((solved - 1) / 2)] + times[Math.floor(solved / 2)]) / 2
+              el("status").textContent +=
+                ` · solved only: mean ${sec(times.reduce((a, b) => a + b, 0) / solved)} s · median ${sec(median)} s · p95 ${sec(times[Math.ceil(0.95 * solved) - 1])} s`
+            }
+          }
+          dispatch(w)
+        }
+      }
+      el("controls").onsubmit = (event) => {
+        event.preventDefault()
+        stop()
+        const first = el("seed").valueAsNumber,
+          count = el("count").valueAsNumber,
+          charisma = el("cha").valueAsNumber,
+          topology = el("topology").value,
+          limitMs = Number(el("limit").value),
+          mazePriority = el("mazePriority").value,
+          targetRule = el("targetRule").value
+        const isBatch = event.submitter !== el("run")
+        const sweep = event.submitter === el("sweep")
+        if (isBatch && first + count > 0x100000000) {
+          el("status").textContent = "Seed range exceeds 4294967295."
+          return
+        }
+        report = undefined
+        el("traceError").textContent = ""
+        updateAnalysis([])
+        el("comparison").replaceChildren()
+        el("download").disabled = true
+        el("replay").hidden = isBatch
+        el("sweepResults").hidden = !sweep
+        el("benchmark").disabled = el("sweep").disabled = el("run").disabled = true
+        el("stop").disabled = false
+        el("grid").textContent = el("actions").textContent = el("coverage").textContent = el("world").textContent = ""
+        el("status").textContent = "Starting..."
+        if (isBatch) {
+          batch(first, count, charisma, sweep, topology, targetRule, limitMs, mazePriority)
+          return
+        }
+        const worker = makeWorker()
+        pool.add(worker)
+        worker.onerror = (event) => {
+          stop()
+          el("status").textContent = `Error: ${event.message}`
+        }
+        worker.onmessage = ({ data }) => {
+          if (!pool.has(worker)) return
+          el("status").textContent =
+            data.status === "error"
+              ? data.message
+              : `${data.scenario} · ${targetRule} · ${mazePriority} maze · fallback ${delayLabel(data.fallbackDelayMs)} · ${data.status}: ${(data.elapsedMs / 1000).toFixed(3)} simulated seconds`
+          if (data.status !== "error") {
+            updateAnalysis([data])
+            const ref = baseline.find(
+              (r) =>
+                r.seed === data.seed &&
+                r.scenario === data.scenario &&
+                limitMs === 600000 &&
+                r.revision === data.revision &&
+                !data.revision.endsWith("+dirty") &&
+                r.startingCharisma === data.startingCharisma
+            )
+            if (ref && data.status === "solved") {
+              const delta = (data.elapsedMs - ref.elapsedMs) / 1000
+              el("status").textContent += ` (${delta >= 0 ? "+" : ""}${delta.toFixed(3)} s vs recorded baseline)`
+            } else if (data.status === "solved") el("status").textContent += " (no matching reference run)"
+            el("grid").textContent = data.grid
+            const lab = data.milestones.labDiscovered
+            el("coverage").textContent =
+              `${data.workers} workers launched · ${data.discovered} targets discovered · labyrinth ${lab == null ? "not discovered" : `found at ${(lab / 1000).toFixed(2)} s`}`
+            el("world").textContent =
+              `Game ${data.revision} · charisma ${data.startingCharisma} → ${data.charisma} · ${data.churn.restarts} restarts · ${data.churn.shutdowns} shutdowns · ${data.churn.lostWorkers} workers lost to churn`
+            el("actions").replaceChildren()
+            for (const [action, count] of Object.entries(data.commands)) {
+              const row = el("actions").insertRow()
+              for (const value of [action, count, ((data.workerMs[action] ?? 0) / 1000).toFixed(2)])
+                row.insertCell().textContent = value
+            }
+          }
+          if (data.status !== "running") {
+            if (data.traceError) el("traceError").textContent = `Trace not saved: ${data.traceError}`
+            stop()
+            refreshJournals()
+          }
+        }
+        worker.postMessage({
+          seed: first,
+          limitMs,
+          mazePriority,
+          charisma,
+          topology,
+          targetRule,
+          batchId: newBatchId(),
+          fallbackDelayMs: selectedDelay(),
+        })
+      }
+    </script>
+  </body>
+</html>

@@ -21,16 +21,22 @@ async function copyStasisScript(ns: NS, target: string, source = "home"): Promis
   return false
 }
 
-export async function runStasisCommand(ns: NS, dnet: WorkerDnetApi, replyPort: number): Promise<void> {
+export async function runStasisCommand(
+  ns: NS,
+  dnet: WorkerDnetApi,
+  replyPort: number,
+  commandId: number
+): Promise<void> {
   const workerHost = ns.getHostname()
 
   const writeResult = (success: boolean, message?: string): void => {
-    const payload: { type: "stasisResult"; workerHost: string; success: boolean; message?: string } = {
+    const payload = {
       type: "stasisResult",
+      commandId,
       workerHost,
       success,
+      message: message || undefined,
     }
-    if (message) payload.message = message
     ns.port.write(replyPort, JSON.stringify(payload))
   }
 
@@ -55,7 +61,7 @@ export async function runStasisCommand(ns: NS, dnet: WorkerDnetApi, replyPort: n
       return
     }
 
-    const childPid = ns.exec(stasisScriptPath(), workerHost, 1, replyPort)
+    const childPid = ns.exec(stasisScriptPath(), workerHost, 1, replyPort, commandId)
     if (childPid <= 0) {
       writeResult(false, "stasis exec failed")
       return

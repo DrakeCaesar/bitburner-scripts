@@ -1,6 +1,10 @@
 import { getServerDetails, tryConnect } from "../api/server.js"
 import type { SessionArchive } from "../history/sessionArchive.js"
-import type { AuthTarget, DnetApi } from "../types.js"
+import type { AuthTarget, DnetApi, ServerDetails } from "../types.js"
+
+export function targetModelChanged(target: AuthTarget, details: ServerDetails | null): boolean {
+  return !!details?.isOnline && (target.modelId !== details.modelId || target.format !== details.passwordFormat)
+}
 
 /** Clear in-flight auth dispatch fields (solver session is kept). */
 export function clearAuthDispatch(target: AuthTarget): void {
@@ -93,12 +97,25 @@ export function syncTargetAuthState(
   target: AuthTarget,
   dnet: DnetApi,
   passwords: Map<string, string>,
-  sessionArchive?: SessionArchive
+  sessionArchive?: SessionArchive,
+  clearSavedPassword?: (host: string) => void
 ): void {
-  if (target.status === "unsupported") return
-
   const details = getServerDetails(dnet, target.host)
 
+  if (targetModelChanged(target, details) && details) {
+    // Churn can reuse a hostname without the coordinator ever observing it offline.
+    passwords.delete(target.host)
+    clearSavedPassword?.(target.host)
+    sessionArchive?.discardHost(target.host)
+    target.modelId = details.modelId
+    target.format = details.passwordFormat
+    target.password = null
+    target.guessCount = 0
+    target.unjudgedStreak = 0
+    markTargetSessionLost(target)
+    return
+  }
+  if (target.status === "unsupported") return
   if (target.status === "offline") {
     if (!details?.isOnline) return
     if (target.password != null && !tryConnect(dnet, target.host, target.password)) {
@@ -132,10 +149,11 @@ export function syncAllTargetAuthState(
   targets: Map<string, AuthTarget>,
   dnet: DnetApi,
   passwords: Map<string, string>,
-  sessionArchive: SessionArchive
+  sessionArchive: SessionArchive,
+  clearSavedPassword: (host: string) => void
 ): void {
   for (const target of targets.values()) {
-    syncTargetAuthState(target, dnet, passwords, sessionArchive)
+    syncTargetAuthState(target, dnet, passwords, sessionArchive, clearSavedPassword)
   }
 }
 
