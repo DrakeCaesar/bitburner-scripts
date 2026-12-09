@@ -5,18 +5,30 @@ import { dnetGameEsbuild } from "../../build/dnetGame.mjs"
 import { trackDeadlines } from "./crawlDeadlines.mjs"
 
 const { outputFiles } = await build({
-  entryPoints: [fileURLToPath(new URL("./crawlSim.mjs", import.meta.url))],
+  stdin: {
+    contents: `export { simulate } from "./crawlSim.mjs"; export { scheduleRetries } from "../../src/dnet/engine/coordinator.ts"`,
+    resolveDir: fileURLToPath(new URL(".", import.meta.url)),
+  },
   bundle: true,
   write: false,
   format: "esm",
   platform: "node",
   plugins: [dnetGameEsbuild],
 })
-const { simulate } = await import(
+const { simulate, scheduleRetries } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`
 )
 const args = process.argv.slice(2)
 if (args[0] === "--test") {
+  const timedOut = { status: "exhausted", retryAt: 20000, solverState: { stale: true } }
+  const targets = new Map([["neighbor", timedOut]])
+  const notes = []
+  for (const now of [0, 19999, 20000, 20001]) {
+    scheduleRetries(targets, { append: (note) => notes.push(note) }, now)
+    assert.equal(timedOut.status, now < 20000 ? "retry_wait" : "queued")
+  }
+  assert.equal(timedOut.solverState, null)
+  assert.equal(notes.length, 1)
   const deadlines = trackDeadlines()
   deadlines.observe("node#1", "auth", "extended", 1000)
   deadlines.observe("node#1", "auth", "extended", 122000)

@@ -1453,10 +1453,9 @@ async function onHeartbleedResult(
   target.status = "active"
 }
 
-function scheduleRetries(targets: Map<string, AuthTarget>, log: AttemptLog): void {
-  const now = Date.now()
+export function scheduleRetries(targets: Map<string, AuthTarget>, log: AttemptLog, now = Date.now()): void {
   for (const target of targets.values()) {
-    if (target.status !== "exhausted") continue
+    if (target.status !== "exhausted" && target.status !== "retry_wait") continue
     if (target.modelId === LABYRINTH_MODEL) {
       target.status = "waiting_worker"
       target.retryAt = null
