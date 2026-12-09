@@ -1,5 +1,6 @@
 import type { NS } from "@ns"
 import type { CombatGymSkill } from "../gymWorkout.js"
+import type { InfiltrationDomState } from "./infiltrationDom.js"
 import {
   canSolveInfiltrationTask,
   createInfiltrationDomWindow,
@@ -10,6 +11,7 @@ import {
   type InfiltrationDomWindow,
 } from "./infiltrationDom.js"
 import { clearRememberedMines } from "./infiltrationMinesweeper.js"
+import { isSlashTaskTitle } from "./infiltrationSlash.js"
 import {
   pressInfiltrationKey,
   disableTrustedKeyInjection,
@@ -22,7 +24,12 @@ import {
   syncTrustedKeyInjection,
 } from "./infiltrationKeyInput.js"
 import type { InfiltrationRunStatsTracker } from "./infiltrationRunStats.js"
-import { formatSentKeySequence, formatSolverPreview, solveInfiltrationTask } from "./infiltrationSolvers.js"
+import {
+  describeInfiltrationSolveFailure,
+  formatSentKeySequence,
+  formatSolverPreview,
+  solveInfiltrationTaskDetailed,
+} from "./infiltrationSolvers.js"
 import {
   clearInfiltrationRunOutcome,
   peekInfiltrationRunOutcome,
@@ -254,6 +261,15 @@ export async function tickInfiltrationSolver(
 
   if (dismissInfiltrationFailureModal()) {
     resetSolverAfterRunFailure(state)
+    console.log("[infiltration solver] run failed (failure modal dismissed)", {
+      lastSession: state.session
+        ? {
+            task: state.session.taskTitle,
+            sent: [...state.session.sentKeys],
+            pending: [...state.session.pendingKeys],
+          }
+        : null,
+    })
     ns.print("Infiltration failed; closed failure modal")
     return "failed"
   }
@@ -289,6 +305,17 @@ export async function tickInfiltrationSolver(
   if (state.wasActive && !infiltrationUiActive) {
     state.inactiveStreak++
 
+    console.log("[infiltration solver] infiltration UI gone", {
+      inactiveStreak: state.inactiveStreak,
+      lastSession: state.session
+        ? {
+            task: state.session.taskTitle,
+            sent: [...state.session.sentKeys],
+            pending: [...state.session.pendingKeys],
+          }
+        : null,
+    })
+
     if (dismissInfiltrationFailureModal()) {
       resetSolverAfterRunFailure(state)
       ns.print("Infiltration failed; closed failure modal")
@@ -321,19 +348,32 @@ export async function tickInfiltrationSolver(
     state.session = null
   } else if (!state.session || state.session.phaseKey !== phaseKey) {
     if (canSolve) {
-      const solved = solveInfiltrationTask(domState.taskTitle, domState)
-      if (solved?.length) {
+      unsolvableSince.delete(phaseKey)
+      const solved = solveInfiltrationTaskDetailed(domState.taskTitle, domState)
+      if (solved.keys?.length) {
         state.session = {
           phaseKey,
           taskTitle: domState.taskTitle,
-          pendingKeys: solved,
+          pendingKeys: solved.keys,
           sentKeys: [],
           nextKeyIndex: 0,
         }
       } else {
+        logSolverFailure(`solve failed: ${solved.reason}`, domState, phaseKey)
         state.session = null
       }
     } else {
+      // "Cannot solve yet" is only a failure when the data never shows up; the sentinel's own wait is
+      // not one, and a stage swap resolves in a frame.
+      if (isExpectedWaitState(domState)) {
+        unsolvableSince.delete(phaseKey)
+      } else if (hasPersisted(unsolvableSince, phaseKey)) {
+        logSolverFailure(
+          `cannot solve yet: ${describeInfiltrationSolveFailure(domState.taskTitle, domState)}`,
+          domState,
+          phaseKey
+        )
+      }
       state.session = null
     }
   }
@@ -351,21 +391,41 @@ export async function tickInfiltrationSolver(
   ) {
     if (!isInfiltrationKeyInputReady()) {
       // Without a key path the keys never advance. Spinning at a 0 ms poll here is what makes the
-      // game unresponsive, so flag the stall (the poll then backs off) and keep re-checking.
+      // game unresponsive, so flag the stall (the poll then backs off) and keep re-checking. React
+      // drops the path for a tick when the stage swaps, so only a persistent loss is worth a log.
+      if (hasPersisted(keyPathMissingSince, phaseKey)) {
+        logSolverFailure("key path missing", domState, phaseKey, {
+          pendingKeys: [...state.session.pendingKeys],
+          sentKeys: [...state.session.sentKeys],
+          handler: describeInfiltrationKeyInput(),
+        })
+      }
       state.keyInputStalled = true
       syncTrustedKeyInjection()
       return "continue"
     }
+    keyPathMissingSince.delete(phaseKey)
     state.keyInputStalled = false
 
     const key = state.session.pendingKeys[state.session.nextKeyIndex]
     if (pressInfiltrationKey(key)) {
+      dispatchFailureCounts.delete(`${phaseKey}|${key}`)
       state.session.sentKeys.push(key)
       state.session.nextKeyIndex++
       state.keyInputStalled = false
     } else {
       // The key path exists but the dispatch did not land: back the poll off instead of retrying
-      // in a hot loop.
+      // in a hot loop. A single miss is normal, three in a row for the same key is not.
+      const dispatchKey = `${phaseKey}|${key}`
+      const failures = (dispatchFailureCounts.get(dispatchKey) ?? 0) + 1
+      dispatchFailureCounts.set(dispatchKey, failures)
+      if (failures === DISPATCH_FAILURE_LOG_ATTEMPTS) {
+        logSolverFailure(`key dispatch did not land (${failures}x)`, domState, phaseKey, {
+          key,
+          sentKeys: [...state.session.sentKeys],
+          pendingKeys: [...state.session.pendingKeys],
+        })
+      }
       state.keyInputStalled = true
     }
 
@@ -383,6 +443,70 @@ export async function tickInfiltrationSolver(
     disableTrustedKeyInjection()
   }
   return "continue"
+}
+
+/**
+ * Dev-console diagnostics for solver failures. The tail only shows the current view, so a solve that
+ * produced nothing, a key that never landed, or a stage that failed is logged with the state that
+ * caused it. Waiting states are not failures and are not logged unless they persist: the sentinel's
+ * guarding phase is the game's own pacing, and the key path disappears for a tick while React swaps
+ * the stage after the previous stage's last key.
+ */
+const SOLVER_FAILURE_LOG_MS = 500
+const DISPATCH_FAILURE_LOG_ATTEMPTS = 3
+
+const loggedSolverFailures = new Set<string>()
+/** phaseKey -> when the state was first seen unsolvable with no expected wait to blame. */
+const unsolvableSince = new Map<string, number>()
+/** phaseKey -> when the key path was first missing for a session that still has keys to send. */
+const keyPathMissingSince = new Map<string, number>()
+/** phaseKey|key -> consecutive dispatches that did not land. */
+const dispatchFailureCounts = new Map<string, number>()
+
+/** True once `key` has been in `seen` for at least `SOLVER_FAILURE_LOG_MS`. */
+function hasPersisted(seen: Map<string, number>, key: string): boolean {
+  const since = seen.get(key)
+  if (since == null) {
+    seen.set(key, Date.now())
+    return false
+  }
+  return Date.now() - since >= SOLVER_FAILURE_LOG_MS
+}
+
+/** The sentinel waits for its distracted window by design; nothing to solve or fix meanwhile. */
+function isExpectedWaitState(domState: InfiltrationDomState): boolean {
+  return isSlashTaskTitle(domState.taskTitle.trim()) && domState.slashStatus !== "distracted"
+}
+
+function solverStateSnapshot(domState: InfiltrationDomState) {
+  return {
+    task: domState.taskTitle,
+    level: domState.levelText,
+    assignment: [...domState.assignmentLines],
+    slashStatus: domState.slashStatus,
+    minesPhase: domState.minesPhase,
+    mineRemaining: domState.mineRemaining ? [...domState.mineRemaining] : undefined,
+    mineGridCols: domState.mineGridCols,
+    mineCursorIndex: domState.mineCursorIndex,
+    wireCutRemaining: domState.wireCutRemaining ? [...domState.wireCutRemaining] : undefined,
+    symbolTargets: domState.symbolTargets ? [...domState.symbolTargets] : undefined,
+    symbolCursorIndex: domState.symbolCursorIndex,
+    codePressArrow: domState.codePressArrow,
+    codePendingArrows: domState.codePendingArrows ? [...domState.codePendingArrows] : undefined,
+  }
+}
+
+function logSolverFailure(
+  reason: string,
+  domState: InfiltrationDomState,
+  phaseKey: string,
+  extra?: Record<string, unknown>
+): void {
+  const key = `${phaseKey}|${reason}`
+  if (loggedSolverFailures.has(key)) return
+  loggedSolverFailures.add(key)
+  if (loggedSolverFailures.size > 500) loggedSolverFailures.clear()
+  console.log(`[infiltration solver] ${reason}`, { phaseKey, ...extra, state: solverStateSnapshot(domState) })
 }
 
 export function getInfiltrationSolverPollMs(state: InfiltrationSolverState): number {

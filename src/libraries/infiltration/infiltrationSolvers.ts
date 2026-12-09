@@ -14,6 +14,30 @@ const BRACKET_CLOSERS: Record<string, string> = {
 
 /** Return keypress sequence for the current minigame, or null if unsupported. */
 export function solveInfiltrationTask(taskTitle: string, state: InfiltrationDomState): string[] | null {
+  return solveInfiltrationTaskDetailed(taskTitle, state).keys
+}
+
+export interface InfiltrationSolveAttempt {
+  keys: string[] | null
+  /** Why no keys were produced; empty when `keys` is usable. */
+  reason: string
+}
+
+/**
+ * Same as `solveInfiltrationTask`, plus the reason a solve produced nothing — the failure the
+ * dev console logs on. Waiting states (slash guarding, minesweeper flush, unfinished code entry)
+ * are reported as such rather than as errors.
+ */
+export function solveInfiltrationTaskDetailed(
+  taskTitle: string,
+  state: InfiltrationDomState
+): InfiltrationSolveAttempt {
+  const keys = solveInfiltrationTaskKeys(taskTitle, state)
+  if (keys && keys.length > 0) return { keys, reason: "" }
+  return { keys: null, reason: describeInfiltrationSolveFailure(taskTitle, state) }
+}
+
+function solveInfiltrationTaskKeys(taskTitle: string, state: InfiltrationDomState): string[] | null {
   const assignment = state.assignmentLines.join("")
 
   switch (taskTitle) {
@@ -51,6 +75,52 @@ export function solveInfiltrationTask(taskTitle: string, state: InfiltrationDomS
       }
       return null
   }
+}
+
+/** Why `solveInfiltrationTaskKeys` produced nothing for this state. */
+export function describeInfiltrationSolveFailure(taskTitle: string, state: InfiltrationDomState): string {
+  const title = taskTitle.trim()
+
+  switch (title) {
+    case "Close the brackets":
+      return state.assignmentLines.length > 0
+        ? `no closer matched "${state.assignmentLines.join("")}"`
+        : "assignment text empty"
+    case "Match the symbols!":
+      if (!state.symbolTargets?.length) return "no target symbols read"
+      if (!state.symbolGrid?.length) return "grid not read"
+      if (!symbolGridCols(state.symbolGrid.length)) return `grid is not square (${state.symbolGrid.length} cells)`
+      return "target symbols not present in grid"
+    case "Type it backward":
+    case "Type it":
+      return state.assignmentLines.length > 0 ? "solver produced no keys" : "assignment text empty"
+    case "Enter the Code!":
+      return state.codePendingArrows?.length || state.codePressArrow
+        ? "arrow sequence unreadable"
+        : "no arrow shown yet"
+    case "Slash the sentinel":
+      return `sentinel ${state.slashStatus ?? "unknown"} (need distracted)`
+  }
+
+  if (isSaySomethingNiceTask(title)) {
+    return state.assignmentLines[0]?.trim() ? "solver produced no keys" : "bribe word not read"
+  }
+  if (isEnterTheCodeTask(title)) {
+    return state.codePendingArrows?.length || state.codePressArrow ? "arrow sequence unreadable" : "no arrow shown yet"
+  }
+  if (isSlashTaskTitle(title)) {
+    return `sentinel ${state.slashStatus ?? "unknown"} (need distracted)`
+  }
+  if (isWireCuttingState(state, title)) {
+    return state.wireCutRemaining?.length ? "solver produced no keys" : "wire rules/wires not read"
+  }
+  if (isMinesweeperTask(title)) {
+    if (state.minesPhase !== "mark") return `minesweeper phase "${state.minesPhase ?? "unknown"}" (need mark)`
+    if (!state.mineRemaining?.length) return "no mines left to mark"
+    if (!state.mineGridCols) return "grid columns not read"
+    return "solver produced no keys"
+  }
+  return `unsupported task "${title || "(empty)"}"`
 }
 
 /** Navigate on a wrapping grid (matches MinesweeperModel cursor movement). */
