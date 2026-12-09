@@ -25,6 +25,14 @@ import {
   type InfluenceSide,
 } from "@/libraries/stock/influenceSchedule.js"
 import type { StockMarketSim } from "@/libraries/stock/marketModel.js"
+import {
+  DEFAULT_LANE_OPTIONS,
+  LaneTracker,
+  allocateLanes,
+  laneLevels,
+  type LaneCandidate,
+  type LaneOptions,
+} from "@/libraries/stock/influenceLanes.js"
 import { STOCK_SERVERS } from "@/libraries/stock/stockServers.js"
 
 import {
@@ -108,6 +116,14 @@ export interface HackSideSetup {
   schedule?: Partial<InfluenceScheduleOptions>
   /** Override of the scheduler's limit on how slow a server may be, for experiments. */
   maxWeakenMs?: number
+  /**
+   * "concurrent" (default): the farm is split across company servers batched side by side
+   * (libraries/stock/influenceLanes.ts). "sequential": the whole farm on one server per cycle
+   * (influenceSchedule.ts), what batch.ts did first.
+   */
+  mode?: "concurrent" | "sequential"
+  /** Lane allocator overrides, for experiments. */
+  lanes?: Partial<LaneOptions>
 }
 
 /** What one batch cycle on a company server delivers with the whole farm. */
@@ -125,6 +141,8 @@ export interface HostCapacity extends AnalysedServer {
   eventsPerSecond: number
   /** Rough time to bring an untouched server to max money and min security. */
   prepSeconds: number
+  /** RAM one cycle holds, in GB: batches x batch RAM. Usually far below the farm at this rate. */
+  ramUsedGb: number
 }
 
 const HOST_SYMBOL: Record<string, string> = {}
@@ -192,6 +210,7 @@ export function hackSideCapacity(setup: HackSideSetup): HostCapacity[] {
       cycleTime: row.cycleTime,
       hackChance,
       batches: row.batches,
+      ramUsedGb: row.batches * row.batchRam,
       stealShare: row.moneyPerBatch / target.moneyMax,
       cycleSeconds,
       landSeconds: Math.max(0, (row.cycleTime - timings.weakenTime) / 1000),
@@ -294,7 +313,7 @@ export interface HackSideStats {
  * The batcher running next to the trader. Call `step` once per stock update, after the trader has
  * decided and published; it plays the 6 s until the next update.
  */
-export class HackSideModel {
+export class HackSideModel implements HackSide {
   readonly capacity: HostCapacity[]
   readonly stats: HackSideStats = { cycles: 0, events: {}, staleEvents: 0 }
   private readonly scheduler: InfluenceScheduler
@@ -359,7 +378,14 @@ export class HackSideModel {
     if (!plan) return null
     // The model's clock starts at the first publish, and the trader publishes right after an update.
     const flipAt = plan.updatesToFlip !== undefined ? this.now + plan.updatesToFlip * STOCK_UPDATE_SECONDS : undefined
-    const request = { sides: plan.sides, pinned: new Set(plan.pinned), flipAt }
+    const request = {
+      sides: plan.sides,
+      pinned: new Set(plan.pinned),
+      flipAt,
+      volatility: plan.volatility,
+      capacity: plan.capacity,
+      netWorth: plan.netWorth,
+    }
     const candidates = influenceCandidates(
       request,
       this.capacity,
@@ -377,4 +403,192 @@ export class HackSideModel {
     const end = start + host.cycleSeconds
     return { host, side: pick.side, landStart: end - host.landSeconds, end }
   }
+}
+
+interface Lane {
+  host: HostCapacity
+  ramGb: number
+  side: InfluenceSide
+  landStart: number
+  end: number
+}
+
+/** The interface the bench drives, whichever way the farm is scheduled. */
+export interface HackSide {
+  readonly stats: HackSideStats
+  step(plan: StockInfluencePlan | null, market: StockMarketSim): void
+}
+
+/**
+ * The farm split into lanes, one company server each, all batching at once (influenceLanes.ts).
+ * Each lane's rate is the shipped threshold search's at that lane's RAM; the allocation is redone
+ * every update from the trader's latest plan, and a lane that finishes relaunches at its new size.
+ */
+export class ConcurrentHackSideModel implements HackSide {
+  readonly stats: HackSideStats = { cycles: 0, events: {}, staleEvents: 0 }
+  private readonly options: LaneOptions
+  private readonly tracker: LaneTracker
+  private readonly levels: number[]
+  private readonly atLevel = new Map<number, Map<string, HostCapacity>>()
+  private readonly lanes = new Map<string, Lane>()
+  private readonly prepped = new Set<string>()
+  private readonly overheadSeconds: number
+  private now = 0
+
+  constructor(
+    private readonly setup: HackSideSetup,
+    private readonly rng: () => number
+  ) {
+    this.options = { ...DEFAULT_LANE_OPTIONS, ...setup.lanes }
+    this.tracker = new LaneTracker(this.options)
+    this.levels = laneLevels(setup.ramGb, this.options.minLaneGb)
+    this.overheadSeconds = Math.max(0, setup.overheadSeconds ?? 1)
+  }
+
+  /** What every company server delivers with a lane of exactly `ramGb` (a level). */
+  private capacityAt(ramGb: number): Map<string, HostCapacity> {
+    let byHost = this.atLevel.get(ramGb)
+    if (!byHost) {
+      byHost = new Map(hackSideCapacity({ ...this.setup, ramGb }).map((host) => [host.serverName, host]))
+      this.atLevel.set(ramGb, byHost)
+    }
+    return byHost
+  }
+
+  /** Every company server the plan names that this player can hack, as an allocator candidate. */
+  private candidates(plan: StockInfluencePlan): LaneCandidate[] {
+    const full = this.capacityAt(this.levels[this.levels.length - 1] ?? this.setup.ramGb)
+    const out: LaneCandidate[] = []
+    for (const [host, side] of Object.entries(plan.sides)) {
+      const capacity = full.get(host)
+      if (!capacity) continue
+      out.push({
+        host,
+        symbol: capacity.symbol,
+        side,
+        volatility: plan.volatility[host] ?? 0.01,
+        capacity: plan.capacity[host] ?? Infinity,
+        rateAt: (ramGb) => {
+          const at = this.capacityAt(ramGb).get(host)
+          return at
+            ? { eventsPerSecond: at.eventsPerSecond, cycleSeconds: at.cycleSeconds, hackThreshold: at.optimalThreshold }
+            : null
+        },
+      })
+    }
+    return out
+  }
+
+  /** The lanes running now, for diagnostics. */
+  running(): { host: string; ramGb: number; side: InfluenceSide; pinned: boolean }[] {
+    return [...this.lanes.values()].map((lane) => ({
+      host: lane.host.serverName,
+      ramGb: lane.ramGb,
+      side: lane.side,
+      pinned: this.tracker.pinned(lane.host.serverName),
+    }))
+  }
+
+  step(plan: StockInfluencePlan | null, market: StockMarketSim): void {
+    const until = this.now + STOCK_UPDATE_SECONDS
+    const flipAt = plan?.updatesToFlip !== undefined ? this.now + plan.updatesToFlip * STOCK_UPDATE_SECONDS : undefined
+    let allocation = new Map<string, number>()
+    if (plan) {
+      this.tracker.observe({
+        sides: plan.sides,
+        pinned: new Set(plan.pinned),
+        flipAt,
+        volatility: plan.volatility,
+        capacity: plan.capacity,
+        netWorth: plan.netWorth,
+      })
+      // Close to a possible flip only cycles that land before it are worth starting, so the RAM
+      // of the slow lanes goes to fast ones until then.
+      const flipIn = flipAt !== undefined ? flipAt - this.now : Infinity
+      const maxCycleSeconds = Math.min(
+        this.options.maxCycleSeconds,
+        flipIn >= 0 ? (flipIn - 3 - this.overheadSeconds) / 1.05 : Infinity
+      )
+      const lanes = allocateLanes(
+        this.candidates(plan),
+        this.setup.ramGb,
+        this.tracker,
+        maxCycleSeconds > 0 ? { ...this.options, maxCycleSeconds } : this.options,
+        plan.netWorth
+      )
+      allocation = new Map(lanes.map((lane) => [lane.host, lane.ramGb]))
+    }
+    const hosts = new Set([...allocation.keys(), ...this.lanes.keys()])
+    for (const host of hosts) {
+      let time = this.now
+      while (time < until) {
+        let lane = this.lanes.get(host)
+        if (!lane) {
+          const ramGb = allocation.get(host)
+          if (!ramGb || !plan) break
+          lane = this.launch(host, ramGb, plan, time, flipAt) ?? undefined
+          if (!lane) break
+          this.lanes.set(host, lane)
+        }
+        const segmentEnd = Math.min(until, lane.end)
+        const window = lane.end - lane.landStart
+        const landed =
+          window > 0
+            ? Math.max(0, Math.min(segmentEnd, lane.end) - Math.max(time, lane.landStart)) / window
+            : segmentEnd >= lane.end
+              ? 1
+              : 0
+        if (landed > 0) {
+          const events = poisson(this.rng, lane.host.eventsPerCycle * landed)
+          if (events > 0) {
+            const stock = market.getStock(lane.host.symbol)
+            stock.changeForecastForecast(stock.otlkMagForecast + (lane.side === "long" ? 0.1 : -0.1) * events)
+            this.stats.events[lane.host.symbol] = (this.stats.events[lane.host.symbol] ?? 0) + events
+            if (plan && plan.sides[host] !== lane.side) this.stats.staleEvents += events
+            if (plan && plan.sides[host] === lane.side) this.tracker.record(host, events)
+          }
+        }
+        time = segmentEnd
+        if (time >= lane.end) {
+          this.stats.cycles++
+          this.lanes.delete(host)
+        }
+      }
+    }
+    this.now = until
+  }
+
+  private launch(
+    host: string,
+    ramGb: number,
+    plan: StockInfluencePlan,
+    time: number,
+    flipAt: number | undefined
+  ): Lane | null {
+    let used = 0
+    for (const lane of this.lanes.values()) used += lane.ramGb
+    // A lane only starts with the RAM that is free now; the allocation may have moved under the
+    // lanes still running.
+    let size = ramGb
+    if (used + size > this.setup.ramGb) {
+      size = 0
+      for (const level of this.levels) if (level <= this.setup.ramGb - used) size = level
+    }
+    const capacity = size > 0 ? this.capacityAt(size).get(host) : undefined
+    if (!capacity) return null
+    let start = time + this.overheadSeconds
+    if (!this.prepped.has(host)) {
+      this.prepped.add(host)
+      start += capacity.prepSeconds
+    }
+    const end = start + capacity.cycleSeconds
+    // Same guard as the batcher: a cycle that would land after the next possible flip waits.
+    if (flipAt !== undefined && flipAt > time && end + 3 + 0.05 * capacity.cycleSeconds > flipAt) return null
+    return { host: capacity, ramGb: size, side: plan.sides[host], landStart: end - capacity.landSeconds, end }
+  }
+}
+
+/** The hack side the setup asks for. */
+export function createHackSide(setup: HackSideSetup, rng: () => number): HackSide {
+  return setup.mode === "sequential" ? new HackSideModel(setup, rng) : new ConcurrentHackSideModel(setup, rng)
 }

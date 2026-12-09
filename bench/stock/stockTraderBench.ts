@@ -144,6 +144,8 @@ interface CliOptions {
   hackCores: number
   /** The BitNode's ScriptHackMoney; null = 0.3 in BitNode 8, 1 elsewhere. */
   hackMoneyMult: number | null
+  /** How the modelled batcher uses its RAM (--hack-schedule). */
+  hackSchedule: "concurrent" | "sequential"
   /** Print what the batcher can deliver per company server, checked against the batch simulator. */
   hackCapacity: boolean
   baseline: "none" | "filtered" | "all"
@@ -205,6 +207,7 @@ function hackSideOf(options: CliOptions): HackSideSetup | undefined {
     hackLevel: options.hackLevel,
     cores: options.hackCores,
     hackMoneyMult: options.hackMoneyMult ?? (options.bitNode === 8 ? 0.3 : 1),
+    mode: options.hackSchedule,
   }
 }
 
@@ -226,6 +229,7 @@ function parseArgs(argv: readonly string[]): CliOptions {
     hackLevel: 500,
     hackCores: 1,
     hackMoneyMult: null,
+    hackSchedule: "concurrent",
     hackCapacity: false,
     baseline: "filtered",
     grid: [],
@@ -327,6 +331,13 @@ function parseArgs(argv: readonly string[]): CliOptions {
       case "hack-capacity":
         options.hackCapacity = true
         break
+      case "hack-schedule": {
+        const value = nextValue()
+        if (value === "lanes" || value === "concurrent") options.hackSchedule = "concurrent"
+        else if (value === "sequential" || value === "one") options.hackSchedule = "sequential"
+        else throw new Error(`--hack-schedule takes lanes or sequential, not '${value}'`)
+        break
+      }
       case "tune":
         options.tune = true
         break
@@ -461,6 +472,9 @@ Config overrides (defaults come from src/libraries/stock/config.ts)
   --hack-level <n>          Hacking level of that batcher, constant for the run (default 500)
   --hack-cores <n>          Cores of the host it runs on (default 1)
   --hack-money-mult <f>     The BitNode's ScriptHackMoney (default 0.3 in BitNode 8, else 1)
+  --hack-schedule <s>       lanes (default): many company servers batched at once, each with its
+                            own share of the RAM, as batch.js does now; sequential: the whole farm
+                            on one server per cycle (batch.js stock-sequential)
   --hack-capacity           Print what that batcher delivers per company server, and check it
                             against one real cycle of the batch pipeline on the batch simulator
   --compare                 Also run the shipped defaults on the same seeds and print the
@@ -580,7 +594,8 @@ function printHeader(options: CliOptions, config: StockTraderConfigsInput): void
   if (hackSide) {
     console.log(
       `hacking  ${ramLabel(hackSide.ramGb)} batcher at hack level ${hackSide.hackLevel}, ${hackSide.cores} core(s), ` +
-        `hack money x${hackSide.hackMoneyMult}: batches the company servers the trader asks for`
+        `hack money x${hackSide.hackMoneyMult}: batches the company servers the trader asks for, ` +
+        (hackSide.mode === "sequential" ? "one at a time" : "in lanes side by side")
     )
   } else if (options.influence > 0) {
     console.log(`hacking  ${options.influence} stock-flagged grow/hack events per update on each held company's server`)

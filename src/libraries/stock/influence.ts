@@ -21,7 +21,7 @@
 import { NS } from "@ns"
 import { STOCK_INFLUENCE_PORT } from "@/libraries/ports.js"
 import type { StockTraderConfigsInput } from "./config.js"
-import { STOCK_SERVERS } from "./stockServers.js"
+import { STOCK_SERVERS, STOCK_VOLATILITY_MID } from "./stockServers.js"
 import {
   STOCK_TICKS_PER_CYCLE,
   activeStockConfig,
@@ -40,10 +40,25 @@ export type StockInfluence = Record<string, "long" | "short">
  */
 export const STOCK_PINNED_KEY = "#pinned"
 
+/**
+ * Reserved keys for what a pin is worth, which the batcher splits its RAM by: each company server's
+ * volatility (the share of a held position a pinned forecast earns per update), the dollars its
+ * share cap can hold, and the account's net worth, since the trader can only invest that once.
+ */
+export const STOCK_VOLATILITY_KEY = "#vol"
+export const STOCK_CAPACITY_KEY = "#cap"
+export const STOCK_NET_WORTH_KEY = "#worth"
+
 /** What the trader broadcasts: a side per company server, and which of them are already pinned. */
 export interface StockInfluencePlan {
   sides: StockInfluence
   pinned: string[]
+  /** Per server: the stock's volatility per update (see STOCK_VOLATILITY_KEY). */
+  volatility: Record<string, number>
+  /** Per server: maxShares times price, in dollars. */
+  capacity: Record<string, number>
+  /** Cash plus every position at its price. */
+  netWorth: number
   /**
    * Updates until the market can next flip forecasts (every 75th update, each company with 45%
    * probability), once a flip has been seen; only with 4S. A cycle's workers fix their flag at
@@ -64,6 +79,12 @@ const STOCK_UPDATE_MS = 6000
 const PIN_FORECAST_MARGIN = 0.03
 /** A forecast this far from 50% only happens with the hidden target at its limit: the pin is in. */
 const PINNED_FORECAST_DISTANCE = 0.4
+/**
+ * Updates the forecast has to stay that far out before the pin counts. At a price cap the game turns
+ * the forecast down at once while the hidden target is still at the top, and an unpushed forecast
+ * then drifts back by more than this within a few updates; a real pin does not move.
+ */
+const PIN_CONFIRM_UPDATES = 10
 
 /**
  * Which way to push every company that has a server, held or not.
@@ -84,7 +105,17 @@ export function planStockInfluence(
   const cfg = activeStockConfig(ns, configs)
   const edges = marketData ? null : estimateEdges(ns, cfg, state, symbols, false, false)
   const remembered = (state.influenceSides ??= new Map())
-  const plan: StockInfluencePlan = { sides: {}, pinned: [] }
+  const streaks = (state.influencePinSince ??= new Map())
+  const plan: StockInfluencePlan = { sides: {}, pinned: [], volatility: {}, capacity: {}, netWorth: 0 }
+  // A side change on the update a market cycle flipped the forecasts mirrors the hidden target too, so
+  // a pin survives it; any other side change (a price cap, a drift) starts over.
+  const flipUpdate = marketData && state.lastCycleTick !== null && state.lastCycleTick === state.tick
+  let cash = ns.getServerMoneyAvailable("home")
+  for (const symbol of symbols) {
+    const [longShares, , shortShares] = ns.stock.getPosition(symbol)
+    cash += (longShares + shortShares) * ns.stock.getPrice(symbol)
+  }
+  plan.netWorth = cash
 
   for (const symbol of symbols) {
     const hosts = STOCK_SERVERS[symbol]
@@ -103,13 +134,23 @@ export function planStockInfluence(
       if (edge !== undefined && edge > cfg.entryEdge) side = "long"
       else if (edge !== undefined && edge < -cfg.entryEdge) side = "short"
     }
+    const previous = remembered.get(symbol)
     if (marketData) {
       const forecast = ns.stock.getForecast(symbol)
-      pinned = side === "long" ? forecast >= 0.5 + PINNED_FORECAST_DISTANCE : forecast <= 0.5 - PINNED_FORECAST_DISTANCE
+      const extreme =
+        side === "long" ? forecast >= 0.5 + PINNED_FORECAST_DISTANCE : forecast <= 0.5 - PINNED_FORECAST_DISTANCE
+      if (!extreme || (previous !== undefined && previous !== side && !flipUpdate)) streaks.delete(symbol)
+      if (extreme && !streaks.has(symbol)) streaks.set(symbol, state.tick)
+      const since = streaks.get(symbol)
+      pinned = since !== undefined && state.tick - since >= PIN_CONFIRM_UPDATES
     }
     remembered.set(symbol, side)
+    const volatility = marketData ? ns.stock.getVolatility(symbol) : (STOCK_VOLATILITY_MID[symbol] ?? 1) / 100
+    const capacity = ns.stock.getMaxShares(symbol) * ns.stock.getPrice(symbol)
     for (const host of hosts) {
       plan.sides[host] = side
+      plan.volatility[host] = volatility
+      plan.capacity[host] = capacity
       if (pinned) plan.pinned.push(host)
     }
   }
@@ -130,6 +171,11 @@ export function publishStockInfluence(ns: NS, plan: StockInfluencePlan | null, u
   ns.port.clear(STOCK_INFLUENCE_PORT)
   const message: Record<string, unknown> = { ...(plan?.sides ?? {}) }
   if (plan && plan.pinned.length > 0) message[STOCK_PINNED_KEY] = plan.pinned
+  if (plan && Object.keys(plan.volatility).length > 0) {
+    message[STOCK_VOLATILITY_KEY] = plan.volatility
+    message[STOCK_CAPACITY_KEY] = plan.capacity
+    message[STOCK_NET_WORTH_KEY] = plan.netWorth
+  }
   if (plan?.updatesToFlip !== undefined) message[STOCK_FLIP_AT_KEY] = Date.now() + plan.updatesToFlip * updateMs
   ns.port.write(STOCK_INFLUENCE_PORT, JSON.stringify(message))
 }

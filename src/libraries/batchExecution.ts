@@ -150,6 +150,11 @@ export interface BatchConfig {
   whileAsleep?: (ms: number) => Promise<void>
   /** Skip port-based hack-income collection (faster, no per-hack $ tracking). */
   usePorts?: boolean
+  /**
+   * Launch the cycle and return without waiting for it; `lastPid` in the result is the process that
+   * lands last. For callers that run several cycles at once from one event loop.
+   */
+  detach?: boolean
 }
 
 export function calculateBatchThreads(ns: NS, config: BatchConfig) {
@@ -339,6 +344,8 @@ export interface BatchExecutionResult {
    * batch (one or two hack threads) that is tens of percent.
    */
   predictedHackIncome: number
+  /** The last process launched (it lands last); 0 when nothing ran or for a plan-only call. */
+  lastPid?: number
 }
 
 export async function executeBatches(
@@ -367,6 +374,7 @@ export async function executeBatches(
     shareLeftoverRamWhileBatching = false,
     whileAsleep,
     usePorts = true,
+    detach = false,
     options = DEFAULT_BATCH_OPTIONS,
   } = config
   const log = logMessage ?? (() => {})
@@ -640,6 +648,18 @@ export async function executeBatches(
     const pid = ns.exec(operation.scriptPath, node, operation.threads, ...operation.args)
     if (i === assignments.length - 1) {
       lastPid = pid
+    }
+  }
+
+  if (detach) {
+    return {
+      batches,
+      completeBatches,
+      actualHackIncome: 0,
+      hackReports: 0,
+      expectedHackReports,
+      predictedHackIncome,
+      lastPid,
     }
   }
 

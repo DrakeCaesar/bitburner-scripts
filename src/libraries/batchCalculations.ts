@@ -138,7 +138,8 @@ export function wkn2ServerInstance(server: Server, player: Player, growThreads: 
   return { server: serverCopy, player }
 }
 
-function weakenPerThread(myCores: number): number {
+/** Security one weaken thread removes on a host with `myCores` cores. */
+export function weakenPerThread(myCores: number): number {
   return 0.05 * (1 + (myCores - 1) / 16)
 }
 

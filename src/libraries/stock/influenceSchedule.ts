@@ -22,6 +22,9 @@ import { STOCK_VOLATILITY_MID, stockSymbolOfHost } from "./stockServers.js"
 /** Same values as influence.ts; repeated so this file does not import the trader. */
 const PINNED_KEY = "#pinned"
 const FLIP_AT_KEY = "#flipAt"
+const VOLATILITY_KEY = "#vol"
+const CAPACITY_KEY = "#cap"
+const NET_WORTH_KEY = "#worth"
 /** Seconds in a market cycle: 75 updates of 6 s. */
 const MARKET_CYCLE_SECONDS = 450
 
@@ -36,6 +39,12 @@ export interface InfluenceRequest {
    * (`Date.now() / 1000` in game), or undefined when the trader does not know.
    */
   flipAt?: number
+  /** Per server, when the trader says: the stock's volatility per update. */
+  volatility: Record<string, number>
+  /** Per server, when the trader says: the dollars its share cap can hold. */
+  capacity: Record<string, number>
+  /** The trader's net worth, when it says. */
+  netWorth?: number
 }
 
 /** Parse the broadcast; null when the trader is not running or wants nothing pushed. */
@@ -51,9 +60,24 @@ export function parseStockInfluence(message: unknown): InfluenceRequest | null {
   const sides: Record<string, InfluenceSide> = {}
   let pinned: string[] = []
   let flipAt: number | undefined
+  let netWorth: number | undefined
+  const volatility: Record<string, number> = {}
+  const capacity: Record<string, number> = {}
+  const perHost = (value: unknown, into: Record<string, number>) => {
+    if (typeof value !== "object" || value === null) return
+    for (const [host, amount] of Object.entries(value)) {
+      if (typeof amount === "number" && Number.isFinite(amount) && amount > 0) into[host] = amount
+    }
+  }
   for (const [key, value] of Object.entries(parsed)) {
     if (key === PINNED_KEY) {
       if (Array.isArray(value)) pinned = value.filter((host): host is string => typeof host === "string")
+    } else if (key === VOLATILITY_KEY) {
+      perHost(value, volatility)
+    } else if (key === CAPACITY_KEY) {
+      perHost(value, capacity)
+    } else if (key === NET_WORTH_KEY) {
+      if (typeof value === "number" && Number.isFinite(value) && value > 0) netWorth = value
     } else if (key === FLIP_AT_KEY) {
       if (typeof value === "number" && Number.isFinite(value)) flipAt = value / 1000
     } else if (value === "long" || value === "short") {
@@ -61,7 +85,7 @@ export function parseStockInfluence(message: unknown): InfluenceRequest | null {
     }
   }
   if (Object.keys(sides).length === 0) return null
-  return { sides, pinned: new Set(pinned), flipAt }
+  return { sides, pinned: new Set(pinned), flipAt, volatility, capacity, netWorth }
 }
 
 export function readStockInfluence(ns: NS): InfluenceRequest | null {

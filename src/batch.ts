@@ -37,6 +37,7 @@ import {
   readStockInfluence,
   type InfluenceCandidate,
 } from "./libraries/stock/influenceSchedule.js"
+import { runStockLanes, type StockLaneView } from "./libraries/stockLanes.js"
 
 const BATCH_TABS: TabDefinition[] = [
   { id: "setup", label: "Setup" },
@@ -105,6 +106,23 @@ export async function main(ns: NS) {
     batchOptions.stockInfluence === "on" || (batchOptions.stockInfluence === "auto" && hackGainMult === 0)
   const influenceScheduler = new InfluenceScheduler()
   const STOCK_STATES = { pinned: "pinned", pinning: "pinning", waiting: "next", "too slow": "too slow" }
+
+  if (stockMode && batchOptions.stockSchedule === "lanes") {
+    tabbedLog.clearPanelsExcept([])
+    killAllHackingScriptsOnNodes(ns, getNodesForBatching(ns, batchOptions))
+    await runStockLanes(ns, {
+      nodes: () => getNodesForBatching(ns, batchOptions),
+      setUpNode: (host) => copyRequiredScripts(ns, host, debug),
+      hackLevelCap: playerHackLevel,
+      options,
+      sleep: whileAsleep,
+      show: async (view) => {
+        showStockLanes(ns, tabbedLog, view, fmtTime)
+        await tabbedLog.refreshLayoutIfPending(ns)
+        await renderLog()
+      },
+    })
+  }
 
   while (true) {
     await tabbedLog.refreshLayoutIfPending(ns)
@@ -587,4 +605,68 @@ export async function main(ns: NS) {
     await renderLog()
     if (debug) break
   }
+}
+
+const LANE_STATES: Record<StockLaneView["rows"][number]["state"], string> = {
+  batching: "batching",
+  prepping: "prepping",
+  "waiting for flip": "waits for flip",
+  idle: "idle",
+  "too slow": "too slow",
+}
+
+/** The lanes view: one row per company server, the ones with RAM first. */
+function showStockLanes(
+  ns: NS,
+  tabbedLog: ReturnType<typeof createTabbedTailLog>,
+  view: StockLaneView,
+  fmtTime: (ms: number) => string
+): void {
+  const tab = tabbedLog.tab("targets").reset()
+  tab.keyValueTable({
+    title: "Stock influence — lanes",
+    rows: [
+      {
+        label: "Trader plan",
+        value: view.request ? "read from port 31" : "none on port 31 — is stockTrader.js running?",
+      },
+      { label: "Farm RAM", value: `${ns.format.ram(view.usedGb)} running of ${ns.format.ram(view.farmGb)}` },
+      {
+        label: "Next possible flip",
+        value: view.flipIn !== undefined ? fmtTime(Math.max(0, view.flipIn) * 1000) : "unknown (needs 4S data)",
+      },
+      { label: "Cycles finished", value: `${view.cycles}, ${view.events.toFixed(0)} nudges expected` },
+      ...(view.analysing
+        ? [{ label: "Analysing", value: `${view.analysing.done} / ${view.analysing.total} company servers` }]
+        : []),
+    ],
+  })
+  if (view.rows.length === 0) return
+  tab.table({
+    title: "Lanes",
+    columns: [
+      col("Server", "left"),
+      col("Stock", "left"),
+      col("Push", "left"),
+      col("Role", "left"),
+      col("Lane RAM", "right"),
+      col("Nudges/update", "right"),
+      col("Delivered", "right"),
+      col("Pinned", "left"),
+      col("State", "left"),
+      col("Lands in", "right"),
+    ],
+    rows: view.rows.map((row) => [
+      row.host,
+      row.symbol,
+      row.side === "long" ? "up (grow)" : "down (hack)",
+      row.role ?? "-",
+      row.allocatedGb > 0 ? ns.format.ram(row.allocatedGb) : "-",
+      row.eventsPerUpdate > 0 ? row.eventsPerUpdate.toFixed(2) : "-",
+      row.delivered.toFixed(0),
+      row.pinned ? "yes" : "",
+      LANE_STATES[row.state],
+      row.landsIn > 0 ? fmtTime(row.landsIn * 1000) : "",
+    ]),
+  })
 }

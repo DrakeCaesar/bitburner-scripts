@@ -29,8 +29,16 @@ import { parseStockTraderArgs } from "@/libraries/stock/args.js"
 
 import { InfluenceScheduler, parseStockInfluence } from "@/libraries/stock/influenceSchedule.js"
 import {
+  DEFAULT_LANE_OPTIONS,
+  LaneTracker,
+  allocateLanes,
+  type LaneCandidate,
+} from "@/libraries/stock/influenceLanes.js"
+import {
+  ConcurrentHackSideModel,
   HackSideModel,
   STOCK_SERVER_SPECS,
+  createHackSide,
   hackSideCapacity,
   type HackSideSetup,
   type HackSideStats,
@@ -319,7 +327,7 @@ export function runScenario(options: BenchOptions, createHooks: (sim: StockMarke
 export function runTraderScenario(options: BenchOptions): BenchResult {
   const hackSide =
     options.hackSide && options.hackSide.ramGb > 0
-      ? new HackSideModel(options.hackSide, mulberry32((options.seed ^ 0x51ab1e) >>> 0))
+      ? createHackSide(options.hackSide, mulberry32((options.seed ^ 0x51ab1e) >>> 0))
       : null
   const result = runScenario(options, (sim) => {
     const ns = createNsStub(sim, {
@@ -1037,6 +1045,13 @@ export function runSelfTest(): string[] {
         Object.keys(request.sides).length === 2,
       "self-test: the influence broadcast must parse into sides, pinned hosts and the flip time"
     )
+    const valued = parseStockInfluence(
+      JSON.stringify({ joesguns: "long", "#vol": { joesguns: 0.012 }, "#cap": { joesguns: 5e9 }, "#worth": 1e10 })
+    )
+    check(
+      valued?.volatility.joesguns === 0.012 && valued.capacity.joesguns === 5e9 && valued.netWorth === 1e10,
+      "self-test: the broadcast must carry each server's volatility and share-cap dollars, and the net worth"
+    )
     check(parseStockInfluence("{}") === null, "self-test: an empty broadcast means no influence request")
     check(parseStockInfluence("NULL PORT DATA") === null, "self-test: an empty port means no influence request")
 
@@ -1074,6 +1089,8 @@ export function runSelfTest(): string[] {
     const flipping = {
       sides: { netlink: "long" as const, joesguns: "long" as const },
       pinned: new Set<string>(),
+      volatility: {},
+      capacity: {},
       flipAt: 100,
     }
     check(
@@ -1131,8 +1148,93 @@ export function runSelfTest(): string[] {
     )
     jgn.otlkMag = 45
     check(
-      planStockInfluence(ns, {}, state).pinned.includes("joesguns"),
-      "self-test: a forecast at 95% is reported as pinned"
+      !planStockInfluence(ns, {}, state).pinned.includes("joesguns"),
+      "self-test: one update at 95% is not a pin yet (the price cap can force that for a moment)"
+    )
+    let confirmed = false
+    for (let update = 0; update < 12; update++) {
+      state.tick++
+      confirmed = planStockInfluence(ns, {}, state).pinned.includes("joesguns")
+    }
+    check(confirmed, "self-test: a forecast held at 95% is reported as pinned")
+
+    // Lanes: pin progress survives a market flip (the trader's flip estimate jumps a cycle ahead),
+    // not a side change between flips.
+    const lanePlan = (side: "long" | "short", flipAt: number) => ({
+      sides: { joesguns: side },
+      pinned: new Set<string>(),
+      flipAt,
+      volatility: {},
+      capacity: {},
+    })
+    const tracker = new LaneTracker()
+    tracker.observe(lanePlan("long", 450))
+    tracker.record("joesguns", 200)
+    tracker.observe(lanePlan("short", 900))
+    check(tracker.deliveredSinceSideChange("joesguns") === 200, "self-test: a flip must keep a lane's pin progress")
+    tracker.observe(lanePlan("long", 900))
+    check(
+      tracker.deliveredSinceSideChange("joesguns") === 0,
+      "self-test: a side change between flips must start the pin over"
+    )
+
+    // The allocator: with rates linear in RAM, the best value per remaining event gets the RAM
+    // first; a pinned company only needs its hold.
+    const linear = (host: string, volatility: number, perGb: number): LaneCandidate => ({
+      host,
+      symbol: host.toUpperCase(),
+      side: "long",
+      volatility,
+      capacity: 1e12,
+      rateAt: (ramGb) => ({ eventsPerSecond: ramGb * perGb, cycleSeconds: 30, hackThreshold: 0.5 }),
+    })
+    const options = { ...DEFAULT_LANE_OPTIONS, minLaneGb: 64 }
+    const fresh = new LaneTracker(options)
+    const lanes = allocateLanes([linear("a", 0.02, 1e-4), linear("b", 0.01, 1e-4)], 65536, fresh, options)
+    const ramOf = (host: string) => lanes.find((lane) => lane.host === host)?.ramGb ?? 0
+    check(
+      ramOf("a") > 8 * ramOf("b"),
+      `self-test: the more valuable pin must get most of the RAM (a ${ramOf("a")} GB, b ${ramOf("b")} GB)`
+    )
+    fresh.observe({ sides: { a: "long", b: "long" }, pinned: new Set(["a"]), volatility: {}, capacity: {} })
+    const held = allocateLanes([linear("a", 0.02, 1e-4), linear("b", 0.01, 1e-4)], 65536, fresh, options)
+    const hold = held.find((lane) => lane.host === "a")
+    const next = held.find((lane) => lane.host === "b")
+    check(
+      hold?.role === "hold" &&
+        hold.rate.eventsPerSecond >= options.holdEventsPerSecond &&
+        next?.role === "pin" &&
+        next.ramGb > 2 * hold.ramGb,
+      "self-test: a pinned company gets a hold lane and most of the RAM goes to the next pin"
+    )
+    const poor = allocateLanes(
+      [linear("a", 0.02, 1e-4), { ...linear("b", 0.03, 1e-4), capacity: 1e6 }],
+      65536,
+      new LaneTracker(options),
+      options,
+      1e9
+    )
+    check(
+      (poor.find((lane) => lane.host === "a")?.ramGb ?? 0) > (poor.find((lane) => lane.host === "b")?.ramGb ?? 0),
+      "self-test: a pin is worth what its share cap can hold, not its volatility alone"
+    )
+
+    // The lanes model end to end: pushing JGN up moves its hidden target up.
+    const laneMarket = new StockMarketSim({ seed: 11, cash: 0 })
+    laneMarket.updatePrices()
+    laneMarket.getStock("JGN").otlkMagForecast = 50
+    const laneModel = new ConcurrentHackSideModel(setup, mulberry32(3))
+    const joesPlan = {
+      sides: { joesguns: "long" as const },
+      pinned: [],
+      volatility: { joesguns: 0.01 },
+      capacity: { joesguns: 1e10 },
+      netWorth: 1e9,
+    }
+    for (let update = 0; update < 100; update++) laneModel.step(joesPlan, laneMarket)
+    check(
+      (laneModel.stats.events.JGN ?? 0) > 150 && laneMarket.getStock("JGN").otlkMagForecast > 60,
+      `self-test: lanes on the only company asked for must push it (landed ${laneModel.stats.events.JGN ?? 0})`
     )
 
     // The model end to end: a batcher pushing JGN up moves its hidden target up.
@@ -1141,7 +1243,7 @@ export function runSelfTest(): string[] {
     const target = market.getStock("JGN")
     target.otlkMagForecast = 50
     const model = new HackSideModel(setup, mulberry32(3))
-    const onlyJoes = { sides: { joesguns: "long" as const }, pinned: [] }
+    const onlyJoes = { sides: { joesguns: "long" as const }, pinned: [], volatility: {}, capacity: {}, netWorth: 0 }
     for (let update = 0; update < 100; update++) model.step(onlyJoes, market)
     const landed = model.stats.events.JGN ?? 0
     check(

@@ -120,7 +120,8 @@ note which forecasts crossed 0.50 from a clear lean  -> ticks until the next cyc
      - a bigger position swings net worth more, which costs log growth (variance drag),
      - a company at its share cap gains nothing,
      - only companies with edge >= entryEdge, at most maxOpenPositions held, maxWeight each,
-     - a new position needs at least minNewWeight of net worth.
+     - a new position needs at least minNewWeight of net worth, unless the company's whole share
+       cap is worth less than that; such a position is all there is and takes no slot either.
 
 4. idle cash: if every eligible company is at its cap and cash is left, run the same allocation
    once more for companies with edge >= 0.6 × entryEdge and outlook >= 10, at most 8 more positions
@@ -147,6 +148,14 @@ per-update variance is `volatility² / 3` and log growth loses half of it times 
 
 No slot count or weight cap has to be chosen for the account size: `maxOpenPositions` (8) is a limit,
 and `maxWeight` defaults to 100%.
+
+- **A rich account would otherwise stop opening positions.** Once net worth passes about 50 times a
+  company's share cap, the whole cap is under `minNewWeight` (2%), so the rule against tiny positions
+  forbade the company entirely; and the eight slots filled with such small holdings. Companies whose
+  cap is below `minNewWeight` now skip both rules. Without hacking that is +6% final net worth with 4S
+  and +10% without (40 seeds, stream 90); next to a large batcher it is most of the late game, where
+  the pinned companies' prices make the account far larger than any single cap (×1.2 to ×3 in the
+  runs of section 12).
 
 The game does not report `shareTxForMovement`, so the strategy uses the midpoint of each company's
 range from the game's `InitStockMetadata` (`SHARES_PER_MOVEMENT` in `trader.ts`), which is within a
@@ -767,9 +776,10 @@ The hidden target runs from 0 to 100. Once it sits at a limit the forecast stays
 pin survives the flip as long as the push follows it. A pinned Joe's Guns has an edge of about 2.5%
 per update, several times the best edge the market offers on its own.
 
-- **Pinning** takes about 500 nudges: 50 points of travel at 0.1 each. Half-pushed companies earn
-  little, so the nudges go to one company at a time.
-- **Holding** takes about 0.3 nudges per update, against the target's own random walk.
+- **Pinning** takes a few hundred nudges: up to 50 points of travel at 0.1 each. Half-pushed
+  companies earn little, so a pin is best finished before the next one starts.
+- **Holding** takes about 0.1 nudges per update, against the target's own random walk and the pull
+  of the trader's own trades.
 - **Only three servers are cheap enough for a small farm**: `joesguns` (JGN), `sigma-cosmetics` (SGC)
   and `foodnstuff` (FNS). A nudge costs RAM in proportion to the threads that move a share of the
   server's money, and every other company server needs a high hacking level and has weaken times of
@@ -794,13 +804,19 @@ three times the RAM it does elsewhere.
   the port and pass `{ stock: true }` only when it pushes the wanted way. The check is inlined because
   workers are copied to other hosts without their imports; it costs 0 GB. A worker reads the flag
   when it launches, not when it lands.
-- **The batcher chooses the server.** `batch.ts` in stock mode (`run batch.js stock`; automatic in
-  BitNode 8, `no-stock` turns it off) still analyses every target, then lets `InfluenceScheduler`
-  (`libraries/stock/influenceSchedule.ts`) pick the company server for the cycle: hold what is pinned,
-  pin the next company by volatility × nudges per second, spend spare cycles tightening the pinned
-  ones. A cycle that would land after the next possible flip is not launched, which is what makes
-  servers with weaken times of minutes usable at all. The Targets tab shows the plan. With no message
-  on the port it batches the most profitable target as before.
+- **The trader also says what a pin is worth.** Each server's volatility (`#vol`), the dollars its
+  share cap holds (`#cap`) and the net worth (`#worth`): a pinned forecast earns about volatility ×
+  the money in the position per update, and the trader can invest its net worth only once. A server
+  counts as `#pinned` once its forecast has stayed at the extreme for 10 updates, since a price cap
+  forces it there for a single update without the target being anywhere near.
+- **The batcher splits the farm into lanes.** `batch.ts` in stock mode (`run batch.js stock`;
+  automatic in BitNode 8, `no-stock` turns it off) batches many company servers at once, each with
+  its own share of the RAM (`libraries/stockLanes.ts`, split by `libraries/stock/influenceLanes.ts`,
+  below). `run batch.js stock-sequential` runs the first version instead: the whole farm on one
+  company server per cycle, chosen by `InfluenceScheduler` (`libraries/stock/influenceSchedule.ts`),
+  falling back to the most profitable target with no message on the port. Either way a cycle that
+  would land after the next possible flip is not launched, which is what makes servers with weaken
+  times of minutes usable at all. The Targets tab shows the lanes.
 
 A pushed-up bias was tried and removed: pushing an unheld company up unless its forecast is far below
 50% (a long's room grows with the price, a short's shrinks) measured 0.3 to 0.6 lower early growth
@@ -824,8 +840,9 @@ What a 16 TB farm reaches at hacking level 500 in BitNode 8:
 | `foodnstuff`      | 0.40              | 19 s  | 2.1 h       |
 | `omega-net`       | 0.08              | 201 s | 11 h        |
 
-$250m, BitNode 8, 24 seeds (stream 77), 24 h. Growth is log growth per 1000 updates up to $1t, and the
-± is the 95% interval of the same-seed difference:
+$250m, BitNode 8, 24 seeds (stream 77), 24 h, with the one-at-a-time batcher (before the lanes and the
+share-cap fix of section 4). Growth is log growth per 1000 updates up to $1t, and the ± is the 95%
+interval of the same-seed difference:
 
 | batcher (one host) | with 4S: growth    | hours to $1t | without 4S: growth | hours to $1t |
 | ------------------ | ------------------ | ------------ | ------------------ | ------------ |
@@ -855,10 +872,67 @@ Limits of the model, and what it showed:
 - The hacking level is constant for a run. In the game the batches' own experience raises it, so a
   long run is understated.
 - Server stats are the midpoints of the ranges the game draws from; a real server differs a little.
-- **The gain is in the early game.** A pinned stock's price runs up and down by orders of magnitude.
-  Past roughly $10¹⁴ the account is far larger than what the pinned companies can hold, the trader
-  sits mostly in cash, and a price that reaches its cap stalls near 50% until the push turns it round.
-  Not addressed.
+- **The gain was in the early game.** A pinned stock's price runs up and down by orders of magnitude.
+  Past roughly $10¹⁴ the account is far larger than what the pinned companies can hold, and the
+  trader sat mostly in cash: companies whose whole cap was under 2% of net worth could not be bought
+  at all. The share-cap fix (section 4) and pinning many companies at once (below) are the answer.
+
+### Many companies at once
+
+The first batcher gave one company the whole farm per cycle. With a large farm that is the wrong
+shape: `joesguns` is pinned in seconds and then only needs a hold, while the hard companies — the
+big ones, whose share caps hold the most money late in a run — have cycles of four to seven minutes
+and would each wait their turn. Merging the trader and the batcher into one script would not change
+that; what does is the trader saying what each pin is worth and the batcher splitting its RAM by it.
+
+`allocateLanes` gives every company that is pinned a hold lane first (0.02 nudges per second), then
+hands the rest out in √2 steps: each step goes to the unpinned company where it buys the most
+_value per nudge still missing × nudges per second it adds ÷ GB_. With nudges close to linear in RAM
+(the threshold search's own curve, run once per server and lane size), that is the classic rule for
+finishing jobs soonest by value: pin the best company at full speed, then the next. Where a server
+stops scaling — `joesguns` delivers a third as much per GB at 1 PB as at 4 TB — the rest flows down
+to the next. Close to a possible flip only cycles that land before it get RAM, so the slow lanes'
+RAM goes to fast ones instead of sitting idle.
+
+Three mistakes on the way, each measured:
+
+- **Pin progress reset on every market flip.** Following the forecast turns the push around at each
+  flip, and a flip mirrors the hidden target with it, so the progress carries over. Counting it as a
+  new pin rebuilt holds of 262 GB-k on `blade` every few cycles.
+- **Sizing pins for a fixed time, then giving the leftovers to whoever was last.** That parked 741
+  GB-k on `4sigma` (still in prep) while `joesguns` took 500 updates to pin; the per-step rule pins it
+  in about five.
+- **Pin and hold sizes.** Swept on 12 seeds: hold 0.05 → 0.02 per second and a pin of 350 nudges
+  instead of 1000 (a fresh target sits around 50, not at the far limit) together tripled the result.
+
+The lanes against the one-at-a-time batcher, $250m, BitNode 8, 24 seeds (stream 77), 24 h. Final net
+worth is the geometric mean over seeds:
+
+| farm, hack level | batcher       | with 4S: growth | final    | reached $1q | without 4S: growth | final    | reached $1q |
+| ---------------- | ------------- | --------------- | -------- | ----------- | ------------------ | -------- | ----------- |
+| —                | none          | 1.89            | 3.3×10¹³ | 0/24        | 1.36               | 3.2×10¹³ | 0/24        |
+| 16 TB, 500       | one at a time | 3.95            | 3.9×10¹⁴ | 9/24        | 2.74               | 3.7×10¹⁴ | 8/24        |
+| 16 TB, 500       | lanes         | 3.78            | 4.3×10¹⁴ | 10/24       | 2.90               | 4.1×10¹⁴ | 7/24        |
+| 64 TB, 2000      | one at a time | 5.37            | 7.1×10¹⁴ | 12/24       | 4.33               | 5.8×10¹⁴ | 10/24       |
+| 64 TB, 2000      | lanes         | 5.19            | 1.5×10¹⁵ | 17/24       | 4.16               | 8.7×10¹⁴ | 14/24       |
+| 1 PB, 4000       | one at a time | 7.10            | 3.1×10¹⁵ | 21/24       | 5.83               | 2.1×10¹⁵ | 20/24       |
+| 1 PB, 4000       | lanes         | 7.32            | 1.2×10¹⁶ | 24/24       | 6.00               | 9.3×10¹⁵ | 24/24       |
+
+Both rows of a farm include the share-cap fix. Reading it:
+
+- **The lanes pay late, and more the bigger the farm**: final net worth ×1.1 at 16 TB, ×1.5–2.1 at
+  64 TB, ×4.0–4.4 at 1 PB. At 1 PB every seed passes $1q, at 8.4 h instead of 10.1 h with 4S.
+- **Early growth is a tie.** The differences (−0.2 to +0.2) are inside the ±0.3–0.8 intervals of a
+  same-seed comparison. On a small farm the holds take a visible share of the RAM; a lower hold rate
+  or a larger pin target did not win it back.
+- **The ceiling is about twice as high.** An oracle that adds 3 nudges per update to every company at
+  once reaches 2.5×10¹⁶ at 1 PB (24 seeds, stream 78) against 1.6×10¹⁶ for the lanes on the same
+  seeds — but no farm delivers that: at 1 PB the whole farm gives `megacorp` 1.2 nudges per update.
+
+The model's cycles are checked against the shipped runner: `runStockLanes` driven on the batch
+simulator (all 33 company servers, starting unprepped) launches 33 225 processes in 20 minutes at
+1 PB with no failed `exec`, runs up to 15 lanes at once at 99–100% of the RAM, and the nudges it
+expects match the simulator's measured grows within 1%.
 
 ### The threshold search had to be fixed first
 

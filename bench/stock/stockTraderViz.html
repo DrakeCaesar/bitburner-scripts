@@ -156,6 +156,17 @@
           >
             <span>Batcher hack level</span><input id="hackLevel" type="text" inputmode="numeric" data-group="1" />
           </label>
+          <label
+            class="field"
+            title="How the modelled batcher uses its RAM. Lanes (what batch.js stock mode does now): many company servers batched at once, each with its own share of the RAM, split by libraries/stock/influenceLanes.ts. One at a time: the whole farm on one company server per cycle, the first version (batch.js stock-sequential). Both: draws both, so they can be compared on the same seeds."
+          >
+            <span>Batcher schedule</span>
+            <select id="hackSchedule" data-value="concurrent">
+              <option value="concurrent">lanes</option>
+              <option value="sequential">one at a time</option>
+              <option value="both">both (compare)</option>
+            </select>
+          </label>
           <label class="field">
             <span>Baseline</span>
             <select id="baseline" data-value="filtered">
@@ -377,6 +388,7 @@
         holdAll: "#808080", // grey   - buy and hold, unfiltered
         savedHack: "#ff9f43", // orange - shipped, with the modelled batcher pushing forecasts
         editedHack: "#c084fc", // violet - the edited config, with the batcher
+        savedHackSeq: "#f9a8d4", // pink - shipped, with the one-at-a-time batcher (schedule "both")
       }
       const SERIES_COLORS = [PALETTE.tuned, PALETTE.saved, PALETTE.edited, PALETTE.hold]
       // v2: two config sets. The v1 form held one flat set; its values do not map onto these inputs.
@@ -505,6 +517,7 @@
       function readMarket() {
         const bitNode = Math.max(1, Math.floor(ToolUi.numberOf("node") || 1))
         const hackRam = Math.max(0, ToolUi.numberOf("hackRam") || 0)
+        const schedule = $("hackSchedule").value
         return {
           capital: Math.max(0, ToolUi.numberOf("capital") || 0),
           ticks: Math.max(1, Math.floor(ToolUi.numberOf("ticks") || 1)),
@@ -518,8 +531,11 @@
                   ramGb: hackRam,
                   hackLevel: Math.max(1, Math.floor(ToolUi.numberOf("hackLevel") || 1)),
                   hackMoneyMult: bitNode === 8 ? 0.3 : 1,
+                  mode: schedule === "sequential" ? "sequential" : "concurrent",
                 }
               : undefined,
+          // "both": the shipped config also runs with the one-at-a-time batcher, as a line of its own.
+          compareSchedules: hackRam > 0 && schedule === "both",
         }
       }
 
@@ -853,15 +869,26 @@
 
         // The edited config with the batcher is dropped on the same terms as without it.
         const editedHack = identical(layers.editedHack, layers.savedHack) ? null : layers.editedHack
+        const scheduleLabel = layers.hackSchedule === "sequential" ? " (one at a time)" : " (lanes)"
 
         const series = [
           layers.tuned ? curveSeries("tuned", "tuned", layers.tuned, PALETTE.tuned) : null,
           layers.saved ? curveSeries("shipped", "shipped", layers.saved, PALETTE.saved) : null,
           edited ? curveSeries("edited", "edited config", edited, PALETTE.edited) : null,
           layers.savedHack
-            ? curveSeries("shippedHack", "shipped + batcher", layers.savedHack, PALETTE.savedHack)
+            ? curveSeries("shippedHack", `shipped + batcher${scheduleLabel}`, layers.savedHack, PALETTE.savedHack)
             : null,
-          editedHack ? curveSeries("editedHack", "edited + batcher", editedHack, PALETTE.editedHack) : null,
+          layers.savedHackSeq
+            ? curveSeries(
+                "shippedHackSeq",
+                "shipped + batcher (one at a time)",
+                layers.savedHackSeq,
+                PALETTE.savedHackSeq
+              )
+            : null,
+          editedHack
+            ? curveSeries("editedHack", `edited + batcher${scheduleLabel}`, editedHack, PALETTE.editedHack)
+            : null,
           layers.holdFiltered ? curveSeries("hold", "hold (filtered)", layers.holdFiltered, PALETTE.hold) : null,
           layers.holdAll ? curveSeries("holdAll", "hold (all)", layers.holdAll, PALETTE.holdAll) : null,
         ].filter(Boolean)
@@ -1025,7 +1052,7 @@
       async function runBenchmark() {
         // Every line runs without the batcher; with Batcher RAM set, the shipped and edited
         // configs also run with it, on the same seeds, as lines of their own.
-        const { hackSide, ...market } = readMarket()
+        const { hackSide, compareSchedules, ...market } = readMarket()
         const seeds = readSeeds()
         const baseline = $("baseline").value
         const edited = readConfigs()
@@ -1041,6 +1068,13 @@
           if (hackSide) {
             plan.push({ mode: mode.id, key: "savedHack", options: { ...options, hackSide, config: accountConfigs() } })
             plan.push({ mode: mode.id, key: "editedHack", options: { ...options, hackSide, config: edited } })
+            if (compareSchedules) {
+              plan.push({
+                mode: mode.id,
+                key: "savedHackSeq",
+                options: { ...options, hackSide: { ...hackSide, mode: "sequential" }, config: accountConfigs() },
+              })
+            }
           }
           // One hold run per seed: a buy-and-hold return varies wildly between markets, so a
           // single seed's hold is noise next to a multi-seed mean and cannot be subtracted from it.
@@ -1092,6 +1126,8 @@
               holdAll: layer(mode.id, "holdAll"),
               savedHack: layer(mode.id, "savedHack"),
               editedHack: layer(mode.id, "editedHack"),
+              savedHackSeq: layer(mode.id, "savedHackSeq"),
+              hackSchedule: hackSide?.mode,
             }
             renderColumn(mode.id, layers)
             // A run that never traded is flat +0.00%, which is easy to misread as a result.
@@ -1109,6 +1145,17 @@
               notes.push(
                 `${mode.title}: batcher ${signedSlope(hackPaired.growthDiff)} vs none ` +
                   `(${hackPaired.growthWins}/${hackPaired.runs} faster)`
+              )
+            }
+            if (layers.savedHackSeq && layers.savedHack) {
+              // Final net worth, geometric mean of the per-seed ratios: the schedules differ most late.
+              const ratios = layers.savedHack.map((run, i) =>
+                Math.log(Math.max(1, run.finalNetWorth) / Math.max(1, layers.savedHackSeq[i].finalNetWorth))
+              )
+              const ratio = Math.exp(ratios.reduce((sum, value) => sum + value, 0) / ratios.length)
+              const wins = ratios.filter((value) => value > 0).length
+              notes.push(
+                `${mode.title}: lanes x${ratio.toFixed(2)} final vs one at a time (${wins}/${ratios.length} higher)`
               )
             }
             const tunedPaired = layers.tuned ? pairResults(layers.tuned, layers.saved) : null
@@ -1700,6 +1747,7 @@
         "influence",
         "hackRam",
         "hackLevel",
+        "hackSchedule",
       ]) {
         $(id).addEventListener("input", updateGridCount)
       }

@@ -142,6 +142,8 @@ export interface StockTraderState {
   blindEdges?: Map<string, number> | null
   /** The side each company is being pushed toward by hacking (influence.ts), kept between updates. */
   influenceSides?: Map<string, "long" | "short">
+  /** Update on which each company's forecast reached the pushed extreme, while it stays there. */
+  influencePinSince?: Map<string, number>
 }
 
 export function createStockTraderState(): StockTraderState {
@@ -317,12 +319,13 @@ export function impactedEdge(p: ImpactProfile, weight: number): number {
 /**
  * Hand out `budget` (a share of net worth) in equal slices, each to the company whose expected
  * growth rises most from it. Returns the weight to add per symbol. `pool` holds every company that
- * may receive money; new ones only count against `openSlots` once they actually get a slice.
+ * may receive money; new ones only count against `openSlots` once they actually get a slice, and
+ * not at all when their whole share cap is below `freeBelow`.
  */
 export function allocateWithImpact(
   pool: readonly ImpactProfile[],
   budget: number,
-  options: { slices: number; maxWeight: number; openSlots: number; varianceScale?: number }
+  options: { slices: number; maxWeight: number; openSlots: number; varianceScale?: number; freeBelow?: number }
 ): Map<string, number> {
   const added = new Map<string, number>()
   if (!(budget > 0) || pool.length === 0) return added
@@ -334,7 +337,8 @@ export function allocateWithImpact(
     let bestGain = 0
     for (const p of pool) {
       const now = added.get(p.symbol) ?? 0
-      if (now === 0 && p.held === 0 && opened >= options.openSlots) continue
+      const free = p.capacity < (options.freeBelow ?? 0)
+      if (now === 0 && p.held === 0 && !free && opened >= options.openSlots) continue
       const room = Math.min(options.maxWeight, p.capacity) - p.held - now
       if (room <= 1e-12) continue
       const size = Math.min(slice, room)
@@ -347,7 +351,7 @@ export function allocateWithImpact(
     }
     if (best === null) break
     const now = added.get(best.symbol) ?? 0
-    if (now === 0 && best.held === 0) opened++
+    if (now === 0 && best.held === 0 && !(best.capacity < (options.freeBelow ?? 0))) opened++
     const room = Math.min(options.maxWeight, best.capacity) - best.held - now
     added.set(best.symbol, now + Math.min(slice, room))
   }
@@ -671,6 +675,14 @@ export function runStockTradingTick(
   // Phase 3: hand out the investable cash. Holdings still worth entering may be topped up; a
   // holding whose edge has sagged below the entry bar is left alone until the exit rule takes it.
   const holdingsNow = symbols.filter(isHeld)
+  // A company whose whole share cap is below the smallest new position is not a choice between
+  // positions, it is all there is: it neither needs the minimum size nor takes one of the slots.
+  const smallCap = cfg.minNewWeight
+  const weightOf = (sym: string): number => {
+    const [longShares, , shortShares] = ns.stock.getPosition(sym)
+    return ((longShares + shortShares) * ns.stock.getPrice(sym)) / netWorth
+  }
+  const slotsUsed = holdingsNow.filter((sym) => weightOf(sym) >= smallCap).length
   const pool = [
     ...holdingsNow.map(profile).filter((p) => p.held > 0 && eligible(p)),
     ...fresh.filter((p) => !isHeld(p.symbol)),
@@ -679,8 +691,9 @@ export function runStockTradingTick(
   const plan = allocateWithImpact(pool, cash / netWorth, {
     slices: cfg.slices,
     maxWeight: cfg.maxWeight,
-    openSlots: Math.max(0, cfg.maxOpenPositions - holdingsNow.length),
+    openSlots: Math.max(0, cfg.maxOpenPositions - slotsUsed),
     varianceScale: cfg.varianceScale,
+    freeBelow: smallCap,
   })
 
   // Cash the entry bar leaves idle (every eligible company is at its cap) may go to weaker edges.
@@ -717,7 +730,7 @@ export function runStockTradingTick(
   for (const p of pool) {
     const add = plan.get(p.symbol) ?? 0
     if (add <= 0 || budget <= 0) continue
-    if (p.held === 0 && add < cfg.minNewWeight) continue
+    if (p.held === 0 && add < cfg.minNewWeight && !(p.capacity < smallCap)) continue
     const price = ns.stock.getPrice(p.symbol)
     const [longShares, , shortShares] = ns.stock.getPosition(p.symbol)
     const capShares = Math.floor(ns.stock.getMaxShares(p.symbol) * cfg.maxShareFraction)

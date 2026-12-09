@@ -20,6 +20,12 @@ export interface BatchRunOptions {
    * (libraries/stock/influenceSchedule.ts). "auto" does so only where hacking pays nothing (BitNode 8).
    */
   stockInfluence: "auto" | "on" | "off"
+  /**
+   * How stock mode uses the farm: "lanes" batches many company servers at once, each with its own
+   * share of the RAM (libraries/stockLanes.ts); "sequential" gives one server the whole farm per
+   * cycle (influenceSchedule.ts), the first version, kept for comparison.
+   */
+  stockSchedule: "lanes" | "sequential"
 }
 
 /**
@@ -27,6 +33,7 @@ export interface BatchRunOptions {
  * Examples: `home`, `home 200`, `200 home`, `nuked 150`, `purchased no-hacknet`, `debug`, `home debug`
  * By default ports are disabled for speed. Pass `ports` to enable per-hack income tracking.
  * `stock` / `no-stock` force batching for stock influence on or off (default: on only in BitNode 8).
+ * `stock-sequential` turns it on with one company server per cycle instead of lanes.
  */
 export function parseBatchArgs(args: (string | number | boolean)[]): BatchRunOptions {
   const numbers: number[] = []
@@ -35,6 +42,7 @@ export function parseBatchArgs(args: (string | number | boolean)[]): BatchRunOpt
   let debug = false
   let disablePorts = true
   let stockInfluence: BatchRunOptions["stockInfluence"] = "auto"
+  let stockSchedule: BatchRunOptions["stockSchedule"] = "lanes"
 
   for (const raw of args) {
     const token = String(raw).trim().toLowerCase()
@@ -55,6 +63,10 @@ export function parseBatchArgs(args: (string | number | boolean)[]): BatchRunOpt
     else if (token === "ports") disablePorts = false
     else if (token === "stock") stockInfluence = "on"
     else if (token === "no-stock" || token === "nostock") stockInfluence = "off"
+    else if (token === "stock-sequential") {
+      stockInfluence = "on"
+      stockSchedule = "sequential"
+    }
   }
 
   return {
@@ -65,6 +77,7 @@ export function parseBatchArgs(args: (string | number | boolean)[]): BatchRunOpt
     debug,
     disablePorts,
     stockInfluence,
+    stockSchedule,
   }
 }
 
