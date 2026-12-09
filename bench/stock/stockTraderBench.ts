@@ -53,6 +53,7 @@ import {
   type StockGenome,
   type TuneGeneration,
 } from "./stockBenchCore.js"
+import { checkHackSideCycle, hackSideCapacity, type HackSideSetup } from "./influenceModel.js"
 
 // ---------------------------------------------------------------------------
 // CLI
@@ -137,6 +138,14 @@ interface CliOptions {
   marketData: boolean
   /** Modelled stock-flagged hack/grow events per update on each held company's server. */
   influence: number
+  /** RAM in GB of the modelled batcher (influenceModel.ts); 0 = no batcher. */
+  hackRamGb: number
+  hackLevel: number
+  hackCores: number
+  /** The BitNode's ScriptHackMoney; null = 0.3 in BitNode 8, 1 elsewhere. */
+  hackMoneyMult: number | null
+  /** Print what the batcher can deliver per company server, checked against the batch simulator. */
+  hackCapacity: boolean
   baseline: "none" | "filtered" | "all"
   grid: { flag: string; key: ConfigKey; modes: readonly StockDataMode[]; values: number[] }[]
   json: boolean
@@ -174,6 +183,31 @@ function requireNumber(flag: string, text: string | undefined): number {
   return value
 }
 
+/** RAM in GB: a bare number is GB, and `512gb`, `16tb`, `1pb` are what they say. */
+function parseRamArg(flag: string, text: string | undefined): number {
+  const match = /^(\d+\.?\d*)\s*(gb|tb|pb)?$/i.exec((text ?? "").trim())
+  if (!match) throw new Error(`--${flag} expects a size like 4096, 16tb or 1pb, got '${text ?? ""}'`)
+  const unit = (match[2] ?? "gb").toLowerCase()
+  return Number(match[1]) * (unit === "pb" ? 1024 * 1024 : unit === "tb" ? 1024 : 1)
+}
+
+function ramLabel(gb: number): string {
+  if (gb >= 1024 * 1024) return `${Number((gb / 1024 / 1024).toFixed(2))}PB`
+  if (gb >= 1024) return `${Number((gb / 1024).toFixed(2))}TB`
+  return `${gb}GB`
+}
+
+/** The modelled batcher these options describe, or undefined when there is none. */
+function hackSideOf(options: CliOptions): HackSideSetup | undefined {
+  if (!(options.hackRamGb > 0)) return undefined
+  return {
+    ramGb: options.hackRamGb,
+    hackLevel: options.hackLevel,
+    cores: options.hackCores,
+    hackMoneyMult: options.hackMoneyMult ?? (options.bitNode === 8 ? 0.3 : 1),
+  }
+}
+
 function parseArgs(argv: readonly string[]): CliOptions {
   const options: CliOptions = {
     capital: DEFAULT_CAPITAL,
@@ -188,6 +222,11 @@ function parseArgs(argv: readonly string[]): CliOptions {
     compare: false,
     marketData: true,
     influence: 0,
+    hackRamGb: 0,
+    hackLevel: 500,
+    hackCores: 1,
+    hackMoneyMult: null,
+    hackCapacity: false,
     baseline: "filtered",
     grid: [],
     json: false,
@@ -272,6 +311,21 @@ function parseArgs(argv: readonly string[]): CliOptions {
         break
       case "influence":
         options.influence = Math.max(0, requireNumber(flag, nextValue()))
+        break
+      case "hack-ram":
+        options.hackRamGb = parseRamArg(flag, nextValue())
+        break
+      case "hack-level":
+        options.hackLevel = Math.max(1, Math.floor(requireNumber(flag, nextValue())))
+        break
+      case "hack-cores":
+        options.hackCores = Math.max(1, Math.floor(requireNumber(flag, nextValue())))
+        break
+      case "hack-money-mult":
+        options.hackMoneyMult = Math.max(0, requireNumber(flag, nextValue()))
+        break
+      case "hack-capacity":
+        options.hackCapacity = true
         break
       case "tune":
         options.tune = true
@@ -400,6 +454,15 @@ Config overrides (defaults come from src/libraries/stock/config.ts)
   --influence <n>           Model hacking influence: n stock-flagged grow (long) or hack (short)
                             events per update on each held company's server, each moving its hidden
                             forecast target 0.1 our way (default 0; see libraries/stock/influence.ts)
+  --hack-ram <size>         Model the batcher next to the trader: a farm of this much RAM (4096,
+                            16tb, 1pb) batches the company servers the trader asks for, with the
+                            shipped target analysis and scheduler. Also runs the same seeds without
+                            it and prints the paired difference (default 0 = no batcher)
+  --hack-level <n>          Hacking level of that batcher, constant for the run (default 500)
+  --hack-cores <n>          Cores of the host it runs on (default 1)
+  --hack-money-mult <f>     The BitNode's ScriptHackMoney (default 0.3 in BitNode 8, else 1)
+  --hack-capacity           Print what that batcher delivers per company server, and check it
+                            against one real cycle of the batch pipeline on the batch simulator
   --compare                 Also run the shipped defaults on the same seeds and print the
                             difference, plus the same-seed (paired) ratio and its 95% interval
 
@@ -454,6 +517,7 @@ function runSeeds(options: CliOptions, config: StockTraderConfigsInput): BenchRe
       ownedSf8: options.ownedSf8,
       marketData: options.marketData,
       influence: options.influence,
+      hackSide: hackSideOf(options),
     })
   )
 }
@@ -512,9 +576,113 @@ function printHeader(options: CliOptions, config: StockTraderConfigsInput): void
       `${count(options.ticks)} updates (${gameHours(options.ticks).toFixed(1)}h) | BitNode ${options.bitNode}`
   )
   console.log(`strategy ${buildConfigSummary(ns as never, config)}`)
-  if (options.influence > 0) {
+  const hackSide = hackSideOf(options)
+  if (hackSide) {
+    console.log(
+      `hacking  ${ramLabel(hackSide.ramGb)} batcher at hack level ${hackSide.hackLevel}, ${hackSide.cores} core(s), ` +
+        `hack money x${hackSide.hackMoneyMult}: batches the company servers the trader asks for`
+    )
+  } else if (options.influence > 0) {
     console.log(`hacking  ${options.influence} stock-flagged grow/hack events per update on each held company's server`)
   }
+}
+
+/** What the modelled batcher delivered, averaged over the runs. */
+function printHackSide(results: readonly BenchResult[]): void {
+  const runs = results.filter((result) => result.hackSide)
+  if (runs.length === 0) return
+  const events = new Map<string, number>()
+  let total = 0
+  let stale = 0
+  let cycles = 0
+  for (const result of runs) {
+    for (const [symbol, landed] of Object.entries(result.hackSide!.events)) {
+      events.set(symbol, (events.get(symbol) ?? 0) + landed / runs.length)
+      total += landed
+    }
+    stale += result.hackSide!.staleEvents
+    cycles += result.hackSide!.cycles / runs.length
+  }
+  const top = [...events.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)
+  console.log(
+    `hacking ${count(cycles)} batch cycles avg | forecast nudges ` +
+      (top.length > 0 ? top.map(([symbol, landed]) => `${symbol} ${count(landed)}`).join(", ") : "none") +
+      (total > 0 ? ` | ${pct(stale / total)} landed after the trader had changed sides` : "")
+  )
+}
+
+/** `--hack-capacity`: the batcher's reach, and one real batch cycle per server to check it. */
+async function printHackCapacity(options: CliOptions): Promise<number> {
+  const setup = hackSideOf(options)
+  if (!setup) {
+    console.error("error: --hack-capacity needs --hack-ram")
+    return 2
+  }
+  const hosts = hackSideCapacity(setup)
+  console.log(
+    `batcher  ${ramLabel(setup.ramGb)} at hack level ${setup.hackLevel}, ${setup.cores} core(s), hack money x${setup.hackMoneyMult}`
+  )
+  console.log(
+    "nudges are stock-flagged hack/grow events: each moves the company's hidden forecast target 0.1.\n" +
+      "Pinning a forecast takes about 500 (50 points of travel); holding it about 0.3 per update.\n"
+  )
+  if (hosts.length === 0) {
+    console.log("no company server is hackable at this level")
+    return 0
+  }
+  console.log(
+    tableRow(
+      [
+        "server",
+        "stock",
+        "nudges/update",
+        "nudges/cycle",
+        "cycle",
+        "batches",
+        "steal",
+        "chance",
+        "to pin",
+        "real cycle",
+      ],
+      [18, 6, 14, 13, 9, 8, 8, 7, 9, 26],
+      ["left", "left", "right", "right", "right", "right", "right", "right", "right", "right"]
+    )
+  )
+  let worst = 0
+  for (const host of hosts.slice(0, 12)) {
+    const perUpdate = host.eventsPerSecond * (MS_PER_STOCK_UPDATE / 1000)
+    const check = await checkHackSideCycle(setup, host.serverName)
+    const measured = (check.hackEvents + check.growEvents) / 2
+    const off = host.eventsPerCycle > 0 ? measured / host.eventsPerCycle - 1 : 0
+    worst = Math.max(worst, Math.abs(off))
+    const pinUpdates = 500 / perUpdate
+    console.log(
+      tableRow(
+        [
+          host.serverName,
+          host.symbol,
+          perUpdate.toFixed(3),
+          host.eventsPerCycle.toFixed(1),
+          `${host.cycleSeconds.toFixed(1)}s`,
+          count(host.batches),
+          pct(host.stealShare),
+          pct(host.hackChance),
+          pinUpdates * (MS_PER_STOCK_UPDATE / 1000) < 3600 * 48
+            ? `${((pinUpdates * (MS_PER_STOCK_UPDATE / 1000)) / 3600).toFixed(1)}h`
+            : "never",
+          `${measured.toFixed(1)} in ${check.actualCycleSeconds.toFixed(1)}s (${signedPct(off)})`,
+        ],
+        [18, 6, 14, 13, 9, 8, 8, 7, 9, 26],
+        ["left", "left", "right", "right", "right", "right", "right", "right", "right", "right"]
+      )
+    )
+  }
+  console.log(
+    `\n"real cycle" runs the shipped batch pipeline once on the batch simulator and counts the money its` +
+      `\nhacks and grows moved; the hack rolls are random, so a few percent either way is one cycle's luck.` +
+      `\nworst gap ${pct(worst)}`
+  )
+  return 0
 }
 
 /** Guards that explain a run which cannot mean anything. Printed in every mode, including --quiet. */
@@ -830,6 +998,7 @@ function tunePhase(
         ownedSf8: options.ownedSf8,
         marketData,
         influence: options.influence,
+        hackSide: hackSideOf(options),
       })
     )
     return scoreGenome(genomeKey(genome, specs), results)
@@ -916,7 +1085,7 @@ function runTune(options: CliOptions): number {
 // Main
 // ---------------------------------------------------------------------------
 
-function main(): number {
+function main(): number | Promise<number> {
   let options: CliOptions
   try {
     options = parseArgs(process.argv.slice(2))
@@ -940,6 +1109,8 @@ function main(): number {
     console.log("self-test OK")
     return 0
   }
+
+  if (options.hackCapacity) return printHackCapacity(options)
 
   const started = performance.now()
   try {
@@ -981,6 +1152,10 @@ function main(): number {
     const comparisons = options.compare
       ? [{ label: "shipped defaults", results: runSeeds(options, compareConfig) }]
       : []
+    // A batcher is judged against the same trader, same seeds, with no batcher.
+    if (hackSideOf(options)) {
+      comparisons.push({ label: "without hacking", results: runSeeds({ ...options, hackRamGb: 0 }, options.config) })
+    }
     // The baseline is measured on every seed, not on one: a buy-and-hold return varies enormously
     // between markets, so one seed's hold cannot be compared with a multi-seed strategy mean.
     const runHold = (filtered: boolean) =>
@@ -1047,6 +1222,7 @@ function main(): number {
     }
 
     if (results.length > 1) printAggregate(results, "all seeds")
+    printHackSide(results)
     warnFeeShare(results)
 
     for (const comparison of comparisons) {
@@ -1125,5 +1301,7 @@ function main(): number {
 const invokedPath = process.argv[1]
 const isDirectRun = invokedPath !== undefined && import.meta.url === pathToFileURL(invokedPath).href
 if (isDirectRun) {
-  process.exitCode = main()
+  void Promise.resolve(main()).then((code) => {
+    process.exitCode = code
+  })
 }

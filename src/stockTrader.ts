@@ -3,7 +3,7 @@ import { killOtherInstances } from "@/libraries/batchCalculations.js"
 import { parseStockTraderArgs } from "@/libraries/stock/args.js"
 import { mergeStockTraderConfigs } from "@/libraries/stock/config.js"
 import { STOCK_TABS, renderStockTraderDashboard } from "@/libraries/stock/display.js"
-import { publishStockInfluence, stockInfluenceFor } from "@/libraries/stock/influence.js"
+import { planStockInfluence, publishStockInfluence } from "@/libraries/stock/influence.js"
 import { SimBridge } from "@/libraries/stock/simBridge.js"
 import type { SimJob } from "@/libraries/stock/simTypes.js"
 import {
@@ -36,7 +36,7 @@ async function runLiquidateMode(ns: NS): Promise<void> {
     return
   }
   // Nothing is held after this, so hack/grow workers should stop influencing stocks.
-  publishStockInfluence(ns, {})
+  publishStockInfluence(ns, null)
 
   let tickCount = 0
   const symbols = ns.stock.getSymbols()
@@ -77,7 +77,7 @@ async function runTradeMode(ns: NS): Promise<void> {
   const tabbedLog = createTabbedTailLog(STOCK_TABS)
   const state = createStockTraderState()
   // A stale broadcast would keep workers pushing forecasts for positions this script no longer manages.
-  ns.atExit(() => publishStockInfluence(ns, {}))
+  ns.atExit(() => publishStockInfluence(ns, null))
 
   // Backdrop simulation runs in a Web Worker (0 game RAM, off the main thread). The Chart tab draws
   // its p10-p90 band behind the live session line; when the session outgrows the horizon, a longer
@@ -106,6 +106,7 @@ async function runTradeMode(ns: NS): Promise<void> {
   let tickCount = 0
   const netWorthHistory: number[] = []
   let nextHorizon = BACKDROP_FIRST_TICKS
+  let lastUpdateAt = 0
 
   while (true) {
     try {
@@ -124,8 +125,12 @@ async function runTradeMode(ns: NS): Promise<void> {
 
       const actions = runStockTradingTick(ns, config, state)
       tickCount++
-      // Tell hack/grow workers which company servers to push in our favour (see influence.ts).
-      publishStockInfluence(ns, stockInfluenceFor(ns))
+      // Tell the batcher and its hack/grow workers which way to push each company (see influence.ts).
+      // Bonus time shortens the updates, so the interval is measured rather than assumed.
+      const now = Date.now()
+      const updateMs = lastUpdateAt > 0 ? Math.min(6000, Math.max(1000, now - lastUpdateAt)) : 6000
+      lastUpdateAt = now
+      publishStockInfluence(ns, planStockInfluence(ns, config, state), updateMs)
 
       const snapshot = collectTraderSnapshot(ns, config, sessionStartNetWorth, tickCount, actions, state)
       netWorthHistory.push(snapshot.totalNetWorth)

@@ -12,7 +12,7 @@
  * The job carries everything a run needs, so the worker holds no state between jobs.
  */
 import { mergeStockTraderConfigs } from "./config.js"
-import { STOCK_SERVERS } from "./influence.js"
+import { STOCK_SERVERS } from "./stockServers.js"
 import { StockMarketSim, createNsStub, randomSeeds } from "./marketModel.js"
 import type { SimBand, SimJob } from "./simTypes.js"
 import { createStockTraderState, runStockTradingTick } from "./trader.js"

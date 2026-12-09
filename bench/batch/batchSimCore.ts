@@ -348,6 +348,13 @@ export interface SimStats {
   portDrops: number
   /** Money that was in those lost reports. */
   droppedValue: number
+  /**
+   * Sum over landed hacks of (money taken / max money), and over landed grows of (money added / max
+   * money). Each is the expected number of stock-forecast nudges had that kind of op been flagged
+   * `{ stock: true }` (bitburner-src PlayerInfluencing.ts): one trial per call at that probability.
+   */
+  hackShare: number
+  growShare: number
 }
 
 /**
@@ -370,6 +377,8 @@ export class BatchSim {
     collected: 0,
     portDrops: 0,
     droppedValue: 0,
+    hackShare: 0,
+    growShare: 0,
   }
   /** Abort the run if the batch loop sleeps past this (a non-converging prep, for example). */
   maxTimeMs = 2 * 60 * 60 * 1000
@@ -574,6 +583,7 @@ export class BatchSim {
           target.moneyAvailable = Math.max(0, target.moneyAvailable - stolen)
           fortify(target, SERVER_FORTIFY_AMOUNT * Math.min(op.threads, cap))
           this.stats.stolen += stolen
+          if (target.moneyMax > 0) this.stats.hackShare += Math.min(1, stolen / target.moneyMax)
           this.stats.potential += target.moneyMax * percentHacked * op.threads
         }
         this.gainHackingExp((calculateHackingExpGain(target, this.player) * op.threads) / (success ? 1 : 4))
@@ -582,7 +592,11 @@ export class BatchSim {
         break
       }
       case "grow": {
+        const before = target.moneyAvailable
         processSingleServerGrowth(target, op.threads, host.cpuCores, this.player)
+        if (target.moneyMax > 0) {
+          this.stats.growShare += Math.min(1, Math.max(0, target.moneyAvailable - before) / target.moneyMax)
+        }
         this.gainHackingExp(calculateHackingExpGain(target, this.player) * op.threads)
         break
       }
@@ -1056,6 +1070,8 @@ export interface ScenarioSpec {
   playerHackLevel: number
   /** Start the target at 50% money and max security instead of prepped, then prep it for real. */
   prep?: boolean
+  /** A target that is not in SERVER_SPECS (the stock bench brings its company servers). */
+  serverSpec?: ForeignServerSpec
 }
 
 export const DEFAULT_SCENARIOS: ScenarioSpec[] = [
@@ -1202,7 +1218,7 @@ export function createWorld(spec: ScenarioSpec, world: WorldConfig): BatchWorld 
   const sim = new BatchSim(spec.playerHackLevel, world.seed)
   for (const node of world.nodes) sim.addNode(node)
 
-  const serverSpec = SERVER_SPECS[spec.target]
+  const serverSpec = spec.serverSpec ?? SERVER_SPECS[spec.target]
   if (!serverSpec) throw new Error(`unknown target '${spec.target}'`)
   const target = createForeignServer(serverSpec)
   if (spec.prep) {

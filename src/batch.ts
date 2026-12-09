@@ -17,6 +17,7 @@ import { sumBatchWorkerRam, getEffectiveMaxRam, getThreadMathCores } from "./lib
 import { DEFAULT_BATCH_OPTIONS, type BatchOptions } from "./libraries/batchOptions.js"
 import type { ReactTableConfig } from "./libraries/scriptLogUiLayout.js"
 import {
+  col,
   createTabbedTailLog,
   openTailLog,
   renderTabbedTailLog,
@@ -30,6 +31,12 @@ import {
   parseBatchArgs,
 } from "./libraries/serverManagement.js"
 import { formatGameTimeMs } from "./libraries/format.js"
+import {
+  InfluenceScheduler,
+  influenceCandidates,
+  readStockInfluence,
+  type InfluenceCandidate,
+} from "./libraries/stock/influenceSchedule.js"
 
 const BATCH_TABS: TabDefinition[] = [
   { id: "setup", label: "Setup" },
@@ -92,6 +99,13 @@ export async function main(ns: NS) {
 
   await killOtherInstances(ns)
 
+  // Stock influence: where hacking pays nothing (BitNode 8) the batches are only worth what they do
+  // to stock forecasts, so the target is whichever company server the trader's plan needs next.
+  const stockMode =
+    batchOptions.stockInfluence === "on" || (batchOptions.stockInfluence === "auto" && hackGainMult === 0)
+  const influenceScheduler = new InfluenceScheduler()
+  const STOCK_STATES = { pinned: "pinned", pinning: "pinning", waiting: "next", "too slow": "too slow" }
+
   while (true) {
     await tabbedLog.refreshLayoutIfPending(ns)
     tabbedLog.clearPanelsExcept(["results", "batch"])
@@ -127,7 +141,7 @@ export async function main(ns: NS) {
 
     const myCores = getThreadMathCores(ns, nodes)
     killAllHackingScriptsOnNodes(ns, nodes)
-    const target = await findBestTarget(
+    let target = await findBestTarget(
       ns,
       sumBatchWorkerRam(ns, nodes, options.homeReserveGb),
       nodeRamLimit,
@@ -139,6 +153,40 @@ export async function main(ns: NS) {
       undefined,
       options
     )
+
+    // Stock mode: the same analysis says how many forecast nudges a cycle on each company server
+    // delivers, and the scheduler picks the one the trader's plan needs most.
+    const influenceRequest = stockMode ? readStockInfluence(ns) : null
+    let influenceTarget: InfluenceCandidate | null = null
+    let influenceList: InfluenceCandidate[] = []
+    if (influenceRequest) {
+      const analysisPlayer = ns.getPlayer()
+      influenceList = influenceCandidates(influenceRequest, target.servers, (host) => {
+        const prepped = ns.getServer(host)
+        prepped.hackDifficulty = prepped.minDifficulty
+        return ns.formulas.hacking.hackChance(prepped, analysisPlayer)
+      })
+      const nowSeconds = Date.now() / 1000
+      influenceTarget = influenceScheduler.pick(influenceList, nowSeconds, influenceRequest)
+      const flipIn = influenceRequest.flipAt !== undefined ? influenceRequest.flipAt - nowSeconds : -1
+      if (!influenceTarget && influenceList.length > 0 && flipIn > 0 && flipIn < 60) {
+        // Every cycle would land after the next market flip: wait for the trader's new directions.
+        tabbedLog
+          .tab("targets")
+          .text(`Stock influence: waiting ${flipIn.toFixed(0)}s for the market flip before the next cycle`)
+        await renderLog()
+        await sleepUntilTabLayoutRefresh(ns, tabbedLog, (flipIn + 1) * 1000)
+        continue
+      }
+      if (influenceTarget) {
+        target = {
+          ...target,
+          serverName: influenceTarget.host,
+          hackThreshold: influenceTarget.hackThreshold,
+          thresholdComparison: target.thresholdByServer.get(influenceTarget.host) ?? [],
+        }
+      }
+    }
     killHackingScriptsForTarget(ns, nodes, target.serverName)
     const totalMaxRam = sumBatchWorkerRam(ns, nodes, options.homeReserveGb)
     const player = ns.getPlayer()
@@ -162,9 +210,35 @@ export async function main(ns: NS) {
         ...(playerHackLevel != null ? [{ label: "Hack Level Cap", value: String(playerHackLevel) }] : []),
       ],
     })
+    if (stockMode) {
+      const statuses = influenceScheduler.status(influenceList)
+      tabbedLog.tab("targets").table({
+        title: influenceRequest
+          ? `Stock influence${influenceTarget ? ` — this cycle: ${influenceTarget.host} (${influenceTarget.side})` : " — no company server worth batching, using the best target"}`
+          : "Stock influence — no plan on the port (is stockTrader.js running?), using the best target",
+        columns: [
+          col("Server", "left"),
+          col("Stock", "left"),
+          col("Push", "left"),
+          col("Nudges/update", "right"),
+          col("Delivered", "right"),
+          col("State", "left"),
+        ],
+        rows: statuses.map((row) => [
+          row.host,
+          row.symbol,
+          row.side === "long" ? "up (grow)" : "down (hack)",
+          (row.eventsPerSecond * 6).toFixed(3),
+          row.delivered.toFixed(0),
+          STOCK_STATES[row.state],
+        ]),
+        selectedRowIndex: influenceTarget ? statuses.findIndex((row) => row.host === influenceTarget.host) : undefined,
+      })
+    }
     tabbedLog.tab("targets").table({
       ...buildProfitabilityTableConfig(ns, target.servers),
-      selectedRowIndex: 0,
+      // The table lists the servers by money; a stock target may sit below the rows it shows.
+      selectedRowIndex: influenceTarget ? target.servers.findIndex((row) => row.serverName === target.serverName) : 0,
     })
     tabbedLog
       .tab("thresholds")
@@ -402,6 +476,11 @@ export async function main(ns: NS) {
 
     const batchEndTime = Date.now()
     const actualBatchCycleTime = batchEndTime - batchStartTime
+    // Each batch nudges the forecast with probability (share of max money moved): the hack when the
+    // push is down, the grow that restores it when the push is up. Either way a landed batch counts
+    // its steal once, so the cycle's expected nudges are its expected steal over max money.
+    const influenceEvents = targetMaxMoney > 0 ? (predictedHackIncome * hackChance) / targetMaxMoney : 0
+    if (influenceTarget) influenceScheduler.recordCycle(influenceTarget.host, influenceEvents, batchEndTime / 1000)
     const actualCycleMoney = actualHackIncome
 
     const predictedCycleMoney = predictedHackIncome * hackChance * hackGainMult
@@ -432,6 +511,14 @@ export async function main(ns: NS) {
         title: showMoneyDelta ? "Last Cycle — Predicted vs Actual" : "Last Cycle",
         rows: [
           { label: "Batches", value: `${completeBatches} / ${batches} planned` },
+          ...(influenceTarget
+            ? [
+                {
+                  label: "Stock nudges",
+                  value: `${influenceEvents.toFixed(1)} expected on ${influenceTarget.symbol}, pushing ${influenceTarget.side === "long" ? "up" : "down"}`,
+                },
+              ]
+            : []),
           { label: "Cycle time", value: `${fmtTime(predictedBatchCycleTime)} / ${fmtTime(actualBatchCycleTime)}` },
           {
             label: "Cycle time Δ",
@@ -474,7 +561,7 @@ export async function main(ns: NS) {
                 },
               ]),
         ],
-        separatorAfter: showMoneyDelta ? [6] : [2],
+        separatorAfter: showMoneyDelta ? [6 + (influenceTarget ? 1 : 0)] : [2 + (influenceTarget ? 1 : 0)],
       })
     tabbedLog.tab("results").keyValueTable({
       title: "Target State After Cycle",

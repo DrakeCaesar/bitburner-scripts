@@ -15,12 +15,18 @@ export interface BatchRunOptions {
   debug: boolean
   /** Skip hack-income port I/O for lower overhead (no per-hack $ collection). */
   disablePorts: boolean
+  /**
+   * Batch the company servers the stock trader asks for instead of the most profitable one
+   * (libraries/stock/influenceSchedule.ts). "auto" does so only where hacking pays nothing (BitNode 8).
+   */
+  stockInfluence: "auto" | "on" | "off"
 }
 
 /**
  * Parse batch script args in any order: numbers + keywords.
  * Examples: `home`, `home 200`, `200 home`, `nuked 150`, `purchased no-hacknet`, `debug`, `home debug`
  * By default ports are disabled for speed. Pass `ports` to enable per-hack income tracking.
+ * `stock` / `no-stock` force batching for stock influence on or off (default: on only in BitNode 8).
  */
 export function parseBatchArgs(args: (string | number | boolean)[]): BatchRunOptions {
   const numbers: number[] = []
@@ -28,6 +34,7 @@ export function parseBatchArgs(args: (string | number | boolean)[]): BatchRunOpt
   let excludeHacknet = false
   let debug = false
   let disablePorts = true
+  let stockInfluence: BatchRunOptions["stockInfluence"] = "auto"
 
   for (const raw of args) {
     const token = String(raw).trim().toLowerCase()
@@ -46,6 +53,8 @@ export function parseBatchArgs(args: (string | number | boolean)[]): BatchRunOpt
     else if (token === "debug") debug = true
     else if (token === "no-ports" || token === "noports") disablePorts = true
     else if (token === "ports") disablePorts = false
+    else if (token === "stock") stockInfluence = "on"
+    else if (token === "no-stock" || token === "nostock") stockInfluence = "off"
   }
 
   return {
@@ -55,6 +64,7 @@ export function parseBatchArgs(args: (string | number | boolean)[]): BatchRunOpt
     excludeHacknet,
     debug,
     disablePorts,
+    stockInfluence,
   }
 }
 

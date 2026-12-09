@@ -756,32 +756,119 @@ who never buys), and `--buy-4s-at <n>` turns the rule on. A run that buys report
 
 `grow(host, { stock: true })` raises the hidden forecast target of the company that owns `host` by 0.1
 with probability _money grown ÷ max money_, and `hack(host, { stock: true })` lowers it the same way
-(bitburner-src `PlayerInfluencing.ts`). The forecast drifts toward that target, so growing the server
-of a company we are long on — or hacking one we are short on — pushes its forecast our way: the
-opposite of what our own trading does to it.
+(bitburner-src `PlayerInfluencing.ts`). One call is one trial, whatever its thread count. The forecast
+drifts toward that target, so this is the one lever that moves a forecast our way instead of against
+us. In BitNode 8 hacking pays nothing, which makes it the only thing the batcher is good for there.
 
-In the model (`--influence <n>`: `n` such events per update on each held company's server, as the
-expected 0.1 × n shift), $10b, 3000 updates, seeds 201-260:
+### What a nudge buys
 
-| events per update per held company                | median return | mean max drawdown |
-| ------------------------------------------------- | ------------- | ----------------- |
-| 0                                                 | +11,712%      | 3.96%             |
-| 0.05 (one every 20 updates, i.e. every 2 minutes) | +23,699%      | 2.40%             |
-| 0.2                                               | +82,334%      | 2.15%             |
-| 1                                                 | +202,156%     | 2.84%             |
+The hidden target runs from 0 to 100. Once it sits at a limit the forecast stays above 90% (or below
+10%) for good, and a market cycle that flips the company mirrors forecast and target together, so the
+pin survives the flip as long as the push follows it. A pinned Joe's Guns has an edge of about 2.5%
+per update, several times the best edge the market offers on its own.
 
-How it is wired, at no RAM cost to the workers:
+- **Pinning** takes about 500 nudges: 50 points of travel at 0.1 each. Half-pushed companies earn
+  little, so the nudges go to one company at a time.
+- **Holding** takes about 0.3 nudges per update, against the target's own random walk.
+- **Only three servers are cheap enough for a small farm**: `joesguns` (JGN), `sigma-cosmetics` (SGC)
+  and `foodnstuff` (FNS). A nudge costs RAM in proportion to the threads that move a share of the
+  server's money, and every other company server needs a high hacking level and has weaken times of
+  minutes. JGN and SGC also happen to be among the most volatile stocks.
+- A batch delivers `share stolen × hack chance` expected nudges whichever way it pushes: the hack
+  carries the flag when pushing down, the grow that restores the money when pushing up. Summed over a
+  cycle and divided by its length that is exactly the batcher's money per second over the server's
+  max money, so the existing target analysis already measures it.
 
-- `stockTrader.ts` publishes, every update, which side it holds per company server
-  (`stockInfluenceFor` / `publishStockInfluence` in `libraries/stock/influence.ts`, port 31), and
-  clears the message when it exits or liquidates.
-- The hack/grow workers (`hacking/hack.ts`, `hacking/grow.ts`, `hacking/grindLoop.ts`) `peek` that
-  port and set `{ stock: true }` only when it helps: grow on a long, hack on a short. The check is
-  inlined in each worker because workers are copied to other hosts without their imports. With no
-  message every flag stays off, exactly as before.
-- The effect only happens where the hacking already goes: the batcher and the XP grinder pick their
-  targets for money and experience, not for the stock. Pointing some hacking at the servers of held
-  companies is what turns this on in earnest. Watchdog Security (WDS) has no server.
+BitNode 8's `ScriptHackMoney` of 0.3 makes a hack take 30% of its usual share, so a nudge costs about
+three times the RAM it does elsewhere.
+
+### How it is wired
+
+- **The trader says which way.** `planStockInfluence` (`libraries/stock/influence.ts`) names a side for
+  every company server on every update: the held side for a held company, otherwise the way the
+  forecast already leans (above 53% up, below 47% down, in between the previous direction). Without 4S
+  the lean is the sign of the estimated edge. `stockTrader.ts` publishes it on port 31 and clears it
+  on exit or liquidation. With 4S the message also lists the servers whose forecast is already at an
+  extreme (`#pinned`) and when the market can next flip (`#flipAt`).
+- **The workers set the flag.** `hacking/hack.ts`, `hacking/grow.ts` and `hacking/grindLoop.ts` `peek`
+  the port and pass `{ stock: true }` only when it pushes the wanted way. The check is inlined because
+  workers are copied to other hosts without their imports; it costs 0 GB. A worker reads the flag
+  when it launches, not when it lands.
+- **The batcher chooses the server.** `batch.ts` in stock mode (`run batch.js stock`; automatic in
+  BitNode 8, `no-stock` turns it off) still analyses every target, then lets `InfluenceScheduler`
+  (`libraries/stock/influenceSchedule.ts`) pick the company server for the cycle: hold what is pinned,
+  pin the next company by volatility × nudges per second, spend spare cycles tightening the pinned
+  ones. A cycle that would land after the next possible flip is not launched, which is what makes
+  servers with weaken times of minutes usable at all. The Targets tab shows the plan. With no message
+  on the port it batches the most profitable target as before.
+
+A pushed-up bias was tried and removed: pushing an unheld company up unless its forecast is far below
+50% (a long's room grows with the price, a short's shrinks) measured 0.3 to 0.6 lower early growth
+than simply following the forecast.
+
+### Measured
+
+`--hack-ram <size> --hack-level <n>` puts a model of that batcher next to the trader
+(`bench/stock/influenceModel.ts`). Its numbers come from the shipped code: the threshold search says
+what a cycle delivers, the shipped scheduler picks the server, and the model only adds time — flags
+fixed at launch, nudges landing when the batches do. `--hack-capacity` prints the table below and runs
+one real cycle of the batch pipeline per server on the batch simulator to check it (within 3% for the
+servers that matter).
+
+What a 16 TB farm reaches at hacking level 500 in BitNode 8:
+
+| server            | nudges per update | cycle | time to pin |
+| ----------------- | ----------------- | ----- | ----------- |
+| `joesguns`        | 0.90              | 23 s  | 0.9 h       |
+| `sigma-cosmetics` | 0.67              | 20 s  | 1.3 h       |
+| `foodnstuff`      | 0.40              | 19 s  | 2.1 h       |
+| `omega-net`       | 0.08              | 201 s | 11 h        |
+
+$250m, BitNode 8, 24 seeds (stream 77), 24 h. Growth is log growth per 1000 updates up to $1t, and the
+± is the 95% interval of the same-seed difference:
+
+| batcher (one host) | with 4S: growth    | hours to $1t | without 4S: growth | hours to $1t |
+| ------------------ | ------------------ | ------------ | ------------------ | ------------ |
+| none               | 1.88               | 7.2          | 1.36               | 9.9          |
+| 1 TB, level 500    | 1.87               | 7.2          | 1.39               | 9.9          |
+| 4 TB, level 500    | 2.72 (+0.84 ±0.29) | 5.3          | 1.76 (+0.40 ±0.23) | 9.0          |
+| 16 TB, level 500   | 3.75 (+1.87 ±0.58) | 4.2          | 2.72 (+1.36 ±0.54) | 5.9          |
+| 64 TB, level 500   | 4.65 (+2.77 ±0.88) | 3.6          | 3.69 (+2.33 ±0.71) | 4.2          |
+| 4 TB, level 1500   | 3.72 (+1.84 ±0.50) | 4.0          | 2.67 (+1.30 ±0.55) | 5.8          |
+| 16 TB, level 1500  | 4.42 (+2.54 ±0.80) | 3.3          | 3.15 (+1.78 ±0.66) | 5.0          |
+| 64 TB, level 1500  | 4.90 (+3.02 ±0.87) | 3.4          | 3.96 (+2.59 ±0.88) | 4.4          |
+| 1 PB, level 1500   | 6.31 (+4.43 ±0.64) | 2.2          | 4.16 (+2.79 ±0.79) | 3.9          |
+| 1 PB, level 3000   | 6.97 (+5.08 ±0.81) | 2.1          | 4.84 (+3.48 ±0.81) | 2.8          |
+
+Reading it:
+
+- **Below about 4 TB nothing happens.** A farm that cannot move a forecast a quarter of the way in four
+  hours is left on the batcher's normal target.
+- **Hacking level counts as much as RAM**, because a cycle is one weaken long: 23 s on `joesguns` at
+  level 500, 8 s at 1500. 4 TB at level 1500 is worth 16 TB at level 500.
+- **Without 4S** the gain is smaller until the trader buys the API at $50b: the direction comes from
+  price history, which lags.
+- Final net worth after 24 h rises from about $2×10¹³ to $2–5×10¹⁴ at 4–64 TB.
+
+Limits of the model, and what it showed:
+
+- The hacking level is constant for a run. In the game the batches' own experience raises it, so a
+  long run is understated.
+- Server stats are the midpoints of the ranges the game draws from; a real server differs a little.
+- **The gain is in the early game.** A pinned stock's price runs up and down by orders of magnitude.
+  Past roughly $10¹⁴ the account is far larger than what the pinned companies can hold, the trader
+  sits mostly in cash, and a price that reaches its cap stalls near 50% until the push turns it round.
+  Not addressed.
+
+### The threshold search had to be fixed first
+
+The batcher's search for how much to steal per batch assumed one peak. The score is a sawtooth — the
+batch count is a whole number — and on a one-host farm the search settled on one batch taking nearly
+everything: `joesguns` at 16 TB and level 1500 in BitNode 8 got 1 batch at 99.6% where 22 batches at
+17% cycle 3.5 times as much money. `analyzeServerThresholds` now also walks the hack thread count on a
+geometric grid and refines around the best point. It can only raise the score, and the batch bench's
+ten scenarios all picked more, smaller batches (13 → 37 on `hong-fang-tea`) with every prediction
+still holding.
 
 ### Limit and stop orders
 
@@ -837,11 +924,14 @@ Lessons that carried forward:
 ## 14. Caveats
 
 - **The impact table is game data.** If `InitStockMetadata` changes upstream, update
-  `SHARES_PER_MOVEMENT` in `trader.ts` along with the model; likewise `STOCK_SERVERS` in
-  `influence.ts` if company servers change.
+  `SHARES_PER_MOVEMENT` in `trader.ts` along with the model; likewise `STOCK_SERVERS` and
+  `STOCK_VOLATILITY_MID` in `stockServers.ts` if company servers or volatilities change, and
+  `COMPANY_SERVERS` in `bench/stock/influenceModel.ts`.
 - **Missed updates** only blur the 4S cycle count until the next detected cycle resynchronises it.
   Without 4S, a missed update shifts the learnt phase by one; the score keeps accumulating, so it
   should drift back to the true boundary (not measured).
-- **Influence is an estimate of hacking you control elsewhere.** The model assumes a steady number of
-  stock-flagged events per update on every held company; the real rate depends on which servers the
-  batcher targets and how much money each grow restores.
+- **Influence is modelled, not replayed.** `--hack-ram` takes what a cycle delivers from the shipped
+  batch analysis and checks it against one real cycle on the batch simulator, but the two simulators
+  do not run in one timeline: prep, a rising hacking level and the scripts' own RAM are approximated
+  or left out (section 12). `--influence <n>` is the older, cruder option: a steady `n` events per
+  update on every held company.

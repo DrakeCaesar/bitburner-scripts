@@ -144,6 +144,18 @@
           >
             <span>Hack influence</span><input id="influence" type="text" inputmode="decimal" />
           </label>
+          <label
+            class="field"
+            title="Model batch.ts running next to the trader: a farm with this much RAM (in GB, on one host) batches the company servers the trader asks for, using the shipped target analysis and scheduler. 16384 = 16 TB. 0 = no batcher. When set, Run benchmark adds 'shipped + batcher' and 'edited + batcher' lines next to the lines without it, and the tuner and grid sweep run with it. See bench/stock/influenceModel.ts."
+          >
+            <span>Batcher RAM (GB)</span><input id="hackRam" type="text" inputmode="numeric" data-group="1" />
+          </label>
+          <label
+            class="field"
+            title="Hacking level of the modelled batcher, constant for the run. It decides which company servers are hackable and how long a batch cycle takes."
+          >
+            <span>Batcher hack level</span><input id="hackLevel" type="text" inputmode="numeric" data-group="1" />
+          </label>
           <label class="field">
             <span>Baseline</span>
             <select id="baseline" data-value="filtered">
@@ -363,6 +375,8 @@
         edited: "#22d3ee", //  cyan   - the config being edited, only when it is not one of those
         hold: "#f2e85c", //    yellow - buy and hold
         holdAll: "#808080", // grey   - buy and hold, unfiltered
+        savedHack: "#ff9f43", // orange - shipped, with the modelled batcher pushing forecasts
+        editedHack: "#c084fc", // violet - the edited config, with the batcher
       }
       const SERIES_COLORS = [PALETTE.tuned, PALETTE.saved, PALETTE.edited, PALETTE.hold]
       // v2: two config sets. The v1 form held one flat set; its values do not map onto these inputs.
@@ -377,6 +391,8 @@
         node: 8,
         sf8: 3,
         influence: 0,
+        hackRam: 0,
+        hackLevel: 500,
         moneyKeep: 0,
       }
       const TUNE_DEFAULTS = { tunePopulation: 6, tuneGenerations: 6, tuneSeed: 1 }
@@ -487,12 +503,23 @@
       const accountConfigs = () => ({ with4S: { moneyKeep: readMoneyKeep() }, no4S: { moneyKeep: readMoneyKeep() } })
 
       function readMarket() {
+        const bitNode = Math.max(1, Math.floor(ToolUi.numberOf("node") || 1))
+        const hackRam = Math.max(0, ToolUi.numberOf("hackRam") || 0)
         return {
           capital: Math.max(0, ToolUi.numberOf("capital") || 0),
           ticks: Math.max(1, Math.floor(ToolUi.numberOf("ticks") || 1)),
-          bitNode: Math.max(1, Math.floor(ToolUi.numberOf("node") || 1)),
+          bitNode,
           ownedSf8: Math.max(0, Math.floor(ToolUi.numberOf("sf8") || 0)),
           influence: Math.max(0, ToolUi.numberOf("influence") || 0),
+          // The batcher model: BitNode 8 lets a hack take only 30% of its usual share of the money.
+          hackSide:
+            hackRam > 0
+              ? {
+                  ramGb: hackRam,
+                  hackLevel: Math.max(1, Math.floor(ToolUi.numberOf("hackLevel") || 1)),
+                  hackMoneyMult: bitNode === 8 ? 0.3 : 1,
+                }
+              : undefined,
         }
       }
 
@@ -824,10 +851,17 @@
           ? null
           : layers.edited
 
+        // The edited config with the batcher is dropped on the same terms as without it.
+        const editedHack = identical(layers.editedHack, layers.savedHack) ? null : layers.editedHack
+
         const series = [
           layers.tuned ? curveSeries("tuned", "tuned", layers.tuned, PALETTE.tuned) : null,
           layers.saved ? curveSeries("shipped", "shipped", layers.saved, PALETTE.saved) : null,
           edited ? curveSeries("edited", "edited config", edited, PALETTE.edited) : null,
+          layers.savedHack
+            ? curveSeries("shippedHack", "shipped + batcher", layers.savedHack, PALETTE.savedHack)
+            : null,
+          editedHack ? curveSeries("editedHack", "edited + batcher", editedHack, PALETTE.editedHack) : null,
           layers.holdFiltered ? curveSeries("hold", "hold (filtered)", layers.holdFiltered, PALETTE.hold) : null,
           layers.holdAll ? curveSeries("holdAll", "hold (all)", layers.holdAll, PALETTE.holdAll) : null,
         ].filter(Boolean)
@@ -836,7 +870,7 @@
 
       // ---- results ---------------------------------------------------------
       /** Cards for the edited config; `paired` compares it with the shipped defaults on the same seeds. */
-      function renderCards(mode, stats, holdStats, holdStatsAll, paired) {
+      function renderCards(mode, stats, holdStats, holdStatsAll, paired, hack) {
         const cards = [
           { k: "early growth /1k updates", v: slope(stats.meanEarlyGrowth) },
           {
@@ -874,6 +908,35 @@
             tone: paired.lowRatio > 1 ? "pos" : paired.highRatio < 1 ? "neg" : "dim",
           })
         }
+        if (hack) {
+          // Same config, same seeds, with and without the batcher: what hacking adds on its own.
+          const gain = hack.paired
+          const verdict = gain ? (gain.growthLow > 0 ? "pos" : gain.growthHigh < 0 ? "neg" : "dim") : "dim"
+          const fmt = (value) => (value >= 100 ? ToolUi.format.grouped(Math.round(value), 0) : value.toFixed(2))
+          cards.push({ k: "early growth + batcher", v: slope(hack.stats.meanEarlyGrowth), tone: verdict })
+          if (gain) {
+            cards.push({
+              k: "batcher vs none",
+              v: `${signedSlope(gain.growthDiff)} (95% ${signedSlope(gain.growthLow)} to ${signedSlope(gain.growthHigh)})`,
+              tone: verdict,
+            })
+            cards.push({ k: "seeds faster with batcher", v: `${gain.growthWins}/${gain.runs}`, tone: verdict })
+            cards.push({
+              k: "final net worth + batcher",
+              v: `${fmt(gain.geometricRatio)}x (95% ${fmt(gain.lowRatio)}-${fmt(gain.highRatio)}x)`,
+              tone: gain.lowRatio > 1 ? "pos" : gain.highRatio < 1 ? "neg" : "dim",
+            })
+          }
+          cards.push({
+            k: "reached $1t + batcher",
+            v:
+              `${hack.stats.reachedTarget}/${hack.stats.runs}` +
+              (hack.stats.medianUpdatesToTarget === null
+                ? ""
+                : ` (median ${((hack.stats.medianUpdatesToTarget * 6) / 3600).toFixed(1)}h)`),
+          })
+          cards.push({ k: "forecast nudges / run", v: hack.nudges || "none" })
+        }
         if (holdStats) {
           const delta = stats.meanReturnPct - holdStats.meanReturnPct
           cards.push({ k: "vs hold (filtered)", v: signedPct(delta), tone: cls(delta) })
@@ -903,6 +966,29 @@
           .join("")
       }
 
+      /**
+       * The batcher's cards: the edited config with it, paired against the same config without it,
+       * and the forecast nudges it landed per run, by company.
+       */
+      function hackSummary(withHack, without) {
+        const events = new Map()
+        for (const run of withHack) {
+          for (const [symbol, landed] of Object.entries(run.hackSide?.events ?? {})) {
+            events.set(symbol, (events.get(symbol) ?? 0) + landed / withHack.length)
+          }
+        }
+        const nudges = [...events.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 4)
+          .map(([symbol, landed]) => `${symbol} ${ToolUi.format.count(Math.round(landed))}`)
+          .join(", ")
+        return {
+          stats: aggregate(withHack),
+          paired: withHack.length > 1 ? pairResults(withHack, without) : null,
+          nudges,
+        }
+      }
+
       /** Cards, symbols and chart of one mode from its layers. */
       function renderColumn(mode, layers) {
         renderCards(
@@ -910,7 +996,8 @@
           aggregate(layers.edited),
           layers.holdFiltered ? aggregate(layers.holdFiltered) : null,
           layers.holdAll ? aggregate(layers.holdAll) : null,
-          layers.saved ? pairResults(layers.edited, layers.saved) : null
+          layers.saved ? pairResults(layers.edited, layers.saved) : null,
+          layers.editedHack ? hackSummary(layers.editedHack, layers.edited) : null
         )
         renderSymbols(mode, layers.edited[0].perSymbol)
         chartAll(mode, layers)
@@ -936,7 +1023,9 @@
       }
 
       async function runBenchmark() {
-        const market = readMarket()
+        // Every line runs without the batcher; with Batcher RAM set, the shipped and edited
+        // configs also run with it, on the same seeds, as lines of their own.
+        const { hackSide, ...market } = readMarket()
         const seeds = readSeeds()
         const baseline = $("baseline").value
         const edited = readConfigs()
@@ -949,6 +1038,10 @@
           plan.push({ mode: mode.id, key: "saved", options: { ...options, config: accountConfigs() } })
           if (tuned) plan.push({ mode: mode.id, key: "tuned", options: { ...options, config: tuned } })
           plan.push({ mode: mode.id, key: "edited", options: { ...options, config: edited } })
+          if (hackSide) {
+            plan.push({ mode: mode.id, key: "savedHack", options: { ...options, hackSide, config: accountConfigs() } })
+            plan.push({ mode: mode.id, key: "editedHack", options: { ...options, hackSide, config: edited } })
+          }
           // One hold run per seed: a buy-and-hold return varies wildly between markets, so a
           // single seed's hold is noise next to a multi-seed mean and cannot be subtracted from it.
           if (baseline !== "none") {
@@ -997,6 +1090,8 @@
               edited: layer(mode.id, "edited"),
               holdFiltered: layer(mode.id, "holdFiltered"),
               holdAll: layer(mode.id, "holdAll"),
+              savedHack: layer(mode.id, "savedHack"),
+              editedHack: layer(mode.id, "editedHack"),
             }
             renderColumn(mode.id, layers)
             // A run that never traded is flat +0.00%, which is easy to misread as a result.
@@ -1007,6 +1102,13 @@
                   (keep >= market.capital
                     ? `no trades, money keep ${money(keep)} is at or above capital ${money(market.capital)}`
                     : "no trades at all, the entry edge never cleared")
+              )
+            }
+            const hackPaired = layers.savedHack ? pairResults(layers.savedHack, layers.saved) : null
+            if (hackPaired) {
+              notes.push(
+                `${mode.title}: batcher ${signedSlope(hackPaired.growthDiff)} vs none ` +
+                  `(${hackPaired.growthWins}/${hackPaired.runs} faster)`
               )
             }
             const tunedPaired = layers.tuned ? pairResults(layers.tuned, layers.saved) : null
@@ -1586,7 +1688,19 @@
         syncGridFields()
         updateGridCount()
       })
-      for (const id of ["capital", "ticks", "seed", "seeds", "node", "sf8", "workers", "baseline", "influence"]) {
+      for (const id of [
+        "capital",
+        "ticks",
+        "seed",
+        "seeds",
+        "node",
+        "sf8",
+        "workers",
+        "baseline",
+        "influence",
+        "hackRam",
+        "hackLevel",
+      ]) {
         $(id).addEventListener("input", updateGridCount)
       }
       for (const id of ["seed", "seeds"]) {

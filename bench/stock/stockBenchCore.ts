@@ -22,10 +22,19 @@ import {
   runStockTradingTick,
   type ImpactProfile,
 } from "@/libraries/stock/trader.js"
-import { STOCK_SERVERS } from "@/libraries/stock/influence.js"
+import { planStockInfluence } from "@/libraries/stock/influence.js"
+import { STOCK_SERVERS } from "@/libraries/stock/stockServers.js"
 import { createBlindCycleState, observeBlindCycle } from "@/libraries/stock/blindCycle.js"
 import { parseStockTraderArgs } from "@/libraries/stock/args.js"
 
+import { InfluenceScheduler, parseStockInfluence } from "@/libraries/stock/influenceSchedule.js"
+import {
+  HackSideModel,
+  STOCK_SERVER_SPECS,
+  hackSideCapacity,
+  type HackSideSetup,
+  type HackSideStats,
+} from "./influenceModel.js"
 import {
   STOCK_MARKET_COMMISSION,
   StockMarketSim,
@@ -68,6 +77,12 @@ export interface BenchOptions {
    * The real rate depends on how much hacking targets those servers (libraries/stock/influence.ts).
    */
   influence?: number
+  /**
+   * The batcher running next to the trader (influenceModel.ts): the trader publishes which way to
+   * push each company, and a farm of this size batches the company servers accordingly. Replaces
+   * `influence` when its `ramGb` is above 0.
+   */
+  hackSide?: HackSideSetup
 }
 
 export interface SymbolStats {
@@ -114,6 +129,8 @@ export interface BenchResult {
   /** Updates until net worth first reached EARLY_GROWTH_TARGET, or null if it never did. */
   updatesToTarget: number | null
   perSymbol: SymbolStats[]
+  /** What the modelled batcher delivered, when `hackSide` was on. */
+  hackSide?: HackSideStats
   equityCurve: number[]
 }
 
@@ -300,7 +317,11 @@ export function runScenario(options: BenchOptions, createHooks: (sim: StockMarke
 
 /** Runs src/libraries/stock/trader.ts against the market model, one call per stock update. */
 export function runTraderScenario(options: BenchOptions): BenchResult {
-  return runScenario(options, (sim) => {
+  const hackSide =
+    options.hackSide && options.hackSide.ramGb > 0
+      ? new HackSideModel(options.hackSide, mulberry32((options.seed ^ 0x51ab1e) >>> 0))
+      : null
+  const result = runScenario(options, (sim) => {
     const ns = createNsStub(sim, {
       bitNode: options.bitNode,
       ownedSf8: options.ownedSf8,
@@ -313,10 +334,14 @@ export function runTraderScenario(options: BenchOptions): BenchResult {
     return {
       tick: () => {
         runStockTradingTick(ns as unknown as NS, config, state)
-        if (influence > 0) applyInfluence(sim, influence)
+        // The trader script publishes its plan after every tick; the batcher plays the 6 s that follow.
+        if (hackSide) hackSide.step(planStockInfluence(ns as unknown as NS, config, state), sim)
+        else if (influence > 0) applyInfluence(sim, influence)
       },
     }
   })
+  if (hackSide) result.hackSide = hackSide.stats
+  return result
 }
 
 /** The expected effect of `events` stock-flagged hacks/grows per update on each held company's server. */
@@ -996,6 +1021,137 @@ export function runSelfTest(): string[] {
         `self-test: ${stock.symbol} maxShares should not exceed totalShares`
       )
     }
+  }
+
+  // Stock influence: the broadcast, the scheduler, the capacity model and the model's effect.
+  {
+    const request = parseStockInfluence(
+      JSON.stringify({ joesguns: "long", foodnstuff: "short", "#pinned": ["foodnstuff"], "#flipAt": 90_000 })
+    )
+    check(
+      request !== null &&
+        request.sides.joesguns === "long" &&
+        request.sides.foodnstuff === "short" &&
+        request.pinned.has("foodnstuff") &&
+        request.flipAt === 90 &&
+        Object.keys(request.sides).length === 2,
+      "self-test: the influence broadcast must parse into sides, pinned hosts and the flip time"
+    )
+    check(parseStockInfluence("{}") === null, "self-test: an empty broadcast means no influence request")
+    check(parseStockInfluence("NULL PORT DATA") === null, "self-test: an empty port means no influence request")
+
+    const candidate = (host: string, symbol: string, eventsPerSecond: number, weight: number, cycleSeconds = 20) => ({
+      host,
+      symbol,
+      side: "long" as const,
+      eventsPerSecond,
+      weight,
+      hackThreshold: 0.9,
+      cycleSeconds,
+    })
+    const fast = candidate("joesguns", "JGN", 1, 2.75)
+    const second = candidate("sigma-cosmetics", "SGC", 0.7, 1.875)
+    const scheduler = new InfluenceScheduler({ pinEvents: 100, holdEventsPerSecond: 0.05, holdGapSeconds: 60 })
+    let clock = 0
+    const served: string[] = []
+    for (let cycle = 0; cycle < 12; cycle++) {
+      const pick = scheduler.pick([fast, second], clock)
+      if (!pick) break
+      served.push(pick.host)
+      clock += pick.cycleSeconds
+      scheduler.recordCycle(pick.host, pick.eventsPerSecond * pick.cycleSeconds, clock)
+    }
+    check(
+      served.slice(0, 5).every((host) => host === "joesguns") && served[5] === "sigma-cosmetics",
+      `self-test: the scheduler must pin the most valuable server first, then the next (got ${served.join(",")})`
+    )
+    check(
+      served.slice(6).includes("joesguns"),
+      "self-test: the scheduler must come back to hold a pinned server while it pins the next"
+    )
+    const beforeFlip = new InfluenceScheduler()
+    const slow = candidate("netlink", "NTLK", 1, 3, 300)
+    const flipping = {
+      sides: { netlink: "long" as const, joesguns: "long" as const },
+      pinned: new Set<string>(),
+      flipAt: 100,
+    }
+    check(
+      beforeFlip.pick([slow], 0, flipping) === null && beforeFlip.pick([slow, fast], 0, flipping)?.host === "joesguns",
+      "self-test: a cycle that would land after the next market flip must not be launched"
+    )
+    check(
+      beforeFlip.pick([slow], 0, { ...flipping, flipAt: 400 })?.host === "netlink",
+      "self-test: a slow server is batched when its cycle fits before the flip"
+    )
+
+    const setup = { ramGb: 16384, hackLevel: 1500, hackMoneyMult: 0.3 }
+    const capacity = hackSideCapacity(setup)
+    const joes = capacity.find((host) => host.serverName === "joesguns")
+    check(capacity[0]?.serverName === "joesguns", "self-test: joesguns should be the cheapest company server to push")
+    check(
+      joes !== undefined && joes.batches >= 10 && joes.stealShare < 0.5,
+      "self-test: the threshold search must find many small batches on a one-host farm, not one that takes everything"
+    )
+    check(
+      joes !== undefined && joes.eventsPerSecond * 6 > 1.5 && joes.eventsPerSecond * 6 < 4,
+      `self-test: joesguns at 16TB/level 1500/x0.3 should deliver about 2.5 nudges per update (got ${((joes?.eventsPerSecond ?? 0) * 6).toFixed(2)})`
+    )
+    check(
+      capacity.every((host) => (STOCK_SERVER_SPECS[host.serverName]?.requiredHackingSkill ?? Infinity) <= 1500),
+      "self-test: servers above the hack level must be left out of the capacity"
+    )
+    check(hackSideCapacity({ ...setup, ramGb: 0 }).length === 0, "self-test: no RAM means no capacity")
+
+    // The trader's plan: the held side wins, the rest follow their forecast, every company server is named.
+    const sim = new StockMarketSim({ seed: 5, cash: 1e12 })
+    sim.updatePrices()
+    const ns = createNsStub(sim, { bitNode: 8, ownedSf8: 3, marketData: true }) as unknown as NS
+    const state = createStockTraderState()
+    const jgn = sim.getStock("JGN")
+    jgn.b = false
+    jgn.otlkMag = 20
+    const plan = planStockInfluence(ns, {}, state)
+    check(plan.sides.joesguns === "short", "self-test: an unheld company is pushed the way its forecast leans")
+    check(
+      Object.values(STOCK_SERVERS).every((hosts) => hosts.every((host) => plan.sides[host] !== undefined)),
+      "self-test: the plan must name every company server"
+    )
+    sim.buyLong("JGN", 1000)
+    check(
+      planStockInfluence(ns, {}, state).sides.joesguns === "long",
+      "self-test: a held company is pushed toward the held side"
+    )
+    sim.sellLong("JGN", 1000)
+    jgn.b = true
+    jgn.otlkMag = 1
+    check(
+      planStockInfluence(ns, {}, state).sides.joesguns === "long",
+      "self-test: inside the hysteresis band the previous push direction is kept"
+    )
+    jgn.otlkMag = 45
+    check(
+      planStockInfluence(ns, {}, state).pinned.includes("joesguns"),
+      "self-test: a forecast at 95% is reported as pinned"
+    )
+
+    // The model end to end: a batcher pushing JGN up moves its hidden target up.
+    const market = new StockMarketSim({ seed: 11, cash: 0 })
+    market.updatePrices()
+    const target = market.getStock("JGN")
+    target.otlkMagForecast = 50
+    const model = new HackSideModel(setup, mulberry32(3))
+    const onlyJoes = { sides: { joesguns: "long" as const }, pinned: [] }
+    for (let update = 0; update < 100; update++) model.step(onlyJoes, market)
+    const landed = model.stats.events.JGN ?? 0
+    check(
+      landed > 150 && landed < 350,
+      `self-test: 100 updates at ~2.5 nudges each should land about 250 (got ${landed})`
+    )
+    check(
+      close(target.otlkMagForecast, Math.min(100, 50 + 0.1 * landed), 1e-9),
+      "self-test: every landed nudge must move the hidden target by 0.1"
+    )
   }
 
   return failures

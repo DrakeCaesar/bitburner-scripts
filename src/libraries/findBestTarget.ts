@@ -81,6 +81,8 @@ export interface BestTargetResult {
   moneyPerSecond: number
   servers: ServerProfitability[]
   thresholdComparison: ThresholdComparisonRow[]
+  /** The threshold rows of every analysed server, for a caller that batches another one than the best. */
+  thresholdByServer: Map<string, ThresholdComparisonRow[]>
 }
 
 export interface ServerProfitability {
@@ -95,6 +97,8 @@ export interface ServerProfitability {
   moneyPerSecondPrepped: number
   batchRam: number
   batches: number
+  /** Milliseconds one batch cycle takes at the optimal threshold (0 when nothing fits). */
+  cycleTime: number
 }
 
 function findOptimalThresholdRowIndex(rows: ThresholdComparisonRow[], optimalThreshold: number): number {
@@ -232,6 +236,7 @@ export async function analyzeAllServers(
       moneyPerSecondPrepped: analysis.bestMoneyPerSecondPrepped,
       batchRam: analysis.bestBatchRam,
       batches: analysis.bestBatches,
+      cycleTime: analysis.rows.find((row) => row.threshold === analysis.optimalThreshold)?.cycleTime ?? 0,
     })
   }
 
@@ -279,6 +284,7 @@ export async function findBestTarget(
     moneyPerSecond: best.moneyPerSecond,
     servers: profitabilityData,
     thresholdComparison: thresholdByServer.get(best.serverName) ?? [],
+    thresholdByServer,
   }
 }
 

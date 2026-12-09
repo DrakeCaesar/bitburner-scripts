@@ -140,6 +140,8 @@ export interface StockTraderState {
   blindCycle?: BlindCycleState
   /** Without 4S: the last cycle-aware edges, or null while the phase is unknown. */
   blindEdges?: Map<string, number> | null
+  /** The side each company is being pushed toward by hacking (influence.ts), kept between updates. */
+  influenceSides?: Map<string, "long" | "short">
 }
 
 export function createStockTraderState(): StockTraderState {

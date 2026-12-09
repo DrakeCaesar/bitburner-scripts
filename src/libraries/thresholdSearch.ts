@@ -37,6 +37,10 @@ const THRESHOLD_MIN = 1e-12
 /** Money-left fraction just below 100% (steal ~0%). */
 const THRESHOLD_MAX = 1 - 1e-12
 const THRESHOLD_SEARCH_MAX_STEPS = 100
+/** Ratio between neighbouring hack thread counts in the scan that follows the ternary search. */
+const SCAN_GROWTH = 1.15
+/** Thread counts tried around the scan's best point. */
+const SCAN_REFINE_STEPS = 32
 
 /** Keep thresholds in (0, 1) for formulas; only clamps numerical drift. */
 function sanitizeThreshold(t: number): number {
@@ -245,6 +249,35 @@ export function analyzeServerThresholds(
   // Final midpoint check when search stalls on an edge.
   if (evaluations < THRESHOLD_SEARCH_MAX_STEPS && hi / lo > 1 + 1e-9) {
     evaluateThreshold(geometricMidThreshold(lo, hi))
+  }
+
+  // The score is a sawtooth, not a hill: the batch count is a whole number, so every extra batch
+  // that fits is a jump, and on a farm that fits only a handful the ternary search above settles on
+  // a local peak — typically one batch that takes nearly everything, where twenty small ones cycle
+  // several times as much money. So walk the hack thread count itself on a geometric grid (the
+  // steal only moves in whole threads anyway), then every count around the best one found.
+  const { server: scanServer, player: scanPlayer } = hackServerInstance(server, player)
+  const hackPercent = ns.formulas.hacking.hackPercent(scanServer, scanPlayer)
+  if (hackPercent > 0 && Number.isFinite(hackPercent)) {
+    // A hair above the whole thread count, so flooring the exact count gives it back.
+    const thresholdFor = (hackThreads: number) => sanitizeThreshold(1 - (hackThreads + 1e-6) * hackPercent)
+    const maxHackThreads = Math.max(1, Math.floor(1 / hackPercent))
+    let bestThreads = 0
+    let bestScore = bestMoneyPerSecond
+    const tryThreads = (hackThreads: number) => {
+      const row = evaluateThreshold(thresholdFor(hackThreads))
+      if (row && row.moneyPerSecond > bestScore) {
+        bestScore = row.moneyPerSecond
+        bestThreads = hackThreads
+      }
+    }
+    for (let h = 1; h <= maxHackThreads; h = Math.max(h + 1, Math.ceil(h * SCAN_GROWTH))) tryThreads(h)
+    if (bestThreads > 0) {
+      const from = Math.max(1, Math.floor(bestThreads / SCAN_GROWTH))
+      const to = Math.min(maxHackThreads, Math.ceil(bestThreads * SCAN_GROWTH))
+      const stride = Math.max(1, Math.ceil((to - from) / SCAN_REFINE_STEPS))
+      for (let h = from; h <= to; h += stride) tryThreads(h)
+    }
   }
 
   rows.sort((a, b) => a.threshold - b.threshold)
