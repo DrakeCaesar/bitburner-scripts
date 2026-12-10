@@ -164,8 +164,8 @@ function checkWorldDaemonRoot(ns: NS): GoalCheckResult {
 /**
  * Top-level run goal: reach w0r1d_d43m0n (backdoor step disabled for now).
  *
- * Singularity-backed background work (factions, purchases, batch) will plug into
- * orchestrator via backgroundServices.ts once we decide how each task should run.
+ * Evaluated by the orchestrator's planner task (orchestrator/planner.ts), which hands the
+ * formatted tree to the supervisor's tail.
  */
 export function getWorldDaemonBackdoorGoal(): GoalDefinition {
   return {
